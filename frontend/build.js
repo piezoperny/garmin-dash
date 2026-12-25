@@ -87,6 +87,10 @@ const publicEnc = path.join(rootDir, 'public', 'data.enc');
 if (fs.existsSync(publicEnc)) {
   fs.copyFileSync(publicEnc, path.join(distDir, 'data.enc'));
 }
+const publicGeoEnc = path.join(rootDir, 'public', 'geo_heatmap.enc');
+if (fs.existsSync(publicGeoEnc)) {
+  fs.copyFileSync(publicGeoEnc, path.join(distDir, 'geo_heatmap.enc'));
+}
 const publicStreamsDir = path.join(rootDir, 'public', 'streams');
 if (fs.existsSync(publicStreamsDir)) {
   const distStreamsDir = path.join(distDir, 'streams');

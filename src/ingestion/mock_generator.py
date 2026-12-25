@@ -172,32 +172,52 @@ def generate_synthetic_gps_track(
 
     rng = random.Random(act_seed)
 
-    # 5 Scenic Alpine / European routes
-    anchors = [
-        (45.9237, 6.8694, 1035.0),   # Chamonix / Mont Blanc
+    # Primary Alpine Home Base (Chamonix / Mont Blanc valley) with overlapping trailheads
+    # and distinct surrounding peaks/ridges, plus occasional trips to Zermatt & Dolomites.
+    # This produces realistic overlapping trail corridors for the heatmap and a contiguous
+    # Z14 Explorer Tile cluster/square for scouting.
+    home_trailheads = [
+        (45.9237, 6.8694, 1035.0),   # Chamonix Valley Center (shared hub)
+        (45.9330, 6.8450, 1450.0),   # Le Brévent / Planpraz Ridge
+        (45.9520, 6.8850, 1680.0),   # Aiguilles Rouges / Lac Blanc Approach
+        (45.9100, 6.9120, 1520.0),   # Montenvers / Mer de Glace Trail
+        (45.9410, 6.9250, 1410.0),   # Argentière / Grand Balcon Nord
+        (45.8980, 6.8420, 1280.0),   # Les Houches / Prarion Ridge
+    ]
+    away_peaks = [
         (45.9765, 7.7491, 1620.0),   # Zermatt / Matterhorn
         (46.5405, 12.1357, 1224.0),  # Cortina d'Ampezzo / Dolomites
-        (46.4950, 6.7450, 420.0),    # Lake Geneva / Lavaux
-        (46.4685, 10.3725, 1225.0),  # Stelvio / Bormio
     ]
-    anchor_idx = rng.randint(0, len(anchors) - 1)
-    base_lat, base_lon, base_elev = anchors[anchor_idx]
+
+    # ~85% of activities radiate from overlapping Chamonix trailheads; ~15% are away mountain trips
+    if rng.random() < 0.85:
+        base_lat, base_lon, base_elev = home_trailheads[rng.randint(0, len(home_trailheads) - 1)]
+        # Small trailhead jitter (~150 m) so repeated trails overlap naturally without identical pixels
+        base_lat += rng.uniform(-0.0012, 0.0012)
+        base_lon += rng.uniform(-0.0016, 0.0016)
+    else:
+        base_lat, base_lon, base_elev = away_peaks[rng.randint(0, len(away_peaks) - 1)]
 
     # Sample density: 50-150 points per activity
     num_points = min(150, max(50, duration_seconds // 45))
     step_sec = duration_seconds / max(1, num_points - 1)
 
-    # Parametric Fourier closed loop route
+    # Parametric Fourier closed loop route with random heading rotation across all directions
     a1, a2 = rng.uniform(0.1, 0.3), rng.uniform(-0.15, 0.15)
     b1, b2 = rng.uniform(-0.25, 0.25), rng.uniform(-0.15, 0.15)
     phi1, phi2 = rng.uniform(0, math.pi), rng.uniform(0, math.pi)
     psi1, psi2 = rng.uniform(0, math.pi), rng.uniform(0, math.pi)
+    rot_theta = rng.uniform(0, 2.0 * math.pi)
+    cos_t = math.cos(rot_theta)
+    sin_t = math.sin(rot_theta)
 
     raw_x, raw_y = [], []
     for i in range(num_points):
         u = 2.0 * math.pi * (i / max(1, num_points - 1))
-        x = (math.cos(u) - 1.0) + a1 * (math.cos(2*u + phi1) - math.cos(phi1)) + a2 * (math.sin(3*u + phi2) - math.sin(phi2))
-        y = math.sin(u) + b1 * (math.sin(2*u + psi1) - math.sin(psi1)) + b2 * (math.cos(3*u + psi2) - math.cos(psi2))
+        lx = (math.cos(u) - 1.0) + a1 * (math.cos(2*u + phi1) - math.cos(phi1)) + a2 * (math.sin(3*u + phi2) - math.sin(phi2))
+        ly = math.sin(u) + b1 * (math.sin(2*u + psi1) - math.sin(psi1)) + b2 * (math.cos(3*u + psi2) - math.cos(psi2))
+        x = lx * cos_t - ly * sin_t
+        y = lx * sin_t + ly * cos_t
         raw_x.append(x)
         raw_y.append(y)
 

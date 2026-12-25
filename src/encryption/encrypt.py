@@ -81,6 +81,7 @@ def build_and_encrypt_rollup(
 
     # 2. Acquire Rollup Data
     rollup_data: Dict[str, Any]
+    mock_canonical_activities: Optional[List[Dict[str, Any]]] = None
     input_path = Path(input_file) if input_file else DEFAULT_STAGING_ROLLUP
 
     if mock:
@@ -89,6 +90,7 @@ def build_and_encrypt_rollup(
 
         generator = SyntheticDatasetGenerator(seed=seed)
         canonical_activities = generator.generate_activities()
+        mock_canonical_activities = canonical_activities
         rollup_data = compile_rollup(canonical_activities)
         logger.info(f"Generated {len(rollup_data.get('activities', []))} synthetic activities.")
     else:
@@ -333,6 +335,57 @@ def build_and_encrypt_rollup(
             if shard_count > 0:
                 logger.info(f"Encrypted {shard_count} activity stream shards to {out_streams_dir}")
 
+    # 2c. Build & encrypt dedicated lazy-loaded geographic heatmap + Z14 Explorer Tiles shard
+    from src.geo.heatmap_index import GEO_HEATMAP_AAD, build_geo_heatmap_payload
+
+    geo_source_activities = (
+        mock_canonical_activities
+        if mock_canonical_activities is not None
+        else rollup_data.get("activities", [])
+    )
+    geo_streams_dir = streams_staging if (streams_staging.exists() and streams_staging.is_dir()) else None
+    geo_payload = build_geo_heatmap_payload(geo_source_activities, streams_dir=geo_streams_dir)
+    if geo_payload.get("activities"):
+        geo_dek = os.urandom(KEY_SIZE)
+        geo_plain = json.dumps(geo_payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+        geo_bytes = gzip.compress(geo_plain, compresslevel=9, mtime=0) if compress else geo_plain
+        geo_enc = encrypt_with_key(
+            data=geo_bytes,
+            key=geo_dek,
+            salt=salt,
+            aad=GEO_HEATMAP_AAD.encode("utf-8"),
+        )
+        geo_target = target_path.parent / "geo_heatmap.enc"
+        geo_tmp = geo_target.with_suffix(".enc.tmp")
+        with open(geo_tmp, "wb") as gf:
+            gf.write(geo_enc)
+            gf.flush()
+            os.fsync(gf.fileno())
+        if geo_target.exists():
+            geo_target.unlink()
+        geo_tmp.rename(geo_target)
+
+        if should_mirror:
+            for mirror_dir in mirror_dirs:
+                if mirror_dir.exists() and mirror_dir.is_dir() and mirror_dir != target_path.parent:
+                    shutil.copyfile(geo_target, mirror_dir / "geo_heatmap.enc")
+
+        rollup_data["geo_heatmap_meta"] = {
+            "version": 1,
+            "file": "geo_heatmap.enc",
+            "dek": base64.b64encode(geo_dek).decode("ascii"),
+            "aad": GEO_HEATMAP_AAD,
+            "activity_count": len(geo_payload["activities"]),
+            "tile_count": int(geo_payload.get("total_unique_tiles", 0)),
+            "sha256": hashlib.sha256(geo_enc).hexdigest()[:16],
+        }
+        logger.info(
+            f"Encrypted geo heatmap shard: {geo_target} "
+            f"({len(geo_payload['activities'])} GPS tracks, {geo_payload.get('total_unique_tiles', 0)} Z14 tiles, "
+            f"{len(geo_enc) / 1024.0:.2f} KB)."
+        )
+        del geo_plain, geo_bytes, geo_enc
+
     # 3. Serialize, Optionally Gzip-Compress, and Encrypt data.enc
     logger.info("Serializing rollup to compact UTF-8 JSON...")
     plaintext_bytes = json.dumps(rollup_data, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -438,6 +491,29 @@ def build_and_encrypt_rollup(
                 if len(dec_chunk) >= 2 and dec_chunk[:2] == b"\x1f\x8b":
                     dec_chunk = gzip.decompress(dec_chunk)
                 json.loads(dec_chunk.decode("utf-8"))
+
+        v_geo_meta = decrypted_dict.get("geo_heatmap_meta")
+        if isinstance(v_geo_meta, dict) and v_geo_meta.get("file"):
+            geo_path = target_path.parent / str(v_geo_meta["file"])
+            if not geo_path.exists():
+                raise RuntimeError(f"Verification failed: missing geo heatmap shard {geo_path}.")
+            geo_dek_b64 = v_geo_meta.get("dek")
+            if not isinstance(geo_dek_b64, str):
+                raise RuntimeError("Verification failed: missing DEK in geo_heatmap_meta.")
+            geo_dek_bytes = base64.b64decode(geo_dek_b64)
+            if len(geo_dek_bytes) != KEY_SIZE:
+                raise RuntimeError("Verification failed: invalid geo_heatmap DEK length.")
+            geo_aad_str = str(v_geo_meta.get("aad") or GEO_HEATMAP_AAD)
+            geo_dec_raw = decrypt_with_key(
+                geo_path.read_bytes(),
+                key=geo_dek_bytes,
+                aad=geo_aad_str.encode("utf-8"),
+            )
+            if len(geo_dec_raw) >= 2 and geo_dec_raw[:2] == b"\x1f\x8b":
+                geo_dec_raw = gzip.decompress(geo_dec_raw)
+            geo_dec_obj = json.loads(geo_dec_raw.decode("utf-8"))
+            if len(geo_dec_obj.get("activities", [])) != v_geo_meta.get("activity_count"):
+                raise RuntimeError("Verification failed: geo_heatmap activity_count mismatch.")
 
         logger.info(
             f"Verification PASSED: Roundtrip decryption verified {len(decrypted_dict.get('activities', []))} "

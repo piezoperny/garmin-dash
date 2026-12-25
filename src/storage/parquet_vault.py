@@ -705,3 +705,22 @@ class ParquetVault:
         escaped = str(self.local_activities_path).replace("'", "''")
         con.execute(f"CREATE OR REPLACE VIEW activities AS SELECT * FROM read_parquet('{escaped}')")
         return con.execute(sql).fetchall()
+
+    def extract_geo_heatmap_payload(
+        self,
+        activities: Optional[List[Dict[str, Any]]] = None,
+        pull_remote: bool = True,
+    ) -> Dict[str, Any]:
+        """
+        Extract full-resolution GPS tracks from yearly streams_YYYY.parquet files
+        and build the compact StatsHunters-style geo heatmap + Z14 tile payload.
+        """
+        from src.geo.heatmap_index import build_geo_heatmap_payload
+
+        acts = activities if activities is not None else self.load_activities(pull_remote=pull_remote)
+        streams_by_id: Dict[str, Dict[str, Any]] = {}
+        for yr in self.list_remote_stream_years():
+            yr_streams = self.load_year_streams(yr, pull_remote=pull_remote)
+            streams_by_id.update(yr_streams)
+        return build_geo_heatmap_payload(acts, streams_by_id=streams_by_id)
+

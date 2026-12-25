@@ -38,7 +38,8 @@ import {
   setupActivityEventListeners,
   setActivitySportFilter,
   setStreamPackIndex,
-  clearActivityCaches
+  clearActivityCaches,
+  openActivityDrawer
 } from './charts/activities.js';
 import {
   renderBackupVaultExplorer
@@ -67,6 +68,12 @@ import {
   renderPRTrophyCase,
   renderConsistencyHeatmap
 } from './charts/achievements.js';
+import {
+  renderExploreHeatmapView,
+  clearGeoHeatmapCache,
+  setExploreUnit,
+  invalidateExploreMapSize
+} from './charts/geo_heatmap.js';
 
 export { openMetricTrendModal, initTrendsModal, openCalendarModal, closeCalendarModal, renderPRTrophyCase, renderConsistencyHeatmap };
 
@@ -533,6 +540,48 @@ async function handlePassphraseSubmit(e) {
   }
 }
 
+let isExploreViewOpen = false;
+
+/**
+ * Switches to the Explore / Geo Heatmap view and lazily decrypts geo_heatmap.enc on demand.
+ */
+export async function openExploreView() {
+  const dashboardMain = document.getElementById('dashboard-main');
+  const exploreView = document.getElementById('explore-map-view');
+  const exploreBtn = document.getElementById('btn-header-explore');
+
+  isExploreViewOpen = true;
+  if (dashboardMain) dashboardMain.classList.add('hidden');
+  if (exploreView) exploreView.classList.remove('hidden');
+  if (exploreBtn) {
+    exploreBtn.classList.add('border-amber-500/50', 'bg-amber-500/15', 'text-amber-200');
+  }
+
+  if (activeRollup) {
+    await renderExploreHeatmapView(activeRollup, {
+      unit: activeUnit,
+      onOpenActivity: (act) => openActivityDrawer(act, activeUnit)
+    });
+    invalidateExploreMapSize();
+  }
+}
+
+/**
+ * Returns from the Explore / Geo Heatmap view back to the main dashboard.
+ */
+export function closeExploreView() {
+  const dashboardMain = document.getElementById('dashboard-main');
+  const exploreView = document.getElementById('explore-map-view');
+  const exploreBtn = document.getElementById('btn-header-explore');
+
+  isExploreViewOpen = false;
+  if (exploreView) exploreView.classList.add('hidden');
+  if (dashboardMain) dashboardMain.classList.remove('hidden');
+  if (exploreBtn) {
+    exploreBtn.classList.remove('border-amber-500/50', 'bg-amber-500/15', 'text-amber-200');
+  }
+}
+
 /**
  * Locks the dashboard and clears all session state, in-memory caches, worker, and IndexedDB.
  */
@@ -540,6 +589,8 @@ export async function handleLockVault() {
   clearSession();
   activeRollup = null;
   modalHeatmapRenderedForRollup = null;
+  closeExploreView();
+  clearGeoHeatmapCache();
   clearActivityCaches();
   clearWellnessCache();
   clearCalendarCache();
@@ -837,6 +888,8 @@ function toggleDistanceUnit() {
     toggleBtn.textContent = activeUnit.toUpperCase();
   }
 
+  setExploreUnit(activeUnit);
+
   if (activeRollup) {
     renderDashboard(activeRollup);
   }
@@ -853,6 +906,22 @@ export async function initApp() {
   setupWellnessEventListeners();
   setupLazyModalHeatmapListener();
   initTrendsModal();
+
+  // Attach Explore / Geo Heatmap view toggles
+  const exploreHeaderBtn = document.getElementById('btn-header-explore');
+  if (exploreHeaderBtn) {
+    exploreHeaderBtn.addEventListener('click', () => {
+      if (isExploreViewOpen) {
+        closeExploreView();
+      } else {
+        openExploreView();
+      }
+    });
+  }
+  const exploreBackBtn = document.getElementById('btn-explore-back-dashboard');
+  if (exploreBackBtn) {
+    exploreBackBtn.addEventListener('click', () => closeExploreView());
+  }
 
   // Attach submit listeners
   const form = document.getElementById('passphrase-form');

@@ -125,6 +125,9 @@ jobs:
           if [ -f public/data.enc ] && [ ! -f dist/data.enc ]; then
             cp public/data.enc dist/data.enc
           fi
+          if [ -f public/geo_heatmap.enc ] && [ ! -f dist/geo_heatmap.enc ]; then
+            cp public/geo_heatmap.enc dist/geo_heatmap.enc
+          fi
           if [ -d public/streams ]; then
             mkdir -p dist/streams
             cp -r public/streams/. dist/streams/

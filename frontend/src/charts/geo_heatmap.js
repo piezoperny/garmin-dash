@@ -27,12 +27,12 @@ export const TRACK_HIT_TOLERANCE_PX = 14;
 export const BASEMAP_CONFIGS = {
   dark: {
     id: 'dark',
-    label: 'Dark Matter',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    label: 'Dark Map',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
     options: {
       maxZoom: 19,
-      subdomains: 'abcd',
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+      className: 'explore-dark-tiles',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
     }
   },
   opentopomap: {
@@ -1323,6 +1323,9 @@ function ensureExplorePopupStyles() {
       font-size: 11px;
       padding: 3px 7px;
       box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .explore-dark-tiles {
+      filter: invert(100%) hue-rotate(180deg) brightness(78%) contrast(105%) grayscale(75%);
     }
     .explore-topo-muted {
       filter: brightness(0.76) contrast(1.12) saturate(0.45);

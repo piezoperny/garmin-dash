@@ -260,30 +260,37 @@ def compute_activity_tss(
     avg_hr: int,
     elev_m: int = 0,
     avg_power: Optional[float] = None,
+    ftp: float = 280.0,
+    lthr: float = 168.0,
 ) -> float:
     """Calculate sport-specific Training Stress Score (TSS) with calibrated factors."""
     if dur_sec <= 0:
         return 0.0
     dur_h = dur_sec / 3600.0
-    if sport == "cycling" and avg_power is not None and avg_power > 0:
-        return round(dur_h * ((avg_power / 280.0) ** 2) * 100.0, 1)
+    eff_ftp = ftp if ftp and ftp > 0 else 280.0
+    eff_lthr = lthr if lthr and lthr > 0 else 168.0
+    if sport in ("cycling", "cycle") and avg_power is not None and avg_power > 0:
+        return round(dur_h * ((avg_power / eff_ftp) ** 2) * 100.0, 1)
 
     hr_val = avg_hr if avg_hr > 0 else 130
-    if sport in ("hiking", "hike"):
-        hr_factor = (hr_val / 168.0) ** 2
+    if sport in ("cycling", "cycle"):
+        hr_factor = (hr_val / eff_lthr) ** 2
+        return round(dur_h * hr_factor * 60.0, 1)
+    elif sport in ("hiking", "hike"):
+        hr_factor = (hr_val / eff_lthr) ** 2
         elev_factor = (elev_m / 100.0) * 4.0
         return round(dur_h * hr_factor * 55.0 + elev_factor, 1)
     elif sport in ("running", "run"):
-        hr_factor = (hr_val / 168.0) ** 2
+        hr_factor = (hr_val / eff_lthr) ** 2
         return round(dur_h * hr_factor * 65.0, 1)
     elif sport in ("walking", "walk"):
-        hr_factor = (hr_val / 168.0) ** 2
+        hr_factor = (hr_val / eff_lthr) ** 2
         return round(dur_h * hr_factor * 35.0, 1)
     elif sport in ("strength", "weights"):
-        hr_factor = (hr_val / 168.0) ** 2
+        hr_factor = (hr_val / eff_lthr) ** 2
         return round(dur_h * hr_factor * 55.0, 1)
     else:
-        hr_factor = (hr_val / 145.0)
+        hr_factor = (hr_val / eff_lthr) ** 2
         return round(dur_h * hr_factor * 55.0, 1)
 
 
@@ -341,13 +348,15 @@ def reprocess_canonical_activities(
                 new_sport = resolve_sport_taxonomy(curr_sport, default="other")
 
         dur_sec = int(float(act.get("duration_seconds") or 0))
+        moving_sec = int(float(act.get("moving_time_seconds") or 0))
         dist_m = 0.0 if new_sport in ("strength", "weights") else float(act.get("distance_meters") or 0.0)
         avg_hr_val = safe_int(act.get("avg_hr"))
         elev_m = 0 if new_sport in ("strength", "weights", "swimming") else int(float(act.get("elevation_gain_meters") or 0))
         avg_power = act.get("avg_power")
 
-        if new_sport in ("hiking", "running", "walking") and dist_m > 0 and dur_sec > 0:
-            avg_pace_sec_km = round(dur_sec / (dist_m / 1000.0), 1)
+        pace_dur = moving_sec if moving_sec > 0 else dur_sec
+        if new_sport in ("hiking", "running", "walking") and dist_m > 0 and pace_dur > 0:
+            avg_pace_sec_km = round(pace_dur / (dist_m / 1000.0), 1)
         else:
             avg_pace_sec_km = None
 
@@ -817,8 +826,9 @@ def normalize_garmin_activity(payload: Dict[str, Any]) -> Dict[str, Any]:
         )
     )
 
-    if sport in ("hiking", "running", "walking") and dist_m > 0 and dur_sec > 0:
-        avg_pace_sec_km = round(dur_sec / (dist_m / 1000.0), 1)
+    pace_dur = moving_sec if moving_sec > 0 else dur_sec
+    if sport in ("hiking", "running", "walking") and dist_m > 0 and pace_dur > 0:
+        avg_pace_sec_km = round(pace_dur / (dist_m / 1000.0), 1)
     else:
         avg_pace_sec_km = None
 
@@ -1410,7 +1420,7 @@ def _best_20min_power(power_stream: List[Any], time_stream: Optional[List[Any]] 
             window_sum = 0.0
             for right in range(n):
                 window_sum += powers[right]
-                while left < right and (times[right] - times[left]) > 1200.0:
+                while left + 1 < right and (times[right] - times[left + 1]) >= 1200.0:
                     window_sum -= powers[left]
                     left += 1
                 if (times[right] - times[left]) >= 1200.0:

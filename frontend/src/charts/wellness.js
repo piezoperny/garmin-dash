@@ -399,8 +399,15 @@ function buildStepsCard(c, daily, isHero) {
 
 function buildRhrCard(c, daily, isHero) {
   const rhr = c.resting_hr || c.resting_heart_rate || 48;
-  const avg7d = c.resting_hr_7d_avg || 49;
-  const rhrHistory = (daily || []).slice(-7).map(d => d.resting_hr || d.resting_heart_rate || 48);
+  const recentValidRhr = (daily || [])
+    .slice(-7)
+    .map(d => Number(d.resting_hr ?? d.resting_heart_rate))
+    .filter(v => Number.isFinite(v) && v > 0);
+  const computedAvg7d = recentValidRhr.length > 0
+    ? Math.round(recentValidRhr.reduce((a, b) => a + b, 0) / recentValidRhr.length)
+    : rhr;
+  const avg7d = c.resting_hr_7d_avg ?? computedAvg7d;
+  const rhrHistory = (daily || []).slice(-7).map(d => d.resting_hr || d.resting_heart_rate || rhr);
 
   if (isHero) {
     return `
@@ -714,7 +721,8 @@ function buildHrvCard(c, daily, isHero) {
   const refVal = typeof weeklyAvg === 'number' ? weeklyAvg : (typeof lastNight === 'number' ? lastNight : null);
   if (refVal !== null && c.hrv_baseline && typeof c.hrv_baseline.low === 'number' && typeof c.hrv_baseline.high === 'number' && c.hrv_baseline.high > c.hrv_baseline.low) {
     const span = c.hrv_baseline.high - c.hrv_baseline.low;
-    const norm = (refVal - (c.hrv_baseline.low - span * 0.5)) / (span * 2);
+    // Bar has 3 equal w-1/3 segments: Low [0..33.3%], Balanced [33.3..66.7%], High [66.7..100%]
+    const norm = (refVal - (c.hrv_baseline.low - span)) / (span * 3);
     markerPct = Math.round(Math.max(4, Math.min(96, norm * 100)));
   }
 
@@ -768,11 +776,12 @@ function buildHrvCard(c, daily, isHero) {
 }
 
 function buildIntensityCard(c, daily, isHero) {
-  const weekly = c.intensity_minutes_weekly || c.active_intensity_minutes || 52;
+  const weekly = c.intensity_minutes_weekly ?? c.active_intensity_minutes ?? 52;
   const goal = c.intensity_minutes_goal || 150;
   const pct = Math.round((weekly / goal) * 100);
-  const mod = c.intensity_minutes_moderate || Math.round(weekly * 0.6);
-  const vig = c.intensity_minutes_vigorous || Math.round(weekly * 0.4);
+  const hasExplicitBreakdown = c.intensity_minutes_moderate != null || c.intensity_minutes_vigorous != null;
+  const mod = hasExplicitBreakdown ? Number(c.intensity_minutes_moderate ?? 0) : Math.round(weekly * 0.6);
+  const vig = hasExplicitBreakdown ? Number(c.intensity_minutes_vigorous ?? 0) : Math.round(weekly * 0.4);
 
   if (isHero) {
     return `

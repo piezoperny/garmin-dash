@@ -34,7 +34,7 @@ function getElevationMeters(act) {
 
 function getAvgPower(act) {
   if (!act || typeof act !== 'object') return 0;
-  const val = act.avg_power ?? act.average_power ?? act.power ?? 0;
+  const val = act.avg_power ?? act.avg_power_watts ?? act.average_power ?? act.power ?? 0;
   return Number.isFinite(Number(val)) ? Number(val) : 0;
 }
 

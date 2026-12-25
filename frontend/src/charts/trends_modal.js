@@ -874,9 +874,13 @@ function renderKPICards(metric, records, cfg) {
       const avgH = hours.reduce((s, h) => s + h, 0) / hours.length;
       const minH = Math.min(...hours);
       const maxH = Math.max(...hours);
-      kpi1 = { label: 'Avg Duration', val: `${Math.floor(avgH)}h ${Math.round((avgH % 1) * 60)}m`, sub: `${avgH.toFixed(1)} hrs/night` };
-      kpi2 = { label: 'Min Sleep', val: `${Math.floor(minH)}h ${Math.round((minH % 1) * 60)}m`, sub: 'Shortest night' };
-      kpi3 = { label: 'Max Sleep', val: `${Math.floor(maxH)}h ${Math.round((maxH % 1) * 60)}m`, sub: 'Peak recovery' };
+      const fmtHoursMins = (hrs) => {
+        const totalMins = Math.round(hrs * 60);
+        return `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+      };
+      kpi1 = { label: 'Avg Duration', val: fmtHoursMins(avgH), sub: `${avgH.toFixed(1)} hrs/night` };
+      kpi2 = { label: 'Min Sleep', val: fmtHoursMins(minH), sub: 'Shortest night' };
+      kpi3 = { label: 'Max Sleep', val: fmtHoursMins(maxH), sub: 'Peak recovery' };
     } else {
       kpi1 = { label: 'Avg Duration', val: '—', sub: 'No data' };
       kpi2 = { label: 'Min Sleep', val: '—', sub: 'No data' };

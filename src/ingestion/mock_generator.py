@@ -1538,20 +1538,20 @@ def compile_rollup(
             }
         m_entry = monthly_map[month_key]
         if sport in ("running", "run"):
-            m_entry["run_km"] = round(m_entry["run_km"] + dist_km, 1)
-            m_entry["running_hours"] = round(m_entry["running_hours"] + dur_hours, 1)
+            m_entry["run_km"] += dist_km
+            m_entry["running_hours"] += dur_hours
         elif sport in ("walking", "walk"):
-            m_entry["walk_km"] = round(m_entry["walk_km"] + dist_km, 1)
-            m_entry["walking_hours"] = round(m_entry["walking_hours"] + dur_hours, 1)
+            m_entry["walk_km"] += dist_km
+            m_entry["walking_hours"] += dur_hours
         elif sport in ("hiking", "hike"):
-            m_entry["hiking_km"] = round(m_entry["hiking_km"] + dist_km, 1)
-            m_entry["hiking_hours"] = round(m_entry["hiking_hours"] + dur_hours, 1)
+            m_entry["hiking_km"] += dist_km
+            m_entry["hiking_hours"] += dur_hours
         elif sport in ("cycling", "cycle"):
-            m_entry["cycle_km"] = round(m_entry["cycle_km"] + dist_km, 1)
-            m_entry["cycling_hours"] = round(m_entry["cycling_hours"] + dur_hours, 1)
+            m_entry["cycle_km"] += dist_km
+            m_entry["cycling_hours"] += dur_hours
         elif sport in ("strength", "weights"):
-            m_entry["strength_hours"] = round(m_entry["strength_hours"] + dur_hours, 1)
-        m_entry["load"] = round(m_entry["load"] + load, 1)
+            m_entry["strength_hours"] += dur_hours
+        m_entry["load"] += load
 
         # Physiological accumulations
         dur_sec = int(act.get("duration_seconds") or 0)
@@ -1943,6 +1943,17 @@ def compile_rollup(
             "verified_integrity": True,
         }
 
+    monthly_float_keys = (
+        "running_hours", "walking_hours", "hiking_hours", "cycling_hours", "strength_hours",
+        "run_km", "walk_km", "hiking_km", "cycle_km", "load",
+    )
+    monthly_list = []
+    for k in sorted(monthly_map.keys()):
+        m_out = dict(monthly_map[k])
+        for fk in monthly_float_keys:
+            m_out[fk] = round(m_out[fk], 1)
+        monthly_list.append(m_out)
+
     return {
         "version": "1.0.0",
         "generated_at": generated_at,
@@ -1967,7 +1978,7 @@ def compile_rollup(
         },
         "training_load": {
             "weekly": weekly_list,
-            "monthly": [monthly_map[k] for k in sorted(monthly_map.keys())],
+            "monthly": monthly_list,
             "daily": daily_timeline,
         },
         "physiological": {

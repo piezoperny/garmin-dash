@@ -343,7 +343,7 @@ export function formatSpeed(speedMps, unit = 'km') {
  */
 export function formatPace(secPerKm, unit = 'km') {
   if (!secPerKm || secPerKm <= 0) return '-';
-  const paceSec = unit === 'mi' ? secPerKm * 1.60934 : secPerKm;
+  const paceSec = unit === 'mi' ? secPerKm * 1.609344 : secPerKm;
   let mins = Math.floor(paceSec / 60);
   let secs = Math.round(paceSec % 60);
   if (secs === 60) {
@@ -862,7 +862,9 @@ function resolveActivitySplits(act, isStrength) {
         paceOrSpeed = formatSpeed(speedMps, unit);
       } else {
         const distM = Number(s.distance_meters);
-        const secPerKm = (distM && distM > 0) ? (splitSec / (distM / 1000.0)) : splitSec;
+        const secPerKm = (distM && distM > 0 && splitSec > 0)
+          ? (splitSec / (distM / 1000.0))
+          : (s.speed_mps && s.speed_mps > 0 ? (1000.0 / s.speed_mps) : 0);
         paceOrSpeed = formatPace(secPerKm, unit);
       }
 

@@ -115,11 +115,14 @@ export function renderKPICards(rollup, unit = 'km', sportFilter = 'all') {
       if (latest.sport_loads && (latest.sport_loads[sportFilter] !== undefined || latest.sport_loads[normFilter] !== undefined)) {
         weeklyLoad = latest.sport_loads[sportFilter] ?? latest.sport_loads[normFilter] ?? 0;
       } else {
-        const latestWeekStart = latest.week_start ? new Date(latest.week_start).getTime() : null;
-        if (latestWeekStart) {
+        const latestWeekStart = latest.week_start ? Date.parse(`${String(latest.week_start).slice(0, 10)}T00:00:00Z`) : null;
+        if (latestWeekStart && Number.isFinite(latestWeekStart)) {
           const latestWeekEnd = latestWeekStart + 7 * 24 * 60 * 60 * 1000;
           const recentActs = filtered.filter(a => {
-            const actTime = new Date(a.date || a.start_time || 0).getTime();
+            const dStr = String(a.date || a.start_time || '').slice(0, 10);
+            const actTime = /^\d{4}-\d{2}-\d{2}$/.test(dStr)
+              ? Date.parse(`${dStr}T00:00:00Z`)
+              : new Date(a.date || a.start_time || 0).getTime();
             return actTime >= latestWeekStart && actTime < latestWeekEnd;
           });
           weeklyLoad = recentActs.reduce((acc, a) => acc + (a.tss || a.training_stress_score || 0), 0);
@@ -141,13 +144,18 @@ export function renderKPICards(rollup, unit = 'km', sportFilter = 'all') {
   if (statusEl) {
     let latestATL = 50;
     let latestCTL = 50;
-    if (weekly.length > 0) {
+    const daily = rollup?.training_load?.daily || [];
+    if (daily.length > 0) {
+      const latestDay = daily[daily.length - 1];
+      latestATL = Number(latestDay.atl ?? 50);
+      latestCTL = Number(latestDay.ctl ?? 50);
+    } else if (weekly.length > 0) {
       const latest = weekly[weekly.length - 1];
-      latestATL = latest.atl || 50;
-      latestCTL = latest.ctl || 50;
+      latestATL = Number(latest.atl ?? 50);
+      latestCTL = Number(latest.ctl ?? 50);
     }
 
-    const acwr = latestCTL > 0 ? (latestATL / latestCTL) : 1.0;
+    const acwr = latestCTL > 0 ? (latestATL / latestCTL) : (latestATL > 0 ? 1.5 : 0.0);
     let statusText = 'Optimal';
     let statusClass = 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
 

@@ -25,7 +25,7 @@ function secToHours(sec) {
   const s = Number(sec) || 0;
   if (s <= 0) return 0;
   const hrs = s / 3600;
-  return hrs < 0.1 ? Number(hrs.toFixed(2)) || 0.05 : Number(hrs.toFixed(1));
+  return hrs < 0.1 ? Math.max(0.01, Number(hrs.toFixed(2))) : Number(hrs.toFixed(1));
 }
 
 /**
@@ -254,8 +254,9 @@ export function renderPowerZoneChart(rollup, customThresholds = null) {
   }
   if (canvas.style) canvas.style.display = '';
 
+  const hasCustomFtp = Number(customThresholds?.cycling_ftp || 0) > 0;
   const labels = zones.map((z, idx) => {
-    const range = z.range_label || getCogganWattRange(idx, activeFtp);
+    const range = hasCustomFtp ? getCogganWattRange(idx, activeFtp) : (z.range_label || getCogganWattRange(idx, activeFtp));
     const zoneName = z.name || (z.zone && z.zone.includes(' ') ? z.zone.split(' ').slice(1).join(' ') : (z.zone || `Zone ${idx + 1}`));
     const zoneCode = `Z${idx + 1}`;
     const fullTitle = `${zoneCode} ${zoneName}`.trim();

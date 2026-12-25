@@ -88,12 +88,9 @@ export function computeClientHeartRateZones(activities, maxHr = 190) {
 
   const totalSec = bounds.reduce((s, b) => s + b.seconds, 0);
   if (totalSec === 0) {
-    // Fallback distribution if no activities have HR
-    const defaults = [36000, 108000, 60000, 28000, 7200];
-    const defTotal = defaults.reduce((a, b) => a + b, 0);
-    bounds.forEach((b, i) => {
-      b.seconds = defaults[i];
-      b.percentage = Number(((defaults[i] / defTotal) * 100).toFixed(1));
+    bounds.forEach((b) => {
+      b.seconds = 0;
+      b.percentage = 0;
     });
     return bounds;
   }

@@ -1444,11 +1444,12 @@ def derive_athlete_profile(
     wellness_daily: Optional[List[Dict[str, Any]]] = None,
 ) -> Dict[str, Any]:
     """
-    Derive live athlete_profile from wellness (30d median resting_hr, latest vo2max_running/vo2max_cycling)
+    Derive live athlete_profile strictly from real wellness (30d median resting_hr, latest vo2max)
     and activities (99.5th percentile max_hr, best 20-min power * 0.95 for ftp).
+    Returns None for any metric absent from real data rather than inventing hardcoded defaults.
     """
-    rest_hr = 48
-    vo2max: Any = 54
+    rest_hr: Optional[int] = None
+    vo2max: Optional[float] = None
     if wellness_daily:
         sorted_w = sorted(
             [w for w in wellness_daily if isinstance(w, dict) and w.get("date")],
@@ -1482,9 +1483,9 @@ def derive_athlete_profile(
         lo = int(math.floor(idx))
         hi = int(math.ceil(idx))
         p995 = max_hrs[lo] + (max_hrs[hi] - max_hrs[lo]) * (idx - lo)
-        max_hr = int(round(p995))
+        max_hr: Optional[int] = int(round(p995))
     else:
-        max_hr = 192
+        max_hr = None
 
     best_20m: Optional[float] = None
     for a in activities:
@@ -1504,8 +1505,8 @@ def derive_athlete_profile(
                 if best_20m is None or avg_p > best_20m:
                     best_20m = avg_p
 
-    ftp = int(round(best_20m * 0.95)) if best_20m is not None and best_20m > 0 else 280
-    lthr = int(round(max_hr * 0.875))
+    ftp: Optional[int] = int(round(best_20m * 0.95)) if best_20m is not None and best_20m > 0 else None
+    lthr: Optional[int] = int(round(max_hr * 0.875)) if max_hr is not None else None
 
     return {
         "vo2max": vo2max,

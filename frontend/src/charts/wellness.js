@@ -398,16 +398,19 @@ function buildStepsCard(c, daily, isHero) {
 }
 
 function buildRhrCard(c, daily, isHero) {
-  const rhr = c.resting_hr || c.resting_heart_rate || 48;
+  const rhr = toFiniteWellnessNum(c.resting_hr ?? c.resting_heart_rate, null);
   const recentValidRhr = (daily || [])
     .slice(-7)
-    .map(d => Number(d.resting_hr ?? d.resting_heart_rate))
-    .filter(v => Number.isFinite(v) && v > 0);
+    .map(d => toFiniteWellnessNum(d.resting_hr ?? d.resting_heart_rate, null))
+    .filter(v => v !== null && v > 0);
   const computedAvg7d = recentValidRhr.length > 0
     ? Math.round(recentValidRhr.reduce((a, b) => a + b, 0) / recentValidRhr.length)
     : rhr;
-  const avg7d = c.resting_hr_7d_avg ?? computedAvg7d;
-  const rhrHistory = (daily || []).slice(-7).map(d => d.resting_hr || d.resting_heart_rate || rhr);
+  const avg7d = toFiniteWellnessNum(c.resting_hr_7d_avg, computedAvg7d);
+  const rhrHistory = recentValidRhr;
+  const rhrDisplay = rhr !== null ? `${rhr}` : '—';
+  const avg7dDisplay = avg7d !== null ? `${avg7d} bpm` : '—';
+  const rhrBadge = rhr !== null ? 'Optimal' : 'No Data';
 
   if (isHero) {
     return `
@@ -418,12 +421,12 @@ function buildRhrCard(c, daily, isHero) {
               <span class="w-2 h-2 rounded-full bg-rose-500"></span>
               <span>Resting Heart Rate</span>
             </div>
-            <div class="text-3xl font-bold font-mono text-white mt-1.5 tabular-nums">${rhr} <span class="text-sm font-sans font-normal text-zinc-500">bpm</span></div>
-            <div class="text-[11px] text-zinc-400 mt-1">7-Day Avg: ${avg7d} bpm</div>
+            <div class="text-3xl font-bold font-mono text-white mt-1.5 tabular-nums">${rhrDisplay} <span class="text-sm font-sans font-normal text-zinc-500">bpm</span></div>
+            <div class="text-[11px] text-zinc-400 mt-1">7-Day Avg: ${avg7dDisplay}</div>
           </div>
           <div class="flex flex-col items-end space-y-2">
             ${renderCardControls('resting_hr', true)}
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeColor('Optimal')}">Optimal</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${getStatusBadgeColor(rhrBadge)}">${rhrBadge}</span>
           </div>
         </div>
         <div class="pt-4 mt-3 border-t border-[#2d2147] flex items-center justify-between">
@@ -441,29 +444,31 @@ function buildRhrCard(c, daily, isHero) {
         ${renderCardControls('resting_hr', false)}
       </div>
       <div class="my-2">
-        <div class="text-xl font-bold font-mono text-white tabular-nums">${rhr} <span class="text-xs font-normal text-zinc-500">bpm</span></div>
-        <div class="text-[10px] text-zinc-400 mt-0.5">7d avg: ${avg7d} bpm</div>
+        <div class="text-xl font-bold font-mono text-white tabular-nums">${rhrDisplay} <span class="text-xs font-normal text-zinc-500">bpm</span></div>
+        <div class="text-[10px] text-zinc-400 mt-0.5">7d avg: ${avg7dDisplay}</div>
       </div>
-      <span class="inline-block self-start px-2 py-0.5 rounded text-[10px] font-semibold border ${getStatusBadgeColor('Optimal')}">Optimal</span>
+      <span class="inline-block self-start px-2 py-0.5 rounded text-[10px] font-semibold border ${getStatusBadgeColor(rhrBadge)}">${rhrBadge}</span>
     </div>
   `;
 }
 
 function buildSleepCard(c, daily, isHero) {
-  const sleepSec = c.sleep_seconds || 27900;
-  const score = c.sleep_score || 88;
-  const quality = c.sleep_quality || 'Good';
-  const deep = c.sleep_deep_seconds || 6300;
-  const light = c.sleep_light_seconds || 16200;
-  const rem = c.sleep_rem_seconds || 5400;
-  const awake = c.sleep_awake_seconds || 1800;
-  const totalStages = Math.max(1, deep + light + rem + awake);
+  const sleepSec = toFiniteWellnessNum(c.sleep_seconds, null);
+  const score = toFiniteWellnessNum(c.sleep_score, null);
+  const quality = c.sleep_quality || (score !== null ? (score >= 80 ? 'Good' : score >= 60 ? 'Fair' : 'Poor') : 'No Data');
+  const deep = toFiniteWellnessNum(c.sleep_deep_seconds, null);
+  const light = toFiniteWellnessNum(c.sleep_light_seconds, null);
+  const rem = toFiniteWellnessNum(c.sleep_rem_seconds, null);
+  const awake = toFiniteWellnessNum(c.sleep_awake_seconds, null);
+  const hasStages = deep !== null || light !== null || rem !== null || awake !== null;
+  const totalStages = hasStages ? Math.max(1, (deep || 0) + (light || 0) + (rem || 0) + (awake || 0)) : 0;
+  const scoreDisplay = score !== null ? `${score}/100` : '—';
 
   if (isHero) {
-    const deepPct = ((deep / totalStages) * 100).toFixed(1);
-    const lightPct = ((light / totalStages) * 100).toFixed(1);
-    const remPct = ((rem / totalStages) * 100).toFixed(1);
-    const awakePct = ((awake / totalStages) * 100).toFixed(1);
+    const deepPct = totalStages > 0 ? (((deep || 0) / totalStages) * 100).toFixed(1) : '0';
+    const lightPct = totalStages > 0 ? (((light || 0) / totalStages) * 100).toFixed(1) : '0';
+    const remPct = totalStages > 0 ? (((rem || 0) / totalStages) * 100).toFixed(1) : '0';
+    const awakePct = totalStages > 0 ? (((awake || 0) / totalStages) * 100).toFixed(1) : '0';
 
     return `
       <div id="card-wellness-sleep" ${getDraggableAttr()} data-metric="sleep" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col justify-between group transition relative hover:border-zinc-700">
@@ -474,7 +479,7 @@ function buildSleepCard(c, daily, isHero) {
               <span>Sleep</span>
             </div>
             <div class="text-3xl font-bold font-mono text-white mt-1.5 tabular-nums">${formatSleepDuration(sleepSec)}</div>
-            <div class="text-[11px] text-zinc-400 mt-1">Score: ${score}/100 • ${quality}</div>
+            <div class="text-[11px] text-zinc-400 mt-1">Score: ${scoreDisplay} • ${quality}</div>
           </div>
           <div class="flex flex-col items-end space-y-2">
             ${renderCardControls('sleep', true)}
@@ -506,7 +511,7 @@ function buildSleepCard(c, daily, isHero) {
       </div>
       <div class="my-2">
         <div class="text-xl font-bold font-mono text-white tabular-nums">${formatSleepDuration(sleepSec)}</div>
-        <div class="text-[10px] text-zinc-400 mt-0.5">Score: ${score} (${quality})</div>
+        <div class="text-[10px] text-zinc-400 mt-0.5">Score: ${score !== null ? score : '—'} (${quality})</div>
       </div>
       <span class="inline-block self-start px-2 py-0.5 rounded text-[10px] font-semibold border ${getStatusBadgeColor(quality)}">${quality}</span>
     </div>
@@ -536,9 +541,9 @@ function deriveStressQualifier(stress) {
 }
 
 function buildStressCard(c, daily, isHero) {
-  const rawStress = toFiniteWellnessNum(c?.stress_level, 24);
-  const stress = Math.max(0, Math.min(100, Math.round(rawStress)));
-  const qualifier = c?.stress_qualifier || c?.stress_status || deriveStressQualifier(stress);
+  const rawStress = toFiniteWellnessNum(c?.stress_level, null);
+  const stress = rawStress !== null ? Math.max(0, Math.min(100, Math.round(rawStress))) : null;
+  const qualifier = c?.stress_qualifier || c?.stress_status || (stress !== null ? deriveStressQualifier(stress) : 'No Data');
   const stressMax = toFiniteWellnessNum(c?.stress_max, null);
 
   const restSecRaw = toFiniteWellnessNum(c?.stress_rest_seconds, null);
@@ -547,8 +552,8 @@ function buildStressCard(c, daily, isHero) {
   const highSecRaw = toFiniteWellnessNum(c?.stress_high_seconds, null);
   const hasDurationFields = restSecRaw !== null || lowSecRaw !== null || medSecRaw !== null || highSecRaw !== null;
 
-  let restPct, lowPct, medPct, highPct;
-  let restLabel, lowLabel, medLabel, highLabel;
+  let restPct = 0, lowPct = 0, medPct = 0, highPct = 0;
+  let restLabel = '—', lowLabel = '—', medLabel = '—', highLabel = '—';
 
   if (hasDurationFields) {
     const restSec = Math.max(0, restSecRaw ?? 0);
@@ -561,17 +566,12 @@ function buildStressCard(c, daily, isHero) {
       lowPct = Number(((lowSec / totalSec) * 100).toFixed(1));
       medPct = Number(((medSec / totalSec) * 100).toFixed(1));
       highPct = Number(Math.max(0, 100 - restPct - lowPct - medPct).toFixed(1));
-    } else {
-      restPct = 100;
-      lowPct = 0;
-      medPct = 0;
-      highPct = 0;
     }
     restLabel = formatStressDurationShort(restSec);
     lowLabel = formatStressDurationShort(lowSec);
     medLabel = formatStressDurationShort(medSec);
     highLabel = formatStressDurationShort(highSec);
-  } else {
+  } else if (stress !== null) {
     const wRest = Math.max(5, 100 - stress * 1.15);
     const wLow = Math.max(5, 65 - Math.abs(stress - 38) * 0.9);
     const wMed = Math.max(4, 55 - Math.abs(stress - 63) * 0.95);
@@ -587,8 +587,9 @@ function buildStressCard(c, daily, isHero) {
     highLabel = `${Math.round(highPct)}%`;
   }
 
-  const dotColor = stress <= 25 ? '#38bdf8' : stress <= 50 ? '#fbbf24' : stress <= 75 ? '#f97316' : '#f43f5e';
+  const dotColor = stress === null ? '#71717a' : (stress <= 25 ? '#38bdf8' : stress <= 50 ? '#fbbf24' : stress <= 75 ? '#f97316' : '#f43f5e');
   const peakText = stressMax !== null ? ` • Peak: ${Math.round(stressMax)}` : '';
+  const stressDisplay = stress !== null ? `${stress}` : '—';
 
   if (isHero) {
     return `
@@ -599,7 +600,7 @@ function buildStressCard(c, daily, isHero) {
               <span class="w-2 h-2 rounded-full" style="background-color: ${dotColor};"></span>
               <span>Stress</span>
             </div>
-            <div class="text-3xl font-bold font-mono text-white mt-1.5 tabular-nums">${stress} <span class="text-sm font-sans font-normal text-zinc-500">/ 100</span></div>
+            <div class="text-3xl font-bold font-mono text-white mt-1.5 tabular-nums">${stressDisplay} <span class="text-sm font-sans font-normal text-zinc-500">/ 100</span></div>
             <div class="text-[11px] text-zinc-400 mt-1">${qualifier} Stress Level${peakText}</div>
           </div>
           <div class="flex flex-col items-end space-y-2">
@@ -645,7 +646,7 @@ function buildStressCard(c, daily, isHero) {
         ${renderCardControls('stress', false)}
       </div>
       <div class="my-2">
-        <div class="text-xl font-bold font-mono text-white tabular-nums">${stress} <span class="text-xs font-normal text-zinc-500">/ 100</span></div>
+        <div class="text-xl font-bold font-mono text-white tabular-nums">${stressDisplay} <span class="text-xs font-normal text-zinc-500">/ 100</span></div>
         <div class="text-[10px] text-zinc-400 mt-0.5">${qualifier} Stress</div>
       </div>
       <span class="inline-block self-start px-2 py-0.5 rounded text-[10px] font-semibold border ${getStatusBadgeColor(qualifier)}">${qualifier}</span>
@@ -776,12 +777,15 @@ function buildHrvCard(c, daily, isHero) {
 }
 
 function buildIntensityCard(c, daily, isHero) {
-  const weekly = c.intensity_minutes_weekly ?? c.active_intensity_minutes ?? 52;
-  const goal = c.intensity_minutes_goal || 150;
-  const pct = Math.round((weekly / goal) * 100);
+  const weekly = toFiniteWellnessNum(c.intensity_minutes_weekly ?? c.active_intensity_minutes, null);
+  const goal = toFiniteWellnessNum(c.intensity_minutes_goal, 150);
+  const pct = (weekly !== null && goal > 0) ? Math.round((weekly / goal) * 100) : 0;
   const hasExplicitBreakdown = c.intensity_minutes_moderate != null || c.intensity_minutes_vigorous != null;
-  const mod = hasExplicitBreakdown ? Number(c.intensity_minutes_moderate ?? 0) : Math.round(weekly * 0.6);
-  const vig = hasExplicitBreakdown ? Number(c.intensity_minutes_vigorous ?? 0) : Math.round(weekly * 0.4);
+  const mod = hasExplicitBreakdown ? toFiniteWellnessNum(c.intensity_minutes_moderate, 0) : null;
+  const vig = hasExplicitBreakdown ? toFiniteWellnessNum(c.intensity_minutes_vigorous, 0) : null;
+  const weeklyDisplay = weekly !== null ? `${weekly}` : '—';
+  const badgeText = weekly === null ? 'No Data' : (pct >= 100 ? 'Goal Met' : 'In Progress');
+  const breakdownText = hasExplicitBreakdown ? `Moderate (${mod}m) • Vigorous (${vig}m)` : 'Moderate / Vigorous: —';
 
   if (isHero) {
     return `
@@ -792,19 +796,19 @@ function buildIntensityCard(c, daily, isHero) {
               <span class="w-2 h-2 rounded-full bg-lime-400"></span>
               <span>Active Intensity Minutes</span>
             </div>
-            <div class="text-3xl font-bold font-mono text-white mt-1.5 tabular-nums">${weekly} <span class="text-sm font-sans font-normal text-zinc-500">min/wk</span></div>
-            <div class="text-[11px] text-zinc-400 mt-1">Goal: ${goal} min (${pct}%)</div>
+            <div class="text-3xl font-bold font-mono text-white mt-1.5 tabular-nums">${weeklyDisplay} <span class="text-sm font-sans font-normal text-zinc-500">min/wk</span></div>
+            <div class="text-[11px] text-zinc-400 mt-1">Goal: ${goal} min (${weekly !== null ? `${pct}%` : '—'})</div>
           </div>
           <div class="flex flex-col items-end space-y-2">
             ${renderCardControls('intensity_minutes', true)}
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${pct >= 100 ? 'text-lime-400 border-lime-500/30 bg-lime-500/10' : 'text-zinc-400 border-zinc-700 bg-zinc-800'}">${pct >= 100 ? 'Goal Met' : 'In Progress'}</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border ${weekly !== null && pct >= 100 ? 'text-lime-400 border-lime-500/30 bg-lime-500/10' : 'text-zinc-400 border-zinc-700 bg-zinc-800'}">${badgeText}</span>
           </div>
         </div>
 
         <div class="pt-4 mt-3 border-t border-[#2d2147] space-y-1.5">
           <div class="flex justify-between text-[11px] text-zinc-400">
-            <span>Moderate (${mod}m) • Vigorous (${vig}m)</span>
-            <span class="text-lime-400 font-mono text-[10px]">${pct}%</span>
+            <span>${breakdownText}</span>
+            <span class="text-lime-400 font-mono text-[10px]">${weekly !== null ? `${pct}%` : '—'}</span>
           </div>
           <div class="w-full bg-zinc-800 rounded-full h-2.5 overflow-hidden">
             <div class="bg-lime-400 h-full rounded-full" style="width: ${Math.min(100, pct)}%"></div>
@@ -821,8 +825,8 @@ function buildIntensityCard(c, daily, isHero) {
         ${renderCardControls('intensity_minutes', false)}
       </div>
       <div class="my-2">
-        <div class="text-xl font-bold font-mono text-white tabular-nums">${weekly} <span class="text-xs font-normal text-zinc-500">min</span></div>
-        <div class="text-[10px] text-zinc-400 mt-0.5">${pct}% of ${goal}m goal</div>
+        <div class="text-xl font-bold font-mono text-white tabular-nums">${weeklyDisplay} <span class="text-xs font-normal text-zinc-500">min</span></div>
+        <div class="text-[10px] text-zinc-400 mt-0.5">${weekly !== null ? `${pct}%` : '—'} of ${goal}m goal</div>
       </div>
       <div class="w-full bg-zinc-800 rounded-full h-1.5 overflow-hidden">
         <div class="bg-lime-400 h-full rounded-full" style="width: ${Math.min(100, pct)}%"></div>
@@ -832,10 +836,10 @@ function buildIntensityCard(c, daily, isHero) {
 }
 
 function buildCaloriesCard(c, daily, isHero) {
-  const total = c.daily_calories || 2410;
-  const active = c.active_calories || 680;
-  const bmr = c.bmr_calories || Math.max(0, total - active);
-  const activePct = Math.round((active / Math.max(1, total)) * 100);
+  const total = toFiniteWellnessNum(c.daily_calories, null);
+  const active = toFiniteWellnessNum(c.active_calories, null);
+  const bmr = toFiniteWellnessNum(c.bmr_calories, (total !== null && active !== null) ? Math.max(0, total - active) : null);
+  const activePct = (total !== null && total > 0 && active !== null) ? Math.round((active / total) * 100) : 0;
 
   if (isHero) {
     return `
@@ -851,18 +855,18 @@ function buildCaloriesCard(c, daily, isHero) {
           </div>
           <div class="flex flex-col items-end space-y-2">
             ${renderCardControls('calories', true)}
-            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border text-orange-400 border-orange-500/30 bg-orange-500/10">${activePct}% Active</span>
+            <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold border text-orange-400 border-orange-500/30 bg-orange-500/10">${total !== null && active !== null ? `${activePct}% Active` : 'No Data'}</span>
           </div>
         </div>
 
         <div class="pt-4 mt-3 border-t border-[#2d2147] space-y-1.5">
           <div class="flex justify-between text-[11px] text-zinc-400">
             <span>Calorie Burn Split</span>
-            <span class="font-mono text-[10px] text-orange-400">${active} Active / ${bmr} BMR</span>
+            <span class="font-mono text-[10px] text-orange-400">${active !== null ? active : '—'} Active / ${bmr !== null ? bmr : '—'} BMR</span>
           </div>
           <div class="w-full bg-zinc-800 rounded-full h-2.5 flex overflow-hidden">
-            <div class="bg-orange-500 h-full" style="width: ${activePct}%" title="Active: ${active} kcal"></div>
-            <div class="bg-zinc-700 h-full flex-1" title="Resting: ${bmr} kcal"></div>
+            <div class="bg-orange-500 h-full" style="width: ${activePct}%" title="Active: ${formatCalories(active)} kcal"></div>
+            <div class="bg-zinc-700 h-full flex-1" title="Resting: ${formatCalories(bmr)} kcal"></div>
           </div>
         </div>
       </div>
@@ -1020,10 +1024,12 @@ export function renderWellnessDashboard(rollup, containerId = 'wellness-dashboar
 }
 
 function renderReadinessAndVitalsStrip(current) {
-  const trScore = Number(current.training_readiness_score ?? 78);
-  const trLevel = current.training_readiness_level || (trScore >= 80 ? 'Prime' : trScore >= 60 ? 'High' : trScore >= 40 ? 'Moderate' : 'Low');
-  const trColor = trScore >= 80 ? 'text-emerald-400' : trScore >= 60 ? 'text-cyan-400' : trScore >= 40 ? 'text-amber-400' : 'text-rose-400';
-  const trBg = trScore >= 80 ? 'bg-emerald-500' : trScore >= 60 ? 'bg-cyan-500' : trScore >= 40 ? 'bg-amber-500' : 'bg-rose-500';
+  const trScore = toFiniteWellnessNum(current.training_readiness_score, null);
+  const trLevel = current.training_readiness_level || (trScore === null ? 'No Data' : (trScore >= 80 ? 'Prime' : trScore >= 60 ? 'High' : trScore >= 40 ? 'Moderate' : 'Low'));
+  const trColor = trScore === null ? 'text-zinc-400' : (trScore >= 80 ? 'text-emerald-400' : trScore >= 60 ? 'text-cyan-400' : trScore >= 40 ? 'text-amber-400' : 'text-rose-400');
+  const trBg = trScore === null ? 'bg-zinc-600' : (trScore >= 80 ? 'bg-emerald-500' : trScore >= 60 ? 'bg-cyan-500' : trScore >= 40 ? 'bg-amber-500' : 'bg-rose-500');
+  const trDisplay = trScore !== null ? `${trScore}` : '—';
+  const trBarWidth = trScore !== null ? Math.max(0, Math.min(100, trScore)) : 0;
 
   const vo2Run = current.vo2max_running != null ? Number(current.vo2max_running).toFixed(1) : '--';
   const vo2Cyc = current.vo2max_cycling != null ? Number(current.vo2max_cycling).toFixed(1) : '--';
@@ -1038,9 +1044,9 @@ function renderReadinessAndVitalsStrip(current) {
   const floorsDesc = current.floors_descended != null ? current.floors_descended : '--';
 
   const hydMl = current.hydration_ml != null ? Number(current.hydration_ml) : null;
-  const hydGoal = Number(current.hydration_goal_ml || 2500);
+  const hydGoal = toFiniteWellnessNum(current.hydration_goal_ml, null);
   const hydLiters = hydMl != null ? (hydMl / 1000).toFixed(2) : '--';
-  const hydPct = hydMl != null ? Math.min(100, Math.round((hydMl / hydGoal) * 100)) : 0;
+  const hydPct = (hydMl != null && hydGoal && hydGoal > 0) ? Math.min(100, Math.round((hydMl / hydGoal) * 100)) : 0;
 
   const weightKg = current.weight_kg != null ? Number(current.weight_kg).toFixed(1) : '--';
   const bodyFat = current.body_fat_pct != null ? Number(current.body_fat_pct).toFixed(1) : '--';
@@ -1053,11 +1059,11 @@ function renderReadinessAndVitalsStrip(current) {
         <span class="text-[10px] font-mono px-2 py-0.5 rounded border border-[#2d2147] bg-[#1b132e] ${trColor}">${trLevel}</span>
       </div>
       <div class="mt-3 flex items-baseline space-x-2">
-        <span class="text-3xl font-bold font-mono tabular-nums ${trColor}">${trScore}</span>
+        <span class="text-3xl font-bold font-mono tabular-nums ${trColor}">${trDisplay}</span>
         <span class="text-xs text-zinc-500 font-mono">/ 100</span>
       </div>
       <div class="mt-3 w-full h-2 bg-[#1b132e] rounded-full overflow-hidden">
-        <div class="h-full ${trBg} rounded-full" style="width: ${Math.max(0, Math.min(100, trScore))}%"></div>
+        <div class="h-full ${trBg} rounded-full" style="width: ${trBarWidth}%"></div>
       </div>
       <div class="mt-2 text-[11px] text-zinc-500">Click for readiness trend &amp; history</div>
     </div>
@@ -1090,7 +1096,7 @@ function renderReadinessAndVitalsStrip(current) {
       <div id="card-wellness-hydration" data-metric="hydration" class="bg-[#130d21] border border-[#2d2147] hover:border-blue-500/40 rounded-xl p-4 flex flex-col justify-between transition-colors cursor-pointer">
         <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Hydration</div>
         <div class="mt-2 text-2xl font-bold font-mono text-blue-400 tabular-nums">${hydLiters} <span class="text-xs font-normal text-zinc-500">L</span></div>
-        <div class="mt-1 text-[11px] text-zinc-500 font-mono">${hydPct}% of ${(hydGoal / 1000).toFixed(1)}L</div>
+        <div class="mt-1 text-[11px] text-zinc-500 font-mono">${hydGoal ? `${hydPct}% of ${(hydGoal / 1000).toFixed(1)}L` : '—'}</div>
       </div>
 
       <div id="card-wellness-weight" data-metric="weight" class="bg-[#130d21] border border-[#2d2147] hover:border-fuchsia-500/40 rounded-xl p-4 flex flex-col justify-between transition-colors cursor-pointer">

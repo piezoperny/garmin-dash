@@ -1298,7 +1298,10 @@ export function resolveVo2MaxSeries(records, rollup) {
     }
 
     if (anchors.length === 0) {
-      const base = typeof fallbackBase === 'number' && !isNaN(fallbackBase) ? fallbackBase : 50.0;
+      if (typeof fallbackBase !== 'number' || isNaN(fallbackBase) || fallbackBase <= 0) {
+        return result; // All nulls — never fabricate fake VO2 max when absent
+      }
+      const base = fallbackBase;
       const firstCtl = ctlMap.get(records[0]?.date);
       for (let i = 0; i < n; i++) {
         const ctl = ctlMap.get(records[i]?.date);
@@ -1352,8 +1355,8 @@ export function resolveVo2MaxSeries(records, rollup) {
   const rawCyc = records.map(r => (typeof r.vo2max_cycling === 'number' && !isNaN(r.vo2max_cycling)) ? r.vo2max_cycling : null);
   const hasCycAnchor = rawCyc.some(v => v !== null);
   const cyc = hasCycAnchor
-    ? interpolateSeries(rawCyc, typeof athleteVo2 === 'number' ? athleteVo2 - 2.0 : 48.0)
-    : run.map(v => Math.round(Math.max(20, v - 2.0) * 10) / 10);
+    ? interpolateSeries(rawCyc, typeof athleteVo2 === 'number' ? athleteVo2 - 2.0 : null)
+    : run.map(v => (v === null ? null : Math.round(Math.max(20, v - 2.0) * 10) / 10));
 
   const resolvedRecords = records.map((r, i) => ({
     ...r,

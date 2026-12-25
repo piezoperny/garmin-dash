@@ -142,35 +142,37 @@ export function renderKPICards(rollup, unit = 'km', sportFilter = 'all') {
   // 4. Training Status KPI
   const statusEl = document.getElementById('kpi-status');
   if (statusEl) {
-    let latestATL = 50;
-    let latestCTL = 50;
+    let latestATL = null;
+    let latestCTL = null;
     const daily = rollup?.training_load?.daily || [];
     if (daily.length > 0) {
       const latestDay = daily[daily.length - 1];
-      latestATL = Number(latestDay.atl ?? 50);
-      latestCTL = Number(latestDay.ctl ?? 50);
+      latestATL = latestDay.atl != null ? Number(latestDay.atl) : null;
+      latestCTL = latestDay.ctl != null ? Number(latestDay.ctl) : null;
     } else if (weekly.length > 0) {
       const latest = weekly[weekly.length - 1];
-      latestATL = Number(latest.atl ?? 50);
-      latestCTL = Number(latest.ctl ?? 50);
+      latestATL = latest.atl != null ? Number(latest.atl) : null;
+      latestCTL = latest.ctl != null ? Number(latest.ctl) : null;
     }
 
-    const acwr = latestCTL > 0 ? (latestATL / latestCTL) : (latestATL > 0 ? 1.5 : 0.0);
-    let statusText = 'Optimal';
-    let statusClass = 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
+    let statusText = 'No Data';
+    let statusClass = 'text-zinc-400 border-zinc-700 bg-zinc-800/50';
 
-    if (acwr > 1.35) {
-      statusText = 'Overreaching';
-      statusClass = 'text-rose-400 border-rose-500/30 bg-rose-500/10';
-    } else if (acwr >= 1.05) {
-      statusText = 'Productive';
-      statusClass = 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10';
-    } else if (acwr >= 0.85) {
-      statusText = 'Optimal';
-      statusClass = 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
-    } else {
-      statusText = 'Recovery';
-      statusClass = 'text-amber-400 border-amber-500/30 bg-amber-500/10';
+    if (latestATL !== null && latestCTL !== null) {
+      const acwr = latestCTL > 0 ? (latestATL / latestCTL) : (latestATL > 0 ? 1.5 : 0.0);
+      if (acwr > 1.35) {
+        statusText = 'Overreaching';
+        statusClass = 'text-rose-400 border-rose-500/30 bg-rose-500/10';
+      } else if (acwr >= 1.05) {
+        statusText = 'Productive';
+        statusClass = 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10';
+      } else if (acwr >= 0.85) {
+        statusText = 'Optimal';
+        statusClass = 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
+      } else {
+        statusText = 'Recovery';
+        statusClass = 'text-amber-400 border-amber-500/30 bg-amber-500/10';
+      }
     }
 
     statusEl.textContent = statusText;

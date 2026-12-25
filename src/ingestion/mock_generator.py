@@ -1606,8 +1606,8 @@ def compile_rollup(
             hr_zone_seconds["Z3"] += z3_acc
             hr_zone_seconds["Z4"] += z4_acc
             hr_zone_seconds["Z5"] += z5_acc
-        else:
-            # Fallback estimation strictly summing to dur_sec
+        elif int(act.get("avg_hr") or 0) > 0:
+            # Estimate from avg_hr only when an actual HR measurement exists
             fb_z1 = int(dur_sec * 0.15)
             fb_z2 = int(dur_sec * 0.45)
             fb_z3 = int(dur_sec * 0.25)
@@ -1619,9 +1619,10 @@ def compile_rollup(
             hr_zone_seconds["Z4"] += fb_z4
             hr_zone_seconds["Z5"] += fb_z5
 
-        # Power zones (for cycling)
+        # Power zones (for cycling with actual power data only)
         if sport in ("cycling", "cycle") and has_cycling_power:
             p_stream = act.get("telemetry_stream", {}).get("power") if isinstance(act.get("telemetry_stream"), dict) else None
+            act_avg_p = float(act.get("avg_power") or act.get("avg_power_watts") or 0.0)
             if isinstance(p_stream, list) and len(p_stream) > 0 and any(float(p or 0) > 0 for p in p_stream):
                 used_power_stream = True
                 stream_len = len(p_stream)
@@ -1642,7 +1643,7 @@ def compile_rollup(
                         power_zone_seconds["Z2"] += ratio
                     else:
                         power_zone_seconds["Z1"] += ratio
-            else:
+            elif act_avg_p > 0:
                 used_power_fallback = True
                 power_zone_seconds["Z1"] += int(dur_sec * 0.12)
                 power_zone_seconds["Z2"] += int(dur_sec * 0.48)
@@ -1652,7 +1653,7 @@ def compile_rollup(
                 power_zone_seconds["Z6"] += int(dur_sec * 0.015)
                 power_zone_seconds["Z7"] += int(dur_sec * 0.005)
 
-        # Pace zones (for hiking / running)
+        # Pace zones (for hiking / running with actual speed/splits/distance data only)
         if sport in ("hiking", "running", "run", "hike"):
             tel_dict = act.get("telemetry_stream") if isinstance(act.get("telemetry_stream"), dict) else None
             speed_stream = tel_dict.get("speed") if tel_dict else None
@@ -1683,13 +1684,10 @@ def compile_rollup(
                         pace_zone_seconds[_classify_pace_zone(1000.0 / sp_speed)] += sp_dur
                     else:
                         pace_zone_seconds["Recovery"] += sp_dur
-            else:
+            elif dist_km > 0 and dur_sec > 0:
                 used_pace_fallback = True
-                pace_zone_seconds["Recovery"] += int(dur_sec * 0.15)
-                pace_zone_seconds["Aerobic"] += int(dur_sec * 0.50)
-                pace_zone_seconds["Tempo"] += int(dur_sec * 0.20)
-                pace_zone_seconds["Threshold"] += int(dur_sec * 0.12)
-                pace_zone_seconds["Interval"] += int(dur_sec * 0.03)
+                avg_pace_s = dur_sec / dist_km
+                pace_zone_seconds[_classify_pace_zone(avg_pace_s)] += dur_sec
 
     # Format canonical physiological blocks with percentage and dynamic boundaries
     total_hr_sec = sum(hr_zone_seconds.values())
@@ -1954,16 +1952,22 @@ def compile_rollup(
             m_out[fk] = round(m_out[fk], 1)
         monthly_list.append(m_out)
 
+    out_vo2 = athlete_profile.get("vo2max")
+    out_ftp = athlete_profile.get("cycling_ftp") if athlete_profile.get("cycling_ftp") is not None else athlete_profile.get("ftp")
+    out_lthr = athlete_profile.get("lthr")
+    out_max_hr = athlete_profile.get("max_hr")
+    out_rest_hr = athlete_profile.get("rest_hr")
+
     return {
         "version": "1.0.0",
         "generated_at": generated_at,
         "athlete": {
-            "vo2max": athlete_profile.get("vo2max", 54),
-            "cycling_ftp": int(ftp),
-            "ftp": int(ftp),
-            "lthr": lthr,
-            "max_hr": max_hr,
-            "rest_hr": rest_hr,
+            "vo2max": out_vo2,
+            "cycling_ftp": int(out_ftp) if out_ftp is not None else None,
+            "ftp": int(out_ftp) if out_ftp is not None else None,
+            "lthr": int(out_lthr) if out_lthr is not None else None,
+            "max_hr": int(out_max_hr) if out_max_hr is not None else None,
+            "rest_hr": int(out_rest_hr) if out_rest_hr is not None else None,
         },
         "summary": {
             "total_activities": len(canonical_activities),
@@ -1983,7 +1987,7 @@ def compile_rollup(
         },
         "physiological": {
             "has_power_data": bool(has_cycling_power),
-            "ftp": int(ftp),
+            "ftp": int(out_ftp) if out_ftp is not None else None,
             "heart_rate_zones": heart_rate_zones_list,
             "power_zones": power_zones_list,
             "pace_zones": pace_zones_list,

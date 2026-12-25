@@ -12,8 +12,9 @@
 
 import assert from 'node:assert/strict';
 import { renderKPICards } from '../frontend/src/charts/endurance.js';
-import { getCogganWattRange } from '../frontend/src/charts/physiological.js';
+import { getCogganWattRange, computeClientHeartRateZones } from '../frontend/src/charts/physiological.js';
 import { renderWellnessDashboard, saveWellnessLayout } from '../frontend/src/charts/wellness.js';
+import { resolveVo2MaxSeries } from '../frontend/src/charts/trends_modal.js';
 import { computePersonalRecords } from '../frontend/src/charts/achievements.js';
 import { formatPace } from '../frontend/src/charts/activities.js';
 
@@ -123,6 +124,48 @@ import { formatPace } from '../frontend/src/charts/activities.js';
   assert.equal(formatPace(300, 'km'), '5:00/km');
   assert.equal(formatPace(300, 'mi'), '8:03/mi');
   assert.equal(formatPace(0, 'km'), '-');
+}
+
+// 7. Zero hardcoded data on empty/sparse inputs
+{
+  // Empty HR zones must be 0s (never fabricated 66-hour defaults [36000, 108000, ...])
+  const emptyZones = computeClientHeartRateZones([], 190);
+  assert.equal(emptyZones.reduce((s, z) => s + z.seconds, 0), 0);
+
+  // Empty training_load must yield 'No Data' (never fake 50/50 Optimal)
+  const dom = {
+    'kpi-total-distance': { textContent: '' },
+    'kpi-total-time': { textContent: '' },
+    'kpi-weekly-load': { textContent: '' },
+    'kpi-status': { textContent: '', className: '' }
+  };
+  globalThis.document = { getElementById: (id) => dom[id] || null };
+  renderKPICards({ activities: [], training_load: { daily: [], weekly: [] } });
+  assert.equal(dom['kpi-status'].textContent, 'No Data');
+
+  // Empty VO2 max must return nulls (never fabricated 50.0)
+  const vo2 = resolveVo2MaxSeries([{ date: '2026-12-20' }, { date: '2026-12-21' }], { athlete: { vo2max: null } });
+  assert.deepEqual(vo2.run, [null, null]);
+  assert.deepEqual(vo2.cyc, [null, null]);
+
+  // Minimal wellness current object must NOT fabricate 7h 45m, 88, 2,410, 680, 78, 52, 48, or 24
+  const makeBox = () => ({ innerHTML: '', className: '', id: '', querySelectorAll: () => [], addEventListener() {}, appendChild() {} });
+  const elMap = {
+    'wellness-dashboard': makeBox(),
+    'wellness-in-focus': makeBox(),
+    'wellness-at-a-glance': makeBox(),
+    'wellness-readiness-vitals': makeBox()
+  };
+  globalThis.document = { getElementById: (id) => elMap[id] || null, querySelectorAll: () => [], createElement: () => makeBox() };
+  saveWellnessLayout({
+    in_focus: ['sleep', 'calories', 'stress', 'resting_hr', 'intensity_minutes'],
+    at_a_glance: ['body_battery', 'hrv', 'steps']
+  });
+  renderWellnessDashboard({ wellness: { current: { date: '2026-12-25' }, daily: [] } });
+  const combined = Object.values(elMap).map((b) => b.innerHTML).join('\n');
+  for (const fake of ['7h 45m', '88/100', '2,410', '680', '>78<', '>52 ', '>48 ', '>24 ']) {
+    assert.ok(!combined.includes(fake), `Wellness dashboard must not contain fabricated fallback ${fake}`);
+  }
 }
 
 console.log('test_performance_formulas_frontend.js: ALL PASS');

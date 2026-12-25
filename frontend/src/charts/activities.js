@@ -1330,8 +1330,19 @@ function renderFallbackProfile(ctx, act, width, height, isStrength, unit) {
 
   // Draw split heart rate profile for workouts with splits
   let hrData = splits.map(s => (s && typeof s.avg_hr === 'number' && !isNaN(s.avg_hr)) ? s.avg_hr : (act?.avg_hr || 0));
+  const hasRealHr = hrData.some(v => v > 0) || Number(act?.avg_hr) > 0;
+  if (!hasRealHr) {
+    if (typeof ctx.fillText === 'function') {
+      ctx.fillStyle = '#71717a';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('No heart rate telemetry recorded', width / 2, height / 2);
+    }
+    return;
+  }
   if (isStrength && (hrData.length === 1 || hrData.every(v => v === hrData[0]))) {
-    const avgHr = Number(act?.avg_hr) || hrData[0] || 122;
+    const avgHr = Number(act?.avg_hr) || hrData[0];
     const maxHr = Math.max(avgHr + 10, Number(act?.max_hr) || avgHr + 24);
     const durSec = Number(act?.duration_seconds) || 2700;
     const idStr = String(act?.id || 'strength');

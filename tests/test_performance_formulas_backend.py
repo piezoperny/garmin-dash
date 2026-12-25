@@ -92,6 +92,39 @@ class TestBackendPerformanceFormulas(unittest.TestCase):
         self.assertEqual(monthly[0]["running_hours"], 8.8)
         self.assertEqual(monthly[0]["run_km"], 88.8)
 
+    def test_no_hardcoded_athlete_profile_or_zone_fabrication(self):
+        """Empty/sensorless live data must return None/0 rather than hardcoded 48/54/192/280 or fake zone seconds."""
+        from src.ingestion.sync import derive_athlete_profile
+
+        profile = derive_athlete_profile([], [])
+        self.assertIsNone(profile["rest_hr"])
+        self.assertIsNone(profile["vo2max"])
+        self.assertIsNone(profile["max_hr"])
+        self.assertIsNone(profile["ftp"])
+        self.assertIsNone(profile["cycling_ftp"])
+        self.assertIsNone(profile["lthr"])
+
+        # Activity with no HR, no power, no distance must not fabricate zone seconds
+        sensorless_act = {
+            "id": "no_sensors",
+            "sport": "cycling",
+            "title": "Unmonitored Spin",
+            "start_time": "2026-06-01T08:00:00Z",
+            "duration_seconds": 3600,
+            "moving_time_seconds": 3600,
+            "distance_meters": 0.0,
+            "avg_hr": 0,
+            "avg_power": None,
+            "tss": 0.0,
+        }
+        rollup = compile_rollup([sensorless_act], athlete_profile=profile, wellness={"daily": [], "current": {}})
+        self.assertIsNone(rollup["athlete"]["ftp"])
+        self.assertIsNone(rollup["athlete"]["vo2max"])
+        self.assertIsNone(rollup["athlete"]["max_hr"])
+        self.assertEqual(sum(z["seconds"] for z in rollup["physiological"]["heart_rate_zones"]), 0)
+        self.assertEqual(sum(z["seconds"] for z in rollup["physiological"]["power_zones"]), 0)
+        self.assertEqual(sum(z["seconds"] for z in rollup["physiological"]["pace_zones"]), 0)
+
 
 if __name__ == "__main__":
     unittest.main()

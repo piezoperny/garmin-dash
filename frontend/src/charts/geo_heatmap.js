@@ -3,15 +3,15 @@
  *
  * StatsHunters-Style Geographic Heatmap & Explorer Tiles View
  * - Lazily fetches, decrypts (off-thread via crypto_worker.js), and caches (via shard_cache.js)
- *   the dedicated `geo_heatmap.enc` shard ONLY when the user opens the Explore view.
- * - High-performance Leaflet Canvas renderer (`L.canvas()`) for 60 fps pan/zoom across hundreds of tracks.
- * - Track display modes: Heatmap Glow (layered translucent strokes) & Individual Lines (sport-colored).
- * - Mountain-focused keyless basemaps: OpenTopoMap (default), CartoDB Dark Matter, Esri World Imagery,
- *   plus toggleable Waymarked Trails (Hiking) overlay.
+ *   yearly immutable encrypted geo shards (`geo/geo_YYYY.enc`, with v1 `geo_heatmap.enc` fallback).
+ * - Full-screen locked 100vh Leaflet Canvas map (`L.canvas({ tolerance: 14 })`) for 60 fps pan/zoom
+ *   and generous 14px track click/hover hitboxes.
+ * - High-contrast StatsHunters visuals: CartoDB Dark Matter + vivid crimson tracks by default,
+ *   contrast-muted OpenTopoMap + dark-cased trails, Satellite view, and Waymarked Hiking Trails overlay.
  * - Explorer Tiles (Web Mercator Z14): Visited tiles, Max Cluster (4-neighbor connected interior tiles),
  *   Max Square (N x N via 2D dynamic programming), and zoomed-in unvisited neighbor grid outlines.
- * - Live client-side filtering (sport presets, year/date range, minimum elevation gain), live stats,
- *   activity click highlight & popup with detail drawer trigger, Fit to Tracks, and right-click scouting.
+ * - Overlapping-track click picker (1 / N switcher), hover preview glow, Fit to Tracks, and
+ *   right-click coordinate scouting.
  */
 
 import { decodePolyline, ensureLeafletLoaded } from './route_map.js';
@@ -22,17 +22,9 @@ import { escapeHtml } from './activities.js';
 
 export const DEFAULT_GEO_ZOOM = 14;
 export const DEFAULT_GEO_AAD = 'garmin-dash:v1:geo_heatmap';
+export const TRACK_HIT_TOLERANCE_PX = 14;
 
 export const BASEMAP_CONFIGS = {
-  opentopomap: {
-    id: 'opentopomap',
-    label: 'OpenTopoMap',
-    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
-    options: {
-      maxZoom: 17,
-      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Style: &copy; OpenTopoMap (CC-BY-SA)'
-    }
-  },
   dark: {
     id: 'dark',
     label: 'Dark Matter',
@@ -41,6 +33,16 @@ export const BASEMAP_CONFIGS = {
       maxZoom: 19,
       subdomains: 'abcd',
       attribution: '&copy; OpenStreetMap contributors &copy; CARTO'
+    }
+  },
+  opentopomap: {
+    id: 'opentopomap',
+    label: 'Muted Topo',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    options: {
+      maxZoom: 17,
+      className: 'explore-topo-muted',
+      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Style: &copy; OpenTopoMap (CC-BY-SA)'
     }
   },
   satellite: {
@@ -54,20 +56,23 @@ export const BASEMAP_CONFIGS = {
   }
 };
 
+const BASEMAP_CYCLE_ORDER = ['dark', 'opentopomap', 'satellite'];
+
 export const WAYMARKED_HIKING_URL = 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png';
 
 const SPORT_LINE_COLORS = {
   hiking: '#10b981',   // emerald-500
-  running: '#f59e0b',  // amber-500
+  running: '#ff2a4b',  // vivid crimson-rose
   cycling: '#38bdf8',  // sky-400
-  walking: '#a855f7',  // purple-500
+  walking: '#c084fc',  // purple-400
   skiing: '#22d3ee',   // cyan-400
-  other: '#ec4899'     // pink-500
+  other: '#f472b6'     // pink-400
 };
 
 // Module state
 let cachedGeoPayload = null;
-let cachedGeoSha = null;
+let cachedGeoFingerprint = null;
+let cachedYearShards = new Map(); // `${year}:${sha}` -> payload
 let inFlightGeoLoad = null;
 
 let exploreMap = null;
@@ -75,6 +80,7 @@ let canvasRenderer = null;
 let activeBasemapLayer = null;
 let waymarkedOverlayLayer = null;
 let tracksLayerGroup = null;
+let hoverLayerGroup = null;
 let highlightLayerGroup = null;
 let tilesLayerGroup = null;
 let unvisitedTilesLayerGroup = null;
@@ -84,15 +90,25 @@ let currentRollupRef = null;
 let currentUnit = 'km';
 let onOpenActivityCallback = null;
 let decodedTrackCache = new Map(); // actId -> Array<Array<[lat, lng]>>
+let lastFilteredActivities = [];
+let lastRenderedStats = null;
+
+// Active overlapping selection popup state
+let activeOverlapSelection = {
+  activities: [],
+  index: 0,
+  latlng: null
+};
 
 const filterState = {
-  sport: 'all',          // 'all' | 'hiking_trail' | 'hiking' | 'running' | 'cycling'
-  year: 'all',           // 'all' | '30d' | '90d' | '365d' | 'YYYY'
+  sport: 'all',           // 'all' | 'hiking_trail' | 'hiking' | 'running' | 'cycling'
+  year: 'all',            // 'all' | '30d' | '90d' | '365d' | 'YYYY'
   minElevationM: 0,
   displayMode: 'heatmap', // 'heatmap' | 'lines'
-  basemap: 'opentopomap', // 'opentopomap' | 'dark' | 'satellite'
+  basemap: 'dark',        // 'dark' | 'opentopomap' | 'satellite'
   showWaymarked: false,
-  showTiles: true
+  showTiles: true,
+  drawerOpen: false
 };
 
 // ============================================================================
@@ -151,15 +167,6 @@ function parseTileKey(key) {
  * - Max Square (largest contiguous N x N square of visited tiles via 2D DP)
  *
  * @param {Iterable<[number, number]>} tilePairs
- * @returns {{
- *   totalTiles: number,
- *   visitedSet: Set<string>,
- *   clusterTiles: Set<string>,
- *   maxCluster: Set<string>,
- *   maxClusterSize: number,
- *   maxSquare: { size: number, minX: number, minY: number, maxX: number, maxY: number } | null,
- *   maxSquareSize: number
- * }}
  */
 export function computeExplorerStats(tilePairs) {
   const visitedSet = new Set();
@@ -238,7 +245,6 @@ export function computeExplorerStats(tilePairs) {
   }
 
   // 3. Compute Max Square (N x N contiguous visited tiles) via sparse 2D DP
-  // Sort by (x asc, y asc) so (x-1, y), (x, y-1), (x-1, y-1) are always evaluated first.
   coords.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
   const dp = new Map();
   let bestSize = 0;
@@ -282,9 +288,6 @@ export function computeExplorerStats(tilePairs) {
 /**
  * Computes the 1-ring of unvisited cardinal neighbor tiles adjacent to visited tiles,
  * optionally constrained to a tile bounding box [minX, minY, maxX, maxY].
- * @param {Set<string>} visitedSet
- * @param {{ minX: number, minY: number, maxX: number, maxY: number } | null} [tileBounds]
- * @returns {Array<[number, number]>}
  */
 export function computeUnvisitedNeighbors(visitedSet, tileBounds = null) {
   if (!visitedSet || visitedSet.size === 0) return [];
@@ -318,16 +321,9 @@ export function computeUnvisitedNeighbors(visitedSet, tileBounds = null) {
 }
 
 // ============================================================================
-// Client-Side Filtering (Reusing Repo Hiking / Trail Taxonomy)
+// Client-Side Filtering & Pixel-Space Proximity Hit Testing
 // ============================================================================
 
-/**
- * Checks whether a geo activity matches the selected sport filter pill.
- * Aligns with src/ingestion/sync.py SPORT_TAXONOMY_MAP.
- * @param {object} act
- * @param {string} sportFilter - 'hiking_trail' | 'hiking' | 'running' | 'cycling' | 'all'
- * @returns {boolean}
- */
 export function matchesExploreSportFilter(act, sportFilter) {
   if (!sportFilter || sportFilter === 'all') return true;
   const sp = String(act?.sport_type || act?.sport || '').toLowerCase().trim();
@@ -354,19 +350,12 @@ export function matchesExploreSportFilter(act, sportFilter) {
   return sp === sportFilter;
 }
 
-/**
- * Filters geo heatmap activities by sport, year/date range, and minimum elevation gain.
- * @param {Array<object>} activities
- * @param {{ sport?: string, year?: string, minElevationM?: number, referenceDate?: Date }} filters
- * @returns {Array<object>}
- */
 export function filterGeoActivities(activities, filters = {}) {
   const list = Array.isArray(activities) ? activities : [];
   const sport = filters.sport || 'all';
   const year = filters.year || 'all';
   const minElev = Number(filters.minElevationM || 0);
 
-  // Determine anchor timestamp for relative date ranges (latest activity date or now)
   let anchorMs = filters.referenceDate instanceof Date ? filters.referenceDate.getTime() : 0;
   if (!anchorMs && (year === '30d' || year === '90d' || year === '365d')) {
     for (const a of list) {
@@ -401,11 +390,6 @@ export function filterGeoActivities(activities, filters = {}) {
   });
 }
 
-/**
- * Decodes an activity polyline and splits it into contiguous sub-segments at `gap_indices`.
- * @param {object} geoAct
- * @returns {Array<Array<[number, number]>>}
- */
 export function decodeActivitySegments(geoAct) {
   if (!geoAct || typeof geoAct.polyline !== 'string' || !geoAct.polyline) return [];
   const pts = decodePolyline(geoAct.polyline);
@@ -431,12 +415,119 @@ export function decodeActivitySegments(geoAct) {
   return segments;
 }
 
-// ============================================================================
-// Lazy Encrypted Shard Fetching, Off-Thread Decryption & IndexedDB Caching
-// ============================================================================
+function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-9) {
+    const ex = px - x1;
+    const ey = py - y1;
+    return ex * ex + ey * ey;
+  }
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  const projX = x1 + t * dx;
+  const projY = y1 + t * dy;
+  const ex = px - projX;
+  const ey = py - projY;
+  return ex * ex + ey * ey;
+}
 
 /**
- * Fetches, decrypts (via crypto_worker.js), and caches `geo_heatmap.enc` on demand.
+ * Finds all filtered activities whose rendered polyline passes within `maxPixels` of `clickPoint`.
+ * Returns matches sorted by closest distance (ties broken by most recent start_time first).
+ *
+ * @param {object} map - Leaflet map with latLngToContainerPoint()
+ * @param {{ x: number, y: number }} clickPoint - Container pixel point
+ * @param {Array<object>} activities
+ * @param {Function} getSegmentsFn
+ * @param {number} [maxPixels=14]
+ * @returns {Array<{ activity: object, distPx: number }>}
+ */
+export function findActivitiesNearPixel(map, clickPoint, activities, getSegmentsFn, maxPixels = TRACK_HIT_TOLERANCE_PX) {
+  if (!map || typeof map.latLngToContainerPoint !== 'function' || !clickPoint || !Array.isArray(activities)) {
+    return [];
+  }
+  const maxDistSq = maxPixels * maxPixels;
+  const hits = [];
+
+  for (const act of activities) {
+    // Quick bbox screen-space reject
+    if (Array.isArray(act.bbox) && act.bbox.length === 4) {
+      const sw = map.latLngToContainerPoint([act.bbox[0], act.bbox[1]]);
+      const ne = map.latLngToContainerPoint([act.bbox[2], act.bbox[3]]);
+      const minX = Math.min(sw.x, ne.x) - maxPixels;
+      const maxX = Math.max(sw.x, ne.x) + maxPixels;
+      const minY = Math.min(sw.y, ne.y) - maxPixels;
+      const maxY = Math.max(sw.y, ne.y) + maxPixels;
+      if (clickPoint.x < minX || clickPoint.x > maxX || clickPoint.y < minY || clickPoint.y > maxY) {
+        continue;
+      }
+    }
+
+    const segments = getSegmentsFn(act);
+    let bestSq = Infinity;
+    for (const seg of segments) {
+      if (!seg || seg.length < 2) continue;
+      let prev = map.latLngToContainerPoint(seg[0]);
+      for (let i = 1; i < seg.length; i++) {
+        const cur = map.latLngToContainerPoint(seg[i]);
+        const dSq = pointToSegmentDistSq(clickPoint.x, clickPoint.y, prev.x, prev.y, cur.x, cur.y);
+        if (dSq < bestSq) bestSq = dSq;
+        prev = cur;
+      }
+    }
+
+    if (bestSq <= maxDistSq) {
+      hits.push({ activity: act, distPx: Math.sqrt(bestSq) });
+    }
+  }
+
+  hits.sort((a, b) => {
+    const diff = a.distPx - b.distPx;
+    if (Math.abs(diff) > 2.5) return diff;
+    return String(b.activity.start_time || '').localeCompare(String(a.activity.start_time || ''));
+  });
+  return hits;
+}
+
+// ============================================================================
+// Lazy Yearly Immutable Encrypted Shard Fetching & IndexedDB Caching
+// ============================================================================
+
+async function fetchEncryptedBytes(filename, fetchFn) {
+  const clean = String(filename || '').replace(/^\/+/, '');
+  const candidates = [`./${clean}`, clean, `/${clean}`];
+  for (const url of candidates) {
+    try {
+      const resp = await fetchFn(url, { cache: 'no-store' });
+      if (resp && resp.ok) {
+        const buf = await resp.arrayBuffer();
+        if (buf && buf.byteLength >= 44) {
+          return new Uint8Array(buf);
+        }
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
+function buildMetaFingerprint(meta) {
+  if (!meta || typeof meta !== 'object') return '';
+  if (meta.mode === 'yearly' && meta.years && typeof meta.years === 'object') {
+    return Object.keys(meta.years)
+      .sort()
+      .map((yr) => `${yr}:${meta.years[yr]?.sha256 || ''}`)
+      .join('|');
+  }
+  return `v1:${meta.sha256 || 'default'}`;
+}
+
+/**
+ * Fetches, decrypts (via crypto_worker.js), and caches yearly immutable geo shards (`geo/geo_YYYY.enc`)
+ * or legacy v1 `geo_heatmap.enc` on demand.
+ *
  * @param {object|null} meta - `rollup.geo_heatmap_meta`
  * @param {{ fetchImpl?: Function, rawKey?: string }} [options]
  * @returns {Promise<object|null>}
@@ -444,8 +535,8 @@ export function decodeActivitySegments(geoAct) {
 export async function loadGeoHeatmapShard(meta, options = null) {
   if (!meta || typeof meta !== 'object') return null;
 
-  const sha = String(meta.sha256 || 'default');
-  if (cachedGeoPayload && cachedGeoSha === sha) {
+  const fingerprint = buildMetaFingerprint(meta);
+  if (cachedGeoPayload && cachedGeoFingerprint === fingerprint) {
     return cachedGeoPayload;
   }
 
@@ -457,40 +548,73 @@ export async function loadGeoHeatmapShard(meta, options = null) {
   const fetchFn = options?.fetchImpl || (typeof fetch === 'function' ? fetch : null);
   if (!rawKey || !fetchFn) return null;
 
-  const cacheKey = `geo_heatmap:v${meta.version || 1}:${sha}`;
-
   const loadPromise = (async () => {
     try {
-      // 1. Check IndexedDB shard cache
+      // Mode 2 (Recommended): Yearly immutable encrypted shards (geo/geo_YYYY.enc)
+      if (meta.mode === 'yearly' && meta.years && typeof meta.years === 'object') {
+        const yearKeys = Object.keys(meta.years).sort();
+        const yearResults = await Promise.all(
+          yearKeys.map(async (yr) => {
+            const ymeta = meta.years[yr];
+            if (!ymeta || !ymeta.file) return [];
+            const sha = String(ymeta.sha256 || 'default');
+            const memKey = `${yr}:${sha}`;
+            if (cachedYearShards.has(memKey)) {
+              return cachedYearShards.get(memKey);
+            }
+
+            const idbKey = `geo_year:v2:${yr}:${sha}`;
+            const cached = await getCachedChunk(idbKey);
+            if (cached && typeof cached === 'object' && Array.isArray(cached.activities)) {
+              cachedYearShards.set(memKey, cached.activities);
+              return cached.activities;
+            }
+
+            const encBytes = await fetchEncryptedBytes(ymeta.file, fetchFn);
+            if (!encBytes) return [];
+
+            const decrypted = await decryptChunkOffThread(encBytes, rawKey, {
+              dek: ymeta.dek || null,
+              aad: ymeta.aad || `garmin-dash:v1:geo:${yr}`
+            });
+            if (!decrypted || typeof decrypted !== 'object' || !Array.isArray(decrypted.activities)) {
+              return [];
+            }
+
+            cachedYearShards.set(memKey, decrypted.activities);
+            await putCachedChunk(idbKey, decrypted);
+            return decrypted.activities;
+          })
+        );
+
+        const mergedActivities = [];
+        for (const list of yearResults) {
+          if (Array.isArray(list)) mergedActivities.push(...list);
+        }
+        const mergedPayload = {
+          version: 2,
+          mode: 'yearly',
+          zoom: DEFAULT_GEO_ZOOM,
+          activities: mergedActivities
+        };
+        cachedGeoPayload = mergedPayload;
+        cachedGeoFingerprint = fingerprint;
+        return mergedPayload;
+      }
+
+      // Legacy v1 single geo_heatmap.enc fallback
+      const sha = String(meta.sha256 || 'default');
+      const cacheKey = `geo_heatmap:v${meta.version || 1}:${sha}`;
       const cached = await getCachedChunk(cacheKey);
       if (cached && typeof cached === 'object' && Array.isArray(cached.activities)) {
         cachedGeoPayload = cached;
-        cachedGeoSha = sha;
+        cachedGeoFingerprint = fingerprint;
         return cached;
       }
 
-      // 2. Fetch encrypted shard
-      const filename = String(meta.file || 'geo_heatmap.enc');
-      const candidates = [`./${filename}`, filename, `/${filename}`];
-      let encBytes = null;
-      for (const url of candidates) {
-        try {
-          const resp = await fetchFn(url, { cache: 'no-store' });
-          if (resp && resp.ok) {
-            const buf = await resp.arrayBuffer();
-            if (buf && buf.byteLength >= 44) {
-              encBytes = new Uint8Array(buf);
-              break;
-            }
-          }
-        } catch {
-          // Try next candidate
-        }
-      }
-
+      const encBytes = await fetchEncryptedBytes(meta.file || 'geo_heatmap.enc', fetchFn);
       if (!encBytes) return null;
 
-      // 3. Decrypt off-thread via crypto_worker.js (with main-thread fallback)
       const decrypted = await decryptChunkOffThread(encBytes, rawKey, {
         dek: meta.dek || null,
         aad: meta.aad || DEFAULT_GEO_AAD
@@ -501,7 +625,7 @@ export async function loadGeoHeatmapShard(meta, options = null) {
       }
 
       cachedGeoPayload = decrypted;
-      cachedGeoSha = sha;
+      cachedGeoFingerprint = fingerprint;
       await putCachedChunk(cacheKey, decrypted);
       return decrypted;
     } catch (err) {
@@ -521,10 +645,14 @@ export async function loadGeoHeatmapShard(meta, options = null) {
  */
 export function clearGeoHeatmapCache() {
   cachedGeoPayload = null;
-  cachedGeoSha = null;
+  cachedGeoFingerprint = null;
+  cachedYearShards.clear();
   inFlightGeoLoad = null;
   currentRollupRef = null;
   decodedTrackCache.clear();
+  lastFilteredActivities = [];
+  lastRenderedStats = null;
+  activeOverlapSelection = { activities: [], index: 0, latlng: null };
   destroyExploreMap();
 }
 
@@ -541,6 +669,7 @@ export function destroyExploreMap() {
   activeBasemapLayer = null;
   waymarkedOverlayLayer = null;
   tracksLayerGroup = null;
+  hoverLayerGroup = null;
   highlightLayerGroup = null;
   tilesLayerGroup = null;
   unvisitedTilesLayerGroup = null;
@@ -561,8 +690,7 @@ function formatDistance(meters, unit = 'km') {
 
 function formatDateShort(isoStr) {
   if (!isoStr) return '—';
-  const d = String(isoStr).slice(0, 10);
-  return d;
+  return String(isoStr).slice(0, 10);
 }
 
 function getDecodedSegments(act) {
@@ -585,10 +713,21 @@ function setExploreStatus(text, isError = false) {
   statusEl.classList.remove('hidden');
   if (isError) {
     statusEl.classList.add('text-rose-300', 'border-rose-500/30', 'bg-rose-500/10');
-    statusEl.classList.remove('text-zinc-300', 'border-[#2d2147]', 'bg-[#130d21]/90');
+    statusEl.classList.remove('text-zinc-200', 'border-[#2d2147]', 'bg-[#130d21]/95');
   } else {
     statusEl.classList.remove('text-rose-300', 'border-rose-500/30', 'bg-rose-500/10');
-    statusEl.classList.add('text-zinc-300', 'border-[#2d2147]', 'bg-[#130d21]/90');
+    statusEl.classList.add('text-zinc-200', 'border-[#2d2147]', 'bg-[#130d21]/95');
+  }
+}
+
+function setDrawerOpen(open) {
+  filterState.drawerOpen = Boolean(open);
+  const drawer = document.getElementById('explore-filter-drawer');
+  if (!drawer) return;
+  if (filterState.drawerOpen) {
+    drawer.classList.remove('hidden');
+  } else {
+    drawer.classList.add('hidden');
   }
 }
 
@@ -640,7 +779,7 @@ function updateStatsBar(filteredActs, explorerStats) {
 
 function applyBasemapLayer(L) {
   if (!exploreMap || !L) return;
-  const cfg = BASEMAP_CONFIGS[filterState.basemap] || BASEMAP_CONFIGS.opentopomap;
+  const cfg = BASEMAP_CONFIGS[filterState.basemap] || BASEMAP_CONFIGS.dark;
   if (activeBasemapLayer) {
     exploreMap.removeLayer(activeBasemapLayer);
     activeBasemapLayer = null;
@@ -660,7 +799,7 @@ function applyWaymarkedOverlay(L) {
   if (filterState.showWaymarked) {
     waymarkedOverlayLayer = L.tileLayer(WAYMARKED_HIKING_URL, {
       maxZoom: 18,
-      opacity: 0.85,
+      opacity: 0.9,
       attribution: 'Hiking routes: &copy; Waymarked Trails'
     }).addTo(exploreMap);
   }
@@ -693,8 +832,6 @@ function getFilteredBounds(filteredActs) {
   return [[minLat, minLon], [maxLat, maxLon]];
 }
 
-let lastRenderedStats = null;
-
 function renderUnvisitedNeighborTiles(L) {
   if (!exploreMap || !L || !unvisitedTilesLayerGroup) return;
   unvisitedTilesLayerGroup.clearLayers();
@@ -711,7 +848,6 @@ function renderUnvisitedNeighborTiles(L) {
   const [minX, minY] = latLngToTileXY(nw.lat, nw.lng, DEFAULT_GEO_ZOOM);
   const [maxX, maxY] = latLngToTileXY(se.lat, se.lng, DEFAULT_GEO_ZOOM);
 
-  // Guard against overly wide viewports
   if ((maxX - minX) * (maxY - minY) > 1600) return;
 
   const unvisited = computeUnvisitedNeighbors(lastRenderedStats.visitedSet, {
@@ -725,9 +861,9 @@ function renderUnvisitedNeighborTiles(L) {
     const bounds = tileToLatLngBounds(ux, uy, DEFAULT_GEO_ZOOM);
     L.rectangle(bounds, {
       renderer: canvasRenderer,
-      color: filterState.basemap === 'dark' ? '#94a3b8' : '#475569',
+      color: filterState.basemap === 'dark' ? '#94a3b8' : '#cbd5e1',
       weight: 1,
-      opacity: 0.35,
+      opacity: 0.45,
       dashArray: '3, 4',
       fill: false,
       interactive: false
@@ -756,36 +892,40 @@ function renderExplorerTileOverlay(L, stats) {
     const inCluster = stats.maxCluster.has(k);
     const inSquare = isInMaxSquare(tx, ty);
 
-    let strokeColor = '#60a5fa'; // sky/blue visited
-    let fillColor = '#3b82f6';
+    // Crisp StatsHunters-style colored grid with strong contrast on dark & muted topo
+    let strokeColor = '#38bdf8'; // vivid sky-400 visited border
+    let fillColor = '#0284c7';
     let fillOpacity = 0.08;
-    let weight = 1;
+    let weight = 1.4;
+    let opacity = 0.78;
 
     if (inCluster) {
-      strokeColor = '#10b981'; // emerald max cluster
+      strokeColor = '#10b981'; // emerald-500 max cluster
       fillColor = '#10b981';
-      fillOpacity = 0.16;
-      weight = 1.2;
+      fillOpacity = 0.18;
+      weight = 1.6;
+      opacity = 0.88;
     }
     if (inSquare) {
-      strokeColor = '#f43f5e'; // rose highlight inside max square
+      strokeColor = '#fb7185'; // rose-400 inside max square
       fillColor = '#f43f5e';
-      fillOpacity = 0.15;
-      weight = 1.2;
+      fillOpacity = 0.16;
+      weight = 1.5;
+      opacity = 0.88;
     }
 
     L.rectangle(bounds, {
       renderer: canvasRenderer,
       color: strokeColor,
       weight,
-      opacity: 0.55,
+      opacity,
       fillColor,
       fillOpacity,
       interactive: false
     }).addTo(tilesLayerGroup);
   }
 
-  // Draw bold outer frame for Max Square (N x N)
+  // Bold gold outer frame for Max Square (N x N)
   if (maxSq && maxSq.size >= 1) {
     const nwBounds = tileToLatLngBounds(maxSq.minX, maxSq.minY, DEFAULT_GEO_ZOOM);
     const seBounds = tileToLatLngBounds(maxSq.maxX, maxSq.maxY, DEFAULT_GEO_ZOOM);
@@ -796,8 +936,8 @@ function renderExplorerTileOverlay(L, stats) {
     L.rectangle(sqBounds, {
       renderer: canvasRenderer,
       color: '#fbbf24', // amber-400 bold border
-      weight: 3,
-      opacity: 0.95,
+      weight: 3.2,
+      opacity: 0.98,
       fill: false,
       interactive: false
     }).addTo(tilesLayerGroup);
@@ -806,22 +946,28 @@ function renderExplorerTileOverlay(L, stats) {
   renderUnvisitedNeighborTiles(L);
 }
 
-function handleActivityClick(L, geoAct, latlng) {
+function renderSelectedActivityPopup(L) {
   if (!exploreMap || !L || !highlightLayerGroup) return;
-  highlightLayerGroup.clearLayers();
+  const { activities, index, latlng } = activeOverlapSelection;
+  if (!activities || activities.length === 0 || !latlng) return;
 
+  const safeIdx = ((index % activities.length) + activities.length) % activities.length;
+  activeOverlapSelection.index = safeIdx;
+  const geoAct = activities[safeIdx];
+
+  highlightLayerGroup.clearLayers();
   const segments = getDecodedSegments(geoAct);
   for (const seg of segments) {
     L.polyline(seg, {
       renderer: canvasRenderer,
       color: '#ffffff',
-      weight: 6,
+      weight: 7,
       opacity: 0.95,
       interactive: false
     }).addTo(highlightLayerGroup);
     L.polyline(seg, {
       renderer: canvasRenderer,
-      color: '#f97316',
+      color: '#38bdf8',
       weight: 3.5,
       opacity: 1.0,
       interactive: false
@@ -836,10 +982,21 @@ function handleActivityClick(L, geoAct, latlng) {
   const tileCount = Array.isArray(geoAct.z14_tiles) ? geoAct.z14_tiles.length : 0;
   const actIdSafe = escapeHtml(String(geoAct.id));
 
+  const overlapNavHtml = activities.length > 1
+    ? `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;margin-bottom:7px;border-radius:6px;background:#1b132e;border:1px solid #2d2147;font-size:11px;color:#e2e8f0;">
+        <button type="button" data-explore-overlap-dir="-1" style="padding:2px 7px;border-radius:4px;background:#2d2147;color:#fff;border:none;cursor:pointer;font-weight:700;">◀</button>
+        <span style="font-family:ui-monospace,monospace;font-size:10px;color:#cbd5e1;">${safeIdx + 1} / ${activities.length} overlapping</span>
+        <button type="button" data-explore-overlap-dir="1" style="padding:2px 7px;border-radius:4px;background:#2d2147;color:#fff;border:none;cursor:pointer;font-weight:700;">▶</button>
+      </div>
+    `
+    : '';
+
   const popupHtml = `
-    <div style="min-width:210px;font-family:system-ui,-apple-system,sans-serif;">
+    <div style="min-width:225px;font-family:system-ui,-apple-system,sans-serif;">
+      ${overlapNavHtml}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-        <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;padding:2px 6px;border-radius:999px;background:#2d2147;color:#c4b5fd;font-weight:600;">${sportLabel}</span>
+        <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;padding:2px 6px;border-radius:999px;background:#2d2147;color:#fda4af;font-weight:600;">${sportLabel}</span>
         <span style="font-size:11px;color:#94a3b8;">${dateHtml}</span>
       </div>
       <div style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:6px;">${titleHtml}</div>
@@ -848,16 +1005,60 @@ function handleActivityClick(L, geoAct, latlng) {
         <div><div style="color:#94a3b8;font-size:10px;">Elev Gain</div><b>${elevHtml}</b></div>
         <div><div style="color:#94a3b8;font-size:10px;">Z14 Tiles</div><b>${tileCount}</b></div>
       </div>
-      <button type="button" data-explore-open-activity="${actIdSafe}" style="width:100%;padding:6px 10px;border-radius:8px;background:#7c3aed;color:#ffffff;font-size:11px;font-weight:600;border:none;cursor:pointer;">
+      <button type="button" data-explore-open-activity="${actIdSafe}" style="width:100%;padding:6px 10px;border-radius:8px;background:#e11d48;color:#ffffff;font-size:11px;font-weight:600;border:none;cursor:pointer;">
         Open Activity Details →
       </button>
     </div>
   `;
 
-  L.popup({ className: 'garmin-explore-popup', maxWidth: 280 })
+  L.popup({ className: 'garmin-explore-popup', maxWidth: 290 })
     .setLatLng(latlng)
     .setContent(popupHtml)
     .openOn(exploreMap);
+}
+
+function handleActivityOrMapClick(L, ev, fallbackAct = null) {
+  if (!exploreMap || !L || !ev?.latlng) return;
+  let matches = [];
+  if (ev.containerPoint && typeof exploreMap.latLngToContainerPoint === 'function') {
+    matches = findActivitiesNearPixel(
+      exploreMap,
+      ev.containerPoint,
+      lastFilteredActivities,
+      getDecodedSegments,
+      TRACK_HIT_TOLERANCE_PX
+    ).map((h) => h.activity);
+  }
+  if (matches.length === 0 && fallbackAct) {
+    matches = [fallbackAct];
+  }
+  if (matches.length === 0) return;
+
+  activeOverlapSelection = {
+    activities: matches,
+    index: 0,
+    latlng: ev.latlng
+  };
+  renderSelectedActivityPopup(L);
+}
+
+function showHoverPreview(L, geoAct) {
+  if (!hoverLayerGroup || !L || !geoAct) return;
+  hoverLayerGroup.clearLayers();
+  const segments = getDecodedSegments(geoAct);
+  for (const seg of segments) {
+    L.polyline(seg, {
+      renderer: canvasRenderer,
+      color: '#ffffff',
+      weight: 5,
+      opacity: 0.75,
+      interactive: false
+    }).addTo(hoverLayerGroup);
+  }
+}
+
+function clearHoverPreview() {
+  if (hoverLayerGroup) hoverLayerGroup.clearLayers();
 }
 
 function renderFilteredTracksAndTiles(L, fitBounds = false) {
@@ -868,8 +1069,8 @@ function renderFilteredTracksAndTiles(L, fitBounds = false) {
     year: filterState.year,
     minElevationM: filterState.minElevationM
   });
+  lastFilteredActivities = filteredActs;
 
-  // Aggregate Z14 tiles across all filtered activities
   const allTilePairs = [];
   for (const act of filteredActs) {
     if (Array.isArray(act.z14_tiles)) {
@@ -884,63 +1085,106 @@ function renderFilteredTracksAndTiles(L, fitBounds = false) {
   if (!exploreMap || !L || !tracksLayerGroup) return;
 
   tracksLayerGroup.clearLayers();
+  if (hoverLayerGroup) hoverLayerGroup.clearLayers();
   if (highlightLayerGroup) highlightLayerGroup.clearLayers();
 
-  // Render Explorer Tiles first (underneath tracks)
+  // Render Explorer Tiles underneath tracks
   renderExplorerTileOverlay(L, stats);
 
   const isHeatmap = filterState.displayMode === 'heatmap';
-  const isDarkBasemap = filterState.basemap === 'dark' || filterState.basemap === 'satellite';
+  const needsDarkCasing = filterState.basemap === 'opentopomap' || filterState.basemap === 'satellite';
 
   for (const act of filteredActs) {
     const segments = getDecodedSegments(act);
     if (segments.length === 0) continue;
 
+    const tipText = `${escapeHtml(act.name || act.id)} (${formatDateShort(act.start_time)})`;
+
     if (isHeatmap) {
-      // Layered translucent glow: wide soft halo + bright hot core so repeated trails burn brighter
-      const outerColor = isDarkBasemap ? '#f97316' : '#ea580c'; // orange-500 / orange-600
-      const innerColor = isDarkBasemap ? '#fde047' : '#f59e0b'; // yellow-300 / amber-500
+      // Bold StatsHunters crimson/hot-red palette with dark casing on Topo/Satellite
+      const glowColor = '#dc2626';  // red-600 outer glow
+      const coreColor = '#ff2a3c';  // vivid crimson core
 
       for (const seg of segments) {
-        L.polyline(seg, {
-          renderer: canvasRenderer,
-          color: outerColor,
-          weight: 6.5,
-          opacity: isDarkBasemap ? 0.22 : 0.28,
-          lineCap: 'round',
-          lineJoin: 'round',
-          interactive: false
-        }).addTo(tracksLayerGroup);
+        if (needsDarkCasing) {
+          L.polyline(seg, {
+            renderer: canvasRenderer,
+            color: '#090612',
+            weight: 5.4,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(tracksLayerGroup);
+        } else {
+          L.polyline(seg, {
+            renderer: canvasRenderer,
+            color: glowColor,
+            weight: 6.5,
+            opacity: 0.28,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(tracksLayerGroup);
+        }
 
         const coreLine = L.polyline(seg, {
           renderer: canvasRenderer,
-          color: innerColor,
-          weight: 2.2,
-          opacity: isDarkBasemap ? 0.68 : 0.78,
+          color: coreColor,
+          weight: needsDarkCasing ? 3.0 : 2.6,
+          opacity: needsDarkCasing ? 0.94 : 0.82,
           lineCap: 'round',
           lineJoin: 'round',
           interactive: true
         }).addTo(tracksLayerGroup);
 
+        if (typeof coreLine.bindTooltip === 'function') {
+          coreLine.bindTooltip(tipText, { sticky: true, direction: 'top', className: 'garmin-explore-tooltip' });
+        }
+        coreLine.on('mouseover', () => showHoverPreview(L, act));
+        coreLine.on('mouseout', () => clearHoverPreview());
         coreLine.on('click', (ev) => {
-          handleActivityClick(L, act, ev.latlng);
+          if (ev?.originalEvent && typeof L.DomEvent?.stopPropagation === 'function') {
+            L.DomEvent.stopPropagation(ev);
+          }
+          handleActivityOrMapClick(L, ev, act);
         });
       }
     } else {
       const color = SPORT_LINE_COLORS[act.sport_type] || SPORT_LINE_COLORS.other;
       for (const seg of segments) {
+        if (needsDarkCasing) {
+          L.polyline(seg, {
+            renderer: canvasRenderer,
+            color: '#090612',
+            weight: 5.2,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(tracksLayerGroup);
+        }
+
         const line = L.polyline(seg, {
           renderer: canvasRenderer,
           color,
           weight: 3.0,
-          opacity: 0.85,
+          opacity: 0.92,
           lineCap: 'round',
           lineJoin: 'round',
           interactive: true
         }).addTo(tracksLayerGroup);
 
+        if (typeof line.bindTooltip === 'function') {
+          line.bindTooltip(tipText, { sticky: true, direction: 'top', className: 'garmin-explore-tooltip' });
+        }
+        line.on('mouseover', () => showHoverPreview(L, act));
+        line.on('mouseout', () => clearHoverPreview());
         line.on('click', (ev) => {
-          handleActivityClick(L, act, ev.latlng);
+          if (ev?.originalEvent && typeof L.DomEvent?.stopPropagation === 'function') {
+            L.DomEvent.stopPropagation(ev);
+          }
+          handleActivityOrMapClick(L, ev, act);
         });
       }
     }
@@ -949,7 +1193,7 @@ function renderFilteredTracksAndTiles(L, fitBounds = false) {
   if (fitBounds) {
     const bounds = getFilteredBounds(filteredActs);
     if (bounds) {
-      exploreMap.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 });
+      exploreMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
     }
   }
 }
@@ -998,9 +1242,9 @@ function syncFilterControlStyles() {
   sportBtns.forEach((btn) => {
     const val = btn.getAttribute('data-explore-sport');
     if (val === filterState.sport) {
-      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-600 text-white border border-purple-400/50 shadow-sm transition';
+      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white border border-rose-400/50 shadow-sm transition';
     } else {
-      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-300 hover:text-white border border-[#2d2147] transition';
+      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-300 hover:text-white border border-[#2d2147] transition';
     }
   });
 
@@ -1008,9 +1252,9 @@ function syncFilterControlStyles() {
   modeBtns.forEach((btn) => {
     const val = btn.getAttribute('data-explore-mode');
     if (val === filterState.displayMode) {
-      btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition';
+      btn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition';
     } else {
-      btn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition';
+      btn.className = 'px-2.5 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition';
     }
   });
 
@@ -1018,24 +1262,41 @@ function syncFilterControlStyles() {
   basemapBtns.forEach((btn) => {
     const val = btn.getAttribute('data-explore-basemap');
     if (val === filterState.basemap) {
-      btn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition';
+      btn.className = 'px-2 py-1.5 rounded-md text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition';
     } else {
-      btn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition';
+      btn.className = 'px-2 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition';
     }
   });
 
   const waymarkedBtn = document.getElementById('explore-toggle-waymarked');
   if (waymarkedBtn) {
     waymarkedBtn.className = filterState.showWaymarked
-      ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition'
-      : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-400 hover:text-white border border-[#2d2147] transition';
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-400 hover:text-white border border-[#2d2147] transition';
+    const stateSpan = waymarkedBtn.querySelector ? waymarkedBtn.querySelector('[data-waymarked-state]') : null;
+    if (stateSpan) stateSpan.textContent = filterState.showWaymarked ? 'ON' : 'OFF';
   }
 
-  const tilesBtn = document.getElementById('explore-toggle-tiles');
-  if (tilesBtn) {
-    tilesBtn.className = filterState.showTiles
-      ? 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition'
-      : 'px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-400 hover:text-white border border-[#2d2147] transition';
+  const tilesFloatBtn = document.getElementById('explore-toggle-tiles');
+  if (tilesFloatBtn) {
+    tilesFloatBtn.className = filterState.showTiles
+      ? 'w-9 h-9 rounded-lg bg-sky-500/25 text-sky-300 border border-sky-400/50 shadow-lg flex items-center justify-center transition'
+      : 'w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-400 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition';
+  }
+
+  const tilesDrawerBtn = document.getElementById('explore-toggle-tiles-drawer');
+  if (tilesDrawerBtn) {
+    tilesDrawerBtn.className = filterState.showTiles
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-400 hover:text-white border border-[#2d2147] transition';
+    const stateSpan = tilesDrawerBtn.querySelector ? tilesDrawerBtn.querySelector('[data-tiles-state]') : null;
+    if (stateSpan) stateSpan.textContent = filterState.showTiles ? 'ON' : 'OFF';
+  }
+
+  const basemapCycleBtn = document.getElementById('explore-basemap-cycle-btn');
+  if (basemapCycleBtn) {
+    const cfg = BASEMAP_CONFIGS[filterState.basemap] || BASEMAP_CONFIGS.dark;
+    basemapCycleBtn.title = `Basemap: ${cfg.label} (click to switch)`;
   }
 }
 
@@ -1049,13 +1310,43 @@ function ensureExplorePopupStyles() {
       background: #130d21;
       color: #f5f3ff;
       border: 1px solid #2d2147;
-      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65);
     }
     .garmin-explore-popup .leaflet-popup-close-button {
       color: #94a3b8;
     }
+    .garmin-explore-tooltip {
+      background: rgba(14, 9, 25, 0.92);
+      color: #f8fafc;
+      border: 1px solid #2d2147;
+      border-radius: 6px;
+      font-size: 11px;
+      padding: 3px 7px;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    }
+    .explore-topo-muted {
+      filter: brightness(0.76) contrast(1.12) saturate(0.45);
+    }
     #explore-leaflet-map {
       background: #0b0714;
+    }
+    #explore-leaflet-map .leaflet-control-zoom {
+      border: 1px solid #2d2147 !important;
+      border-radius: 8px;
+      overflow: hidden;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+    }
+    #explore-leaflet-map .leaflet-control-zoom a {
+      background: rgba(19, 13, 33, 0.95);
+      color: #e4e4e7;
+      border-bottom-color: #2d2147;
+      width: 34px;
+      height: 34px;
+      line-height: 34px;
+    }
+    #explore-leaflet-map .leaflet-control-zoom a:hover {
+      background: #221738;
+      color: #ffffff;
     }
   `;
   document.head.appendChild(styleEl);
@@ -1070,6 +1361,26 @@ function bindExploreControls() {
   document.addEventListener('click', (e) => {
     const target = e?.target;
     if (!target || typeof target.closest !== 'function') return;
+
+    if (target.closest('#explore-drawer-toggle-btn') || target.closest('#explore-top-filter-btn')) {
+      setDrawerOpen(!filterState.drawerOpen);
+      return;
+    }
+
+    if (target.closest('#explore-drawer-close-btn')) {
+      setDrawerOpen(false);
+      return;
+    }
+
+    if (target.closest('#explore-basemap-cycle-btn')) {
+      const idx = BASEMAP_CYCLE_ORDER.indexOf(filterState.basemap);
+      filterState.basemap = BASEMAP_CYCLE_ORDER[(idx + 1) % BASEMAP_CYCLE_ORDER.length];
+      syncFilterControlStyles();
+      const L = typeof window !== 'undefined' ? window.L : null;
+      applyBasemapLayer(L);
+      renderFilteredTracksAndTiles(L, false);
+      return;
+    }
 
     const sportBtn = target.closest('[data-explore-sport]');
     if (sportBtn) {
@@ -1091,7 +1402,7 @@ function bindExploreControls() {
 
     const basemapBtn = target.closest('[data-explore-basemap]');
     if (basemapBtn) {
-      filterState.basemap = basemapBtn.getAttribute('data-explore-basemap') || 'opentopomap';
+      filterState.basemap = basemapBtn.getAttribute('data-explore-basemap') || 'dark';
       syncFilterControlStyles();
       const L = typeof window !== 'undefined' ? window.L : null;
       applyBasemapLayer(L);
@@ -1107,7 +1418,7 @@ function bindExploreControls() {
       return;
     }
 
-    if (target.closest('#explore-toggle-tiles')) {
+    if (target.closest('#explore-toggle-tiles') || target.closest('#explore-toggle-tiles-drawer')) {
       filterState.showTiles = !filterState.showTiles;
       syncFilterControlStyles();
       const L = typeof window !== 'undefined' ? window.L : null;
@@ -1116,7 +1427,6 @@ function bindExploreControls() {
     }
 
     if (target.closest('#explore-fit-bounds-btn')) {
-      const L = typeof window !== 'undefined' ? window.L : null;
       if (exploreMap && cachedGeoPayload) {
         const filtered = filterGeoActivities(cachedGeoPayload.activities, {
           sport: filterState.sport,
@@ -1125,8 +1435,19 @@ function bindExploreControls() {
         });
         const bounds = getFilteredBounds(filtered);
         if (bounds) {
-          exploreMap.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 });
+          exploreMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
         }
+      }
+      return;
+    }
+
+    const overlapDirBtn = target.closest('[data-explore-overlap-dir]');
+    if (overlapDirBtn) {
+      const delta = Number(overlapDirBtn.getAttribute('data-explore-overlap-dir') || 0);
+      if (delta !== 0 && activeOverlapSelection.activities.length > 1) {
+        activeOverlapSelection.index += delta;
+        const L = typeof window !== 'undefined' ? window.L : null;
+        renderSelectedActivityPopup(L);
       }
       return;
     }
@@ -1176,7 +1497,7 @@ function bindExploreControls() {
 
 /**
  * Opens and initializes the Explore / Geo Heatmap view, lazily loading and decrypting
- * `geo_heatmap.enc` on first open.
+ * yearly immutable geo shards (`geo/geo_YYYY.enc`) on first open.
  *
  * @param {object} rollup - Decrypted dashboard rollup
  * @param {{ unit?: string, onOpenActivity?: Function }} [options]
@@ -1207,7 +1528,7 @@ export async function renderExploreHeatmapView(rollup, options = {}) {
   ]);
 
   if (!geoPayload || !Array.isArray(geoPayload.activities) || geoPayload.activities.length === 0) {
-    setExploreStatus('Could not decrypt geo_heatmap.enc or no outdoor GPS tracks found.', true);
+    setExploreStatus('Could not decrypt geo shards or no outdoor GPS tracks found.', true);
     updateStatsBar([], computeExplorerStats([]));
     return null;
   }
@@ -1215,20 +1536,8 @@ export async function renderExploreHeatmapView(rollup, options = {}) {
   setExploreStatus('', false);
   populateYearFilterOptions(geoPayload.activities);
 
-  // If the default Hiking & Trail preset has 0 matches in a user's dataset, fall back to 'all'
-  const initialHikingMatches = filterGeoActivities(geoPayload.activities, {
-    sport: filterState.sport,
-    year: filterState.year,
-    minElevationM: filterState.minElevationM
-  });
-  if (initialHikingMatches.length === 0 && filterState.sport !== 'all') {
-    filterState.sport = 'all';
-    syncFilterControlStyles();
-  }
-
   const mapEl = document.getElementById('explore-leaflet-map');
   if (!L || !mapEl) {
-    // Headless / Node.js fallback: still compute and update stats cleanly
     const filtered = filterGeoActivities(geoPayload.activities, {
       sport: filterState.sport,
       year: filterState.year,
@@ -1245,24 +1554,30 @@ export async function renderExploreHeatmapView(rollup, options = {}) {
   ensureExplorePopupStyles();
 
   if (!exploreMap) {
-    canvasRenderer = L.canvas({ padding: 0.5 });
+    canvasRenderer = L.canvas({ padding: 0.5, tolerance: TRACK_HIT_TOLERANCE_PX });
     // Safe coarse Alpine default center (<= 2 decimals for static secret hygiene compliance)
     exploreMap = L.map(mapEl, {
       center: [46.0, 7.0],
       zoom: 11,
       preferCanvas: true,
-      zoomControl: true,
+      zoomControl: false,
       attributionControl: true
     });
+
+    if (L.control && typeof L.control.zoom === 'function') {
+      L.control.zoom({ position: 'topright' }).addTo(exploreMap);
+    }
 
     tilesLayerGroup = L.layerGroup().addTo(exploreMap);
     unvisitedTilesLayerGroup = L.layerGroup().addTo(exploreMap);
     tracksLayerGroup = L.layerGroup().addTo(exploreMap);
+    hoverLayerGroup = L.layerGroup().addTo(exploreMap);
     highlightLayerGroup = L.layerGroup().addTo(exploreMap);
 
     applyBasemapLayer(L);
     applyWaymarkedOverlay(L);
 
+    exploreMap.on('click', (ev) => handleActivityOrMapClick(L, ev, null));
     exploreMap.on('contextmenu', (ev) => handleMapContextMenu(L, ev));
     exploreMap.on('zoomend moveend', () => renderUnvisitedNeighborTiles(L));
   }

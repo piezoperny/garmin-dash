@@ -91,6 +91,16 @@ const publicGeoEnc = path.join(rootDir, 'public', 'geo_heatmap.enc');
 if (fs.existsSync(publicGeoEnc)) {
   fs.copyFileSync(publicGeoEnc, path.join(distDir, 'geo_heatmap.enc'));
 }
+const publicGeoDir = path.join(rootDir, 'public', 'geo');
+if (fs.existsSync(publicGeoDir)) {
+  const distGeoDir = path.join(distDir, 'geo');
+  fs.mkdirSync(distGeoDir, { recursive: true });
+  for (const file of fs.readdirSync(publicGeoDir)) {
+    if (file.endsWith('.enc') && file !== 'geo_keys.enc') {
+      fs.copyFileSync(path.join(publicGeoDir, file), path.join(distGeoDir, file));
+    }
+  }
+}
 const publicStreamsDir = path.join(rootDir, 'public', 'streams');
 if (fs.existsSync(publicStreamsDir)) {
   const distStreamsDir = path.join(distDir, 'streams');

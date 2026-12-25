@@ -426,3 +426,57 @@ def build_geo_heatmap_payload(
         "total_unique_tiles": len(all_tiles),
         "activities": geo_activities,
     }
+
+
+def geo_year_aad(year: str) -> str:
+    """Canonical AES-GCM Additional Authenticated Data string for a yearly geo shard."""
+    return f"garmin-dash:v1:geo:{year}"
+
+
+def build_yearly_geo_heatmap_payloads(
+    activities: Iterable[Dict[str, Any]],
+    streams_dir: Optional[Path] = None,
+    streams_by_id: Optional[Dict[str, Dict[str, Any]]] = None,
+    epsilon_meters: float = DEFAULT_RDP_TOLERANCE_M,
+    gap_threshold_m: float = DEFAULT_GAP_THRESHOLD_M,
+    zoom: int = DEFAULT_TILE_ZOOM,
+) -> Tuple[Dict[str, Dict[str, Any]], int]:
+    """
+    Partition GPS heatmap activities by calendar year ('YYYY' or 'unknown') so past years
+    can be sealed as immutable encrypted shards (`geo/geo_YYYY.enc`) and cached permanently
+    in browser IndexedDB.
+
+    Returns:
+        (payloads_by_year, total_unique_tiles_across_all_years)
+    """
+    full = build_geo_heatmap_payload(
+        activities=activities,
+        streams_dir=streams_dir,
+        streams_by_id=streams_by_id,
+        epsilon_meters=epsilon_meters,
+        gap_threshold_m=gap_threshold_m,
+        zoom=zoom,
+    )
+    by_year_acts: Dict[str, List[Dict[str, Any]]] = {}
+    for rec in full.get("activities", []):
+        st = str(rec.get("start_time") or "")
+        yr = st[:4] if len(st) >= 4 and st[:4].isdigit() else "unknown"
+        by_year_acts.setdefault(yr, []).append(rec)
+
+    payloads_by_year: Dict[str, Dict[str, Any]] = {}
+    for yr in sorted(by_year_acts.keys()):
+        yr_acts = sorted(by_year_acts[yr], key=lambda r: (str(r.get("start_time") or ""), str(r.get("id") or "")))
+        yr_tiles: Set[Tuple[int, int]] = set()
+        for r in yr_acts:
+            for tx, ty in r.get("z14_tiles", []):
+                yr_tiles.add((tx, ty))
+        payloads_by_year[yr] = {
+            "version": 2,
+            "year": yr,
+            "zoom": zoom,
+            "total_unique_tiles": len(yr_tiles),
+            "activities": yr_acts,
+        }
+
+    return payloads_by_year, int(full.get("total_unique_tiles", 0))
+

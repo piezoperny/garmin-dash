@@ -574,122 +574,224 @@
     </main>
 
     <!-- ========================================================================= -->
-    <!-- EXPLORE / GEOGRAPHIC HEATMAP & EXPLORER TILES VIEW (Lazy-Loaded Shard)   -->
+    <!-- EXPLORE / GEOGRAPHIC HEATMAP & EXPLORER TILES VIEW (Full-Screen 100vh)   -->
     <!-- ========================================================================= -->
-    <section id="explore-map-view" class="hidden max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-5 space-y-4 flex-1 w-full">
-      <!-- Top Header & Live Stats Strip -->
-      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-[#2d2147]">
-        <div class="flex items-center space-x-3">
+    <section id="explore-map-view" class="hidden fixed inset-0 z-40 flex flex-col bg-[#0b0714] overflow-hidden select-none">
+      <!-- Single Slim StatsHunters-Style Top Bar (48px) -->
+      <div class="h-12 shrink-0 px-3 sm:px-4 bg-[#0e0919]/95 border-b border-[#2d2147] flex items-center justify-between gap-2 z-20">
+        <div class="flex items-center space-x-2.5 min-w-0">
           <button
             id="btn-explore-back-dashboard"
             type="button"
-            class="px-2.5 py-1.5 rounded-lg bg-[#130d21] hover:bg-[#1b132e] text-zinc-300 hover:text-white border border-[#2d2147] text-xs font-semibold transition"
+            class="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#18102b] hover:bg-[#241840] text-zinc-200 hover:text-white border border-[#2d2147] text-xs font-semibold transition shrink-0"
           >
-            ← Dashboard
+            <span>←</span>
+            <span class="hidden sm:inline">Dashboard</span>
           </button>
-          <div>
-            <div class="flex items-center space-x-2">
-              <h2 class="text-base font-semibold text-white tracking-tight">Explore Heatmap &amp; Explorer Tiles</h2>
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border text-amber-300 border-amber-500/35 bg-amber-500/10">
-                Z14 GRID
-              </span>
+          <div class="flex items-center space-x-1.5 min-w-0">
+            <span class="text-xs sm:text-sm font-bold tracking-tight text-white truncate">EXPLORE</span>
+            <span class="hidden md:inline px-1.5 py-0.5 rounded text-[10px] font-mono font-semibold text-rose-300 bg-rose-500/15 border border-rose-500/30">HEATMAP</span>
+          </div>
+        </div>
+
+        <!-- Compact Inline Live Stats Strip -->
+        <div class="flex items-center space-x-2 sm:space-x-3.5 text-[11px] font-mono overflow-x-auto no-scrollbar">
+          <div class="flex items-center space-x-1 shrink-0" title="Filtered GPS Activities">
+            <span id="explore-stat-activities" class="font-bold text-white">0</span>
+            <span class="text-zinc-400 hidden sm:inline">tracks</span>
+          </div>
+          <span class="text-zinc-700">·</span>
+          <div class="flex items-center space-x-1 shrink-0" title="Total Distance">
+            <span id="explore-stat-distance" class="font-bold text-sky-300">0.0 km</span>
+          </div>
+          <span class="text-zinc-700 hidden sm:inline">·</span>
+          <div class="hidden sm:flex items-center space-x-1 shrink-0" title="Total Elevation Gain">
+            <span id="explore-stat-elevation" class="font-bold text-emerald-300">+0 m</span>
+          </div>
+          <span class="text-zinc-700">·</span>
+          <div class="flex items-center space-x-1 shrink-0" title="Visited Z14 Explorer Tiles">
+            <span id="explore-stat-tiles" class="font-bold text-blue-300">0</span>
+            <span class="text-zinc-400">tiles</span>
+          </div>
+          <span class="text-zinc-700">·</span>
+          <div class="flex items-center space-x-1 shrink-0" title="Max Cluster (4-neighbor connected interior tiles)">
+            <span class="text-zinc-400 hidden md:inline">cluster</span>
+            <span id="explore-stat-cluster" class="font-bold text-emerald-400">0</span>
+          </div>
+          <span class="text-zinc-700">·</span>
+          <div class="flex items-center space-x-1 shrink-0" title="Max Square (N×N contiguous tiles)">
+            <span id="explore-stat-square" class="font-bold text-amber-300">0×0</span>
+          </div>
+        </div>
+
+        <!-- Right Quick Action: Open Filter Drawer -->
+        <button
+          id="explore-top-filter-btn"
+          type="button"
+          class="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#18102b] hover:bg-[#241840] text-zinc-200 hover:text-white border border-[#2d2147] text-xs font-semibold transition shrink-0"
+          title="Open Filters &amp; Map Layers"
+        >
+          <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+          </svg>
+          <span class="hidden sm:inline">Filters</span>
+        </button>
+      </div>
+
+      <!-- Full-Bleed Map Viewport (Takes 100% Remaining Height, Zero Scroll) -->
+      <div class="relative flex-1 w-full overflow-hidden bg-[#0b0714]">
+        <div id="explore-map-status" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[500] px-4 py-2 rounded-xl text-xs font-medium border border-[#2d2147] bg-[#130d21]/95 text-zinc-200 backdrop-blur-sm shadow-xl"></div>
+        <div id="explore-leaflet-map" class="w-full h-full"></div>
+
+        <!-- Floating Right-Side Map Controls (StatsHunters-Style) -->
+        <div class="absolute right-3 top-24 z-[450] flex flex-col gap-2">
+          <!-- Filter & Layers Drawer Toggle -->
+          <button
+            id="explore-drawer-toggle-btn"
+            type="button"
+            title="Filters &amp; Layers"
+            class="w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
+            </svg>
+          </button>
+
+          <!-- Basemap Switcher Cycle (Dark / Topo / Satellite) -->
+          <button
+            id="explore-basemap-cycle-btn"
+            type="button"
+            title="Switch Basemap (Dark / Topo / Satellite)"
+            class="w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+            </svg>
+          </button>
+
+          <!-- Explorer Tiles Grid Toggle -->
+          <button
+            id="explore-toggle-tiles"
+            type="button"
+            title="Toggle Z14 Explorer Tiles Grid"
+            class="w-9 h-9 rounded-lg bg-sky-500/25 text-sky-300 border border-sky-400/50 shadow-lg flex items-center justify-center transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
+            </svg>
+          </button>
+
+          <!-- Fit to Filtered Tracks -->
+          <button
+            id="explore-fit-bounds-btn"
+            type="button"
+            title="Fit Map to Filtered Tracks"
+            class="w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Subtle Bottom-Left Hint Chip -->
+        <div class="hidden sm:flex absolute left-3 bottom-3 z-[420] items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[#0e0919]/85 border border-[#2d2147]/80 backdrop-blur-sm text-[11px] text-zinc-400 pointer-events-none">
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-sky-400/50 border border-sky-400"></span>Visited</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-emerald-400/50 border border-emerald-400"></span>Cluster</span>
+          <span class="inline-flex items-center gap-1"><span class="w-2 h-2 rounded-sm border-2 border-amber-400"></span>Max Square</span>
+          <span class="text-zinc-600">|</span>
+          <span>Right-click to scout coords</span>
+        </div>
+
+        <!-- Collapsible Slide-Out Filter & Layers Drawer -->
+        <aside
+          id="explore-filter-drawer"
+          class="hidden absolute top-0 right-0 bottom-0 w-72 sm:w-80 z-[520] bg-[#110b1f]/95 border-l border-[#2d2147] backdrop-blur-md shadow-2xl flex flex-col overflow-y-auto"
+        >
+          <div class="px-4 py-3 border-b border-[#2d2147] flex items-center justify-between shrink-0">
+            <span class="text-xs font-bold uppercase tracking-wider text-zinc-200">Filters &amp; Map Layers</span>
+            <button id="explore-drawer-close-btn" type="button" class="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-[#221738] transition" aria-label="Close filters">✕</button>
+          </div>
+
+          <div class="p-4 space-y-5 text-xs">
+            <!-- Sport Filter -->
+            <div class="space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Activities</div>
+              <div class="flex flex-wrap gap-1.5" role="group" aria-label="Sport filter">
+                <button type="button" data-explore-sport="all" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white border border-rose-400/50 transition">All GPS</button>
+                <button type="button" data-explore-sport="hiking_trail" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-300 border border-[#2d2147] transition">Hiking &amp; Trail</button>
+                <button type="button" data-explore-sport="hiking" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-300 border border-[#2d2147] transition">Hiking</button>
+                <button type="button" data-explore-sport="running" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-300 border border-[#2d2147] transition">Running</button>
+                <button type="button" data-explore-sport="cycling" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-300 border border-[#2d2147] transition">Cycling</button>
+              </div>
             </div>
-            <p class="text-xs text-zinc-400">Encrypted trail heatmap, Max Cluster &amp; Max Square mountain scouting</p>
-          </div>
-        </div>
 
-        <!-- Live Stats Badges -->
-        <div class="grid grid-cols-3 sm:grid-cols-6 gap-2 text-center">
-          <div class="bg-[#130d21] border border-[#2d2147] rounded-xl px-3 py-1.5">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Tracks</div>
-            <div id="explore-stat-activities" class="text-xs font-bold font-mono text-white">0</div>
-          </div>
-          <div class="bg-[#130d21] border border-[#2d2147] rounded-xl px-3 py-1.5">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Distance</div>
-            <div id="explore-stat-distance" class="text-xs font-bold font-mono text-sky-300">0.0 km</div>
-          </div>
-          <div class="bg-[#130d21] border border-[#2d2147] rounded-xl px-3 py-1.5">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Elev D+</div>
-            <div id="explore-stat-elevation" class="text-xs font-bold font-mono text-emerald-300">+0 m</div>
-          </div>
-          <div class="bg-[#130d21] border border-[#2d2147] rounded-xl px-3 py-1.5">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Tiles</div>
-            <div id="explore-stat-tiles" class="text-xs font-bold font-mono text-blue-300">0</div>
-          </div>
-          <div class="bg-[#130d21] border border-[#2d2147] rounded-xl px-3 py-1.5">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Max Cluster</div>
-            <div id="explore-stat-cluster" class="text-xs font-bold font-mono text-emerald-400">0</div>
-          </div>
-          <div class="bg-[#130d21] border border-[#2d2147] rounded-xl px-3 py-1.5">
-            <div class="text-[10px] uppercase tracking-wider text-zinc-400">Max Square</div>
-            <div id="explore-stat-square" class="text-xs font-bold font-mono text-amber-300">0×0</div>
-          </div>
-        </div>
-      </div>
+            <!-- Date & Elevation -->
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="space-y-1.5">
+                <label for="explore-year-filter" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Date Range</label>
+                <select id="explore-year-filter" class="w-full bg-[#0b0714] border border-[#2d2147] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-rose-500">
+                  <option value="all">All Time</option>
+                </select>
+              </div>
+              <div class="space-y-1.5">
+                <label for="explore-elev-filter" class="block text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Min Climb</label>
+                <select id="explore-elev-filter" class="w-full bg-[#0b0714] border border-[#2d2147] rounded-lg px-2.5 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-rose-500">
+                  <option value="0">Any D+</option>
+                  <option value="250">≥ 250 m</option>
+                  <option value="500">≥ 500 m</option>
+                  <option value="1000">≥ 1,000 m</option>
+                  <option value="1500">≥ 1,500 m</option>
+                </select>
+              </div>
+            </div>
 
-      <!-- Compact Filter & Layer Controls -->
-      <div class="bg-[#130d21]/90 border border-[#2d2147] rounded-2xl p-3 flex flex-wrap items-center justify-between gap-2.5">
-        <!-- Sport Presets -->
-        <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Sport filter">
-          <button type="button" data-explore-sport="all" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-purple-600 text-white border border-purple-400/50 transition">All GPS</button>
-          <button type="button" data-explore-sport="hiking_trail" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-300 border border-[#2d2147] transition">Hiking &amp; Trail</button>
-          <button type="button" data-explore-sport="hiking" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-300 border border-[#2d2147] transition">Hiking</button>
-          <button type="button" data-explore-sport="running" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-300 border border-[#2d2147] transition">Running</button>
-          <button type="button" data-explore-sport="cycling" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-300 border border-[#2d2147] transition">Cycling</button>
-        </div>
+            <!-- Trail Style -->
+            <div class="space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Trail Display</div>
+              <div class="grid grid-cols-2 gap-1.5 bg-[#0b0714] border border-[#2d2147] rounded-lg p-1">
+                <button type="button" data-explore-mode="heatmap" class="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition">Heatmap Glow</button>
+                <button type="button" data-explore-mode="lines" class="px-2.5 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Sport Colors</button>
+              </div>
+            </div>
 
-        <!-- Year & Elevation Filters -->
-        <div class="flex flex-wrap items-center gap-2">
-          <select id="explore-year-filter" aria-label="Date range filter" class="bg-[#0b0714] border border-[#2d2147] rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-purple-500">
-            <option value="all">All Time</option>
-          </select>
-          <select id="explore-elev-filter" aria-label="Minimum elevation gain filter" class="bg-[#0b0714] border border-[#2d2147] rounded-lg px-2.5 py-1 text-xs text-zinc-200 focus:outline-none focus:border-purple-500">
-            <option value="0">Any D+</option>
-            <option value="250">≥ 250 m D+</option>
-            <option value="500">≥ 500 m D+</option>
-            <option value="1000">≥ 1,000 m D+</option>
-            <option value="1500">≥ 1,500 m D+</option>
-          </select>
-        </div>
+            <!-- Basemap -->
+            <div class="space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Basemap</div>
+              <div class="grid grid-cols-3 gap-1.5 bg-[#0b0714] border border-[#2d2147] rounded-lg p-1">
+                <button type="button" data-explore-basemap="dark" class="px-2 py-1.5 rounded-md text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition">Dark</button>
+                <button type="button" data-explore-basemap="opentopomap" class="px-2 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Topo</button>
+                <button type="button" data-explore-basemap="satellite" class="px-2 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Satellite</button>
+              </div>
+            </div>
 
-        <!-- Display Mode, Basemap, Overlays & Fit Bounds -->
-        <div class="flex flex-wrap items-center gap-2">
-          <div class="flex items-center bg-[#0b0714] border border-[#2d2147] rounded-lg p-0.5">
-            <button type="button" data-explore-mode="heatmap" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-amber-500/20 text-amber-300 border border-amber-500/40 transition">Heatmap Glow</button>
-            <button type="button" data-explore-mode="lines" class="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Lines</button>
+            <!-- Overlays -->
+            <div class="space-y-2">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Overlays</div>
+              <div class="flex flex-col gap-2">
+                <button id="explore-toggle-tiles-drawer" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition">
+                  <span>Z14 Explorer Tiles</span>
+                  <span data-tiles-state>ON</span>
+                </button>
+                <button id="explore-toggle-waymarked" type="button" class="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-400 hover:text-white border border-[#2d2147] transition">
+                  <span>Waymarked Hiking Trails</span>
+                  <span data-waymarked-state>OFF</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Legend -->
+            <div class="pt-3 border-t border-[#2d2147] space-y-2 text-[11px] text-zinc-400">
+              <div class="text-[11px] font-semibold uppercase tracking-wider text-zinc-400">Tile Grid Legend</div>
+              <div class="grid grid-cols-2 gap-2">
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500/35 border border-sky-400"></span>Visited Tile</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/40 border border-emerald-400"></span>Max Cluster</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500/30 border-2 border-amber-400"></span>Max Square</span>
+                <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm border border-dashed border-slate-400"></span>Neighbors (Z≥11)</span>
+              </div>
+            </div>
           </div>
-
-          <div class="flex items-center bg-[#0b0714] border border-[#2d2147] rounded-lg p-0.5">
-            <button type="button" data-explore-basemap="opentopomap" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition">Topo</button>
-            <button type="button" data-explore-basemap="dark" class="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Dark</button>
-            <button type="button" data-explore-basemap="satellite" class="px-2.5 py-1 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition">Satellite</button>
-          </div>
-
-          <button id="explore-toggle-waymarked" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#130d21] text-zinc-400 hover:text-white border border-[#2d2147] transition">
-            Hiking Trails
-          </button>
-          <button id="explore-toggle-tiles" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition">
-            Explorer Tiles
-          </button>
-          <button id="explore-fit-bounds-btn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#1b132e] hover:bg-[#2d2147] text-purple-200 border border-purple-500/35 transition">
-            Fit to Tracks
-          </button>
-        </div>
-      </div>
-
-      <!-- Interactive Canvas Map Container -->
-      <div class="relative rounded-2xl overflow-hidden border border-[#2d2147] bg-[#130d21] shadow-2xl">
-        <div id="explore-map-status" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[500] px-4 py-2 rounded-xl text-xs font-medium border border-[#2d2147] bg-[#130d21]/90 text-zinc-300 backdrop-blur-sm shadow-lg"></div>
-        <div id="explore-leaflet-map" class="w-full" style="height: calc(100vh - 290px); min-height: 520px;"></div>
-        <div class="px-4 py-2 bg-[#0b0714]/95 border-t border-[#2d2147] flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-          <div class="flex flex-wrap items-center gap-3">
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-blue-500/40 border border-blue-400"></span>Visited Tile</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-500/40 border border-emerald-400"></span>Max Cluster</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500/30 border-2 border-amber-400"></span>Max Square</span>
-            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm border border-dashed border-slate-400"></span>Unvisited Neighbors (Z≥11)</span>
-          </div>
-          <div class="text-zinc-500">Click any trail for details • Right-click anywhere to scout &amp; copy coordinates</div>
-        </div>
+        </aside>
       </div>
     </section>
 

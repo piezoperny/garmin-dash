@@ -181,7 +181,7 @@ class TestGeoHeatmapBackend(unittest.TestCase):
             self.assertGreater(len(geo["activities"][0]["z14_tiles"]), 0)
 
     def test_encrypted_geo_heatmap_shard_roundtrip_and_aad(self):
-        """build_and_encrypt_rollup creates encrypted geo_heatmap.enc and compact metadata in data.enc."""
+        """build_and_encrypt_rollup creates yearly encrypted geo/geo_YYYY.enc shards and compact metadata in data.enc."""
         with tempfile.TemporaryDirectory() as tmpdir:
             out_enc = Path(tmpdir) / "data.enc"
             passphrase = "unit-test-geo-passphrase!"
@@ -196,12 +196,12 @@ class TestGeoHeatmapBackend(unittest.TestCase):
                 compress=True,
             )
 
-            geo_enc_path = Path(tmpdir) / "geo_heatmap.enc"
+            geo_dir = Path(tmpdir) / "geo"
             self.assertTrue(out_enc.exists())
-            self.assertTrue(geo_enc_path.exists())
-            self.assertGreaterEqual(geo_enc_path.stat().st_size, 44)
+            self.assertTrue(geo_dir.is_dir())
+            self.assertTrue((geo_dir / "geo_keys.enc").exists())
 
-            # Decrypt data.enc and verify compact geo_heatmap_meta
+            # Decrypt data.enc and verify compact yearly geo_heatmap_meta
             raw_rollup = decrypt_payload(out_enc.read_bytes(), passphrase=passphrase, iterations=1000)
             if raw_rollup[:2] == b"\x1f\x8b":
                 raw_rollup = gzip.decompress(raw_rollup)
@@ -209,37 +209,115 @@ class TestGeoHeatmapBackend(unittest.TestCase):
 
             meta = rollup.get("geo_heatmap_meta")
             self.assertIsInstance(meta, dict)
-            self.assertEqual(meta["file"], "geo_heatmap.enc")
-            self.assertEqual(meta["aad"], GEO_HEATMAP_AAD)
+            self.assertEqual(meta["mode"], "yearly")
             self.assertGreater(meta["activity_count"], 30)
             self.assertGreater(meta["tile_count"], 50)
+            self.assertIsInstance(meta["years"], dict)
+            self.assertGreaterEqual(len(meta["years"]), 1)
 
-            # Decrypt geo_heatmap.enc with DEK + AAD
-            dek = base64.b64decode(meta["dek"])
-            dec_geo = decrypt_with_key(
-                geo_enc_path.read_bytes(),
-                key=dek,
-                aad=meta["aad"].encode("utf-8"),
-            )
-            if dec_geo[:2] == b"\x1f\x8b":
-                dec_geo = gzip.decompress(dec_geo)
-            geo_obj = json.loads(dec_geo.decode("utf-8"))
+            total_decrypted = 0
+            for yr, ymeta in meta["years"].items():
+                geo_enc_path = Path(tmpdir) / ymeta["file"]
+                self.assertTrue(geo_enc_path.exists())
+                self.assertGreaterEqual(geo_enc_path.stat().st_size, 44)
 
-            self.assertEqual(len(geo_obj["activities"]), meta["activity_count"])
-            sample = geo_obj["activities"][0]
-            for required_key in (
-                "id", "name", "start_time", "sport_type",
-                "distance_m", "elevation_gain_m", "bbox", "polyline", "z14_tiles",
-            ):
-                self.assertIn(required_key, sample)
-
-            # Wrong AAD must fail GCM authentication
-            with self.assertRaises(Exception):
-                decrypt_with_key(
+                dek = base64.b64decode(ymeta["dek"])
+                dec_geo = decrypt_with_key(
                     geo_enc_path.read_bytes(),
                     key=dek,
-                    aad=b"wrong-aad",
+                    aad=ymeta["aad"].encode("utf-8"),
                 )
+                if dec_geo[:2] == b"\x1f\x8b":
+                    dec_geo = gzip.decompress(dec_geo)
+                geo_obj = json.loads(dec_geo.decode("utf-8"))
+
+                self.assertEqual(len(geo_obj["activities"]), ymeta["activity_count"])
+                total_decrypted += len(geo_obj["activities"])
+                sample = geo_obj["activities"][0]
+                for required_key in (
+                    "id", "name", "start_time", "sport_type",
+                    "distance_m", "elevation_gain_m", "bbox", "polyline", "z14_tiles",
+                ):
+                    self.assertIn(required_key, sample)
+
+                # Wrong AAD must fail GCM authentication
+                with self.assertRaises(Exception):
+                    decrypt_with_key(
+                        geo_enc_path.read_bytes(),
+                        key=dek,
+                        aad=b"wrong-aad",
+                    )
+
+            self.assertEqual(total_decrypted, meta["activity_count"])
+
+    def test_past_year_geo_shard_reused_verbatim(self):
+        """Past-year (< current_year) geo_YYYY.enc shards are immutable and reused verbatim across syncs."""
+        with tempfile.TemporaryDirectory() as tmpdir:
+            tmp = Path(tmpdir)
+            staging_rollup = tmp / "dashboard_rollup.json"
+            out_enc = tmp / "public" / "data.enc"
+            passphrase = "immutable-year-test!"
+
+            rollup_doc = {
+                "activities": [
+                    {
+                        "id": "old_2024",
+                        "name": "2024 Alpine Hike",
+                        "sport": "hiking",
+                        "start_time": "2024-07-15T08:00:00Z",
+                        "distance_meters": 10000.0,
+                        "elevation_gain_meters": 800.0,
+                        "gps_track": {
+                            "points": [
+                                [45.9237, 6.8694, 1035.0, 130],
+                                [45.9300, 6.8750, 1450.0, 148],
+                                [45.9360, 6.8820, 1835.0, 155],
+                            ]
+                        },
+                    },
+                    {
+                        "id": "cur_2026",
+                        "name": "2026 Ridge Hike",
+                        "sport": "hiking",
+                        "start_time": "2026-10-01T08:00:00Z",
+                        "distance_meters": 9000.0,
+                        "elevation_gain_meters": 700.0,
+                        "gps_track": {
+                            "points": [
+                                [45.9100, 6.9100, 1520.0, 135],
+                                [45.9160, 6.9180, 1880.0, 150],
+                            ]
+                        },
+                    },
+                ]
+            }
+            staging_rollup.write_text(json.dumps(rollup_doc), encoding="utf-8")
+
+            build_and_encrypt_rollup(
+                passphrase=passphrase,
+                input_file=staging_rollup,
+                output_file=out_enc,
+                mock=False,
+                verify=True,
+                purge_input=False,
+                iterations=1000,
+                compress=True,
+            )
+            geo_2024_bytes_first = (out_enc.parent / "geo" / "geo_2024.enc").read_bytes()
+
+            # Second sync: 2024 unchanged -> geo_2024.enc MUST be reused verbatim (byte-for-byte identical)
+            build_and_encrypt_rollup(
+                passphrase=passphrase,
+                input_file=staging_rollup,
+                output_file=out_enc,
+                mock=False,
+                verify=True,
+                purge_input=False,
+                iterations=1000,
+                compress=True,
+            )
+            geo_2024_bytes_second = (out_enc.parent / "geo" / "geo_2024.enc").read_bytes()
+            self.assertEqual(geo_2024_bytes_first, geo_2024_bytes_second)
 
 
 if __name__ == "__main__":

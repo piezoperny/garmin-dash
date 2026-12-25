@@ -81,6 +81,15 @@ jobs:
           restore-keys: |
             garmin-streams-
 
+      # Step 5c: Cache yearly immutable geo heatmap shards across runs
+      - name: Cache public/geo yearly heatmap shards
+        uses: actions/cache@v4
+        with:
+          path: public/geo
+          key: garmin-geo-${{ hashFiles('public/geo/geo_keys.enc') }}
+          restore-keys: |
+            garmin-geo-
+
       # Step 6: Ingest Garmin activities & archive to Google Drive / Hetzner SFTP
       - name: Ingest Garmin activities & archive to Google Drive / Hetzner SFTP
         env:
@@ -127,6 +136,14 @@ jobs:
           fi
           if [ -f public/geo_heatmap.enc ] && [ ! -f dist/geo_heatmap.enc ]; then
             cp public/geo_heatmap.enc dist/geo_heatmap.enc
+          fi
+          if [ -d public/geo ]; then
+            mkdir -p dist/geo
+            for f in public/geo/geo_*.enc; do
+              [ -f "$f" ] || continue
+              [ "$(basename "$f")" = "geo_keys.enc" ] && continue
+              cp "$f" dist/geo/
+            done
           fi
           if [ -d public/streams ]; then
             mkdir -p dist/streams

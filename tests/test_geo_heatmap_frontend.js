@@ -23,10 +23,12 @@ import {
   matchesExploreSportFilter,
   filterGeoActivities,
   decodeActivitySegments,
+  findActivitiesNearPixel,
   loadGeoHeatmapShard,
   clearGeoHeatmapCache,
   renderExploreHeatmapView,
-  DEFAULT_GEO_AAD
+  DEFAULT_GEO_AAD,
+  TRACK_HIT_TOLERANCE_PX
 } from '../frontend/src/charts/geo_heatmap.js';
 
 if (typeof globalThis.crypto === 'undefined') {
@@ -348,6 +350,82 @@ async function encryptGeoShard(payloadObj, dekBytes, aadStr) {
   assert.ok(popupOpenedHtml.includes('openstreetmap.org'));
 
   clearGeoHeatmapCache();
+}
+
+// ============================================================================
+// 7. Yearly Immutable Shards Loading & Caching (mode: 'yearly')
+// ============================================================================
+{
+  clearGeoHeatmapCache();
+  const dek2024 = webcrypto.getRandomValues(new Uint8Array(32));
+  const dek2026 = webcrypto.getRandomValues(new Uint8Array(32));
+  const wire2024 = await encryptGeoShard(
+    { version: 2, year: '2024', activities: [{ id: 'y24_1', name: '2024 Hike', sport_type: 'hiking', start_time: '2024-06-01T08:00:00Z', distance_m: 8000, elevation_gain_m: 600, bbox: [45.9, 6.8, 45.95, 6.9], polyline: '_p~iF~ps|U_ulLnnqC', z14_tiles: [[8504, 5833]] }] },
+    dek2024,
+    'garmin-dash:v1:geo:2024'
+  );
+  const wire2026 = await encryptGeoShard(
+    { version: 2, year: '2026', activities: [{ id: 'y26_1', name: '2026 Ride', sport_type: 'cycling', start_time: '2026-09-01T08:00:00Z', distance_m: 42000, elevation_gain_m: 1100, bbox: [45.9, 6.8, 45.95, 6.9], polyline: '_p~iF~ps|U_ulLnnqC', z14_tiles: [[8505, 5833]] }] },
+    dek2026,
+    'garmin-dash:v1:geo:2026'
+  );
+
+  let yearlyFetches = 0;
+  const mockYearlyFetch = async (url) => {
+    yearlyFetches += 1;
+    if (String(url).includes('geo_2024.enc')) return { ok: true, arrayBuffer: async () => wire2024.buffer };
+    if (String(url).includes('geo_2026.enc')) return { ok: true, arrayBuffer: async () => wire2026.buffer };
+    return { ok: false };
+  };
+
+  const yearlyMeta = {
+    version: 2,
+    mode: 'yearly',
+    activity_count: 2,
+    tile_count: 2,
+    years: {
+      '2024': { file: 'geo/geo_2024.enc', dek: Buffer.from(dek2024).toString('base64'), aad: 'garmin-dash:v1:geo:2024', activity_count: 1, sha256: 'sha2024fixed', immutable: true },
+      '2026': { file: 'geo/geo_2026.enc', dek: Buffer.from(dek2026).toString('base64'), aad: 'garmin-dash:v1:geo:2026', activity_count: 1, sha256: 'sha2026cur', immutable: false }
+    }
+  };
+
+  const merged = await loadGeoHeatmapShard(yearlyMeta, { fetchImpl: mockYearlyFetch, rawKey: 'dummy' });
+  assert.equal(yearlyFetches, 2);
+  assert.equal(merged.activities.length, 2);
+
+  // Subsequent load with updated 2026 sha only re-fetches 2026, reusing cached 2024!
+  const updatedMeta = {
+    ...yearlyMeta,
+    years: {
+      ...yearlyMeta.years,
+      '2026': { ...yearlyMeta.years['2026'], sha256: 'sha2026updated' }
+    }
+  };
+  await loadGeoHeatmapShard(updatedMeta, { fetchImpl: mockYearlyFetch, rawKey: 'dummy' });
+  assert.equal(yearlyFetches, 3, 'Immutable 2024 shard must stay cached while only 2026 re-fetches');
+  clearGeoHeatmapCache();
+}
+
+// ============================================================================
+// 8. 14px Hitbox & Overlapping-Track Proximity Picker
+// ============================================================================
+{
+  assert.equal(TRACK_HIT_TOLERANCE_PX, 14);
+  const mockMap = {
+    latLngToContainerPoint: ([lat, lng]) => ({ x: lng * 100, y: lat * 100 })
+  };
+  const a1 = { id: 'ov1', start_time: '2026-08-01T08:00:00Z' };
+  const a2 = { id: 'ov2', start_time: '2026-09-01T08:00:00Z' };
+  const a3 = { id: 'far', start_time: '2026-09-05T08:00:00Z' };
+  const segMap = {
+    ov1: [[[1.0, 1.0], [1.0, 2.0]]],     // y=100, x=100..200
+    ov2: [[[1.05, 1.0], [1.05, 2.0]]],   // y=105, x=100..200 (5px away)
+    far: [[[2.0, 1.0], [2.0, 2.0]]]      // y=200 (100px away)
+  };
+  const hits = findActivitiesNearPixel(mockMap, { x: 150, y: 110 }, [a1, a2, a3], (a) => segMap[a.id], 14);
+  assert.equal(hits.length, 2, 'Both overlapping tracks within 14px must be returned');
+  assert.equal(hits[0].activity.id, 'ov2');
+  assert.equal(hits[1].activity.id, 'ov1');
 }
 
 console.log('test_geo_heatmap_frontend.js: ALL PASS');

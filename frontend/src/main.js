@@ -553,6 +553,9 @@ export async function openExploreView() {
   isExploreViewOpen = true;
   if (dashboardMain) dashboardMain.classList.add('hidden');
   if (exploreView) exploreView.classList.remove('hidden');
+  if (typeof document !== 'undefined' && document.body && document.body.style) {
+    document.body.style.overflow = 'hidden';
+  }
   if (exploreBtn) {
     exploreBtn.classList.add('border-amber-500/50', 'bg-amber-500/15', 'text-amber-200');
   }
@@ -577,6 +580,9 @@ export function closeExploreView() {
   isExploreViewOpen = false;
   if (exploreView) exploreView.classList.add('hidden');
   if (dashboardMain) dashboardMain.classList.remove('hidden');
+  if (typeof document !== 'undefined' && document.body && document.body.style) {
+    document.body.style.overflow = '';
+  }
   if (exploreBtn) {
     exploreBtn.classList.remove('border-amber-500/50', 'bg-amber-500/15', 'text-amber-200');
   }

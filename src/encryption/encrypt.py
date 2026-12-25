@@ -335,8 +335,12 @@ def build_and_encrypt_rollup(
             if shard_count > 0:
                 logger.info(f"Encrypted {shard_count} activity stream shards to {out_streams_dir}")
 
-    # 2c. Build & encrypt dedicated lazy-loaded geographic heatmap + Z14 Explorer Tiles shard
-    from src.geo.heatmap_index import GEO_HEATMAP_AAD, build_geo_heatmap_payload
+    # 2c. Build & encrypt yearly immutable geographic heatmap + Z14 Explorer Tiles shards (geo/geo_YYYY.enc)
+    from src.geo.heatmap_index import (
+        GEO_HEATMAP_AAD,
+        build_yearly_geo_heatmap_payloads,
+        geo_year_aad,
+    )
 
     geo_source_activities = (
         mock_canonical_activities
@@ -344,47 +348,167 @@ def build_and_encrypt_rollup(
         else rollup_data.get("activities", [])
     )
     geo_streams_dir = streams_staging if (streams_staging.exists() and streams_staging.is_dir()) else None
-    geo_payload = build_geo_heatmap_payload(geo_source_activities, streams_dir=geo_streams_dir)
-    if geo_payload.get("activities"):
-        geo_dek = os.urandom(KEY_SIZE)
-        geo_plain = json.dumps(geo_payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
-        geo_bytes = gzip.compress(geo_plain, compresslevel=9, mtime=0) if compress else geo_plain
-        geo_enc = encrypt_with_key(
-            data=geo_bytes,
-            key=geo_dek,
-            salt=salt,
-            aad=GEO_HEATMAP_AAD.encode("utf-8"),
+    yearly_geo_payloads, total_geo_tiles = build_yearly_geo_heatmap_payloads(
+        geo_source_activities, streams_dir=geo_streams_dir
+    )
+
+    if yearly_geo_payloads:
+        out_geo_dir = target_path.parent / "geo"
+        out_geo_dir.mkdir(parents=True, exist_ok=True)
+        geo_keys_path = out_geo_dir / "geo_keys.enc"
+
+        existing_geo_manifest: Dict[str, Any] = {}
+        if geo_keys_path.exists() and geo_keys_path.is_file():
+            try:
+                raw_geo_manifest = decrypt_payload(
+                    wire=geo_keys_path.read_bytes(),
+                    passphrase=resolved_passphrase,
+                    iterations=iterations,
+                )
+                loaded_geo_manifest = json.loads(raw_geo_manifest.decode("utf-8"))
+                if isinstance(loaded_geo_manifest, dict):
+                    existing_geo_manifest = loaded_geo_manifest
+            except Exception as e:
+                logger.warning(f"Could not decrypt existing geo_keys.enc ({e}); rebuilding yearly geo shards.")
+                existing_geo_manifest = {}
+
+        existing_geo_years = (
+            existing_geo_manifest.get("years")
+            if isinstance(existing_geo_manifest.get("years"), dict)
+            else {}
         )
-        geo_target = target_path.parent / "geo_heatmap.enc"
-        geo_tmp = geo_target.with_suffix(".enc.tmp")
-        with open(geo_tmp, "wb") as gf:
-            gf.write(geo_enc)
-            gf.flush()
-            os.fsync(gf.fileno())
-        if geo_target.exists():
-            geo_target.unlink()
-        geo_tmp.rename(geo_target)
+        geo_current_year = datetime.now(timezone.utc).year
+        new_geo_manifest_years: Dict[str, Any] = {}
+        meta_years: Dict[str, Any] = {}
+        total_geo_acts = 0
+        reused_geo_years = 0
+
+        for yr, yr_payload in sorted(yearly_geo_payloads.items()):
+            yr_acts = yr_payload.get("activities", [])
+            total_geo_acts += len(yr_acts)
+            yr_plain = json.dumps(yr_payload, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+            content_hash = hashlib.sha256(yr_plain).hexdigest()
+            yr_path = out_geo_dir / f"geo_{yr}.enc"
+            yr_aad = geo_year_aad(yr)
+            is_past_year = yr.isdigit() and int(yr) < geo_current_year
+
+            can_reuse = False
+            prev_entry = existing_geo_years.get(yr)
+            if (
+                is_past_year
+                and yr_path.exists()
+                and yr_path.is_file()
+                and isinstance(prev_entry, dict)
+                and prev_entry.get("compress") == compress
+                and prev_entry.get("content_hash") == content_hash
+                and isinstance(prev_entry.get("dek"), str)
+            ):
+                try:
+                    prev_dek = base64.b64decode(prev_entry["dek"], validate=True)
+                except Exception:
+                    prev_dek = b""
+                if len(prev_dek) == KEY_SIZE and yr_path.stat().st_size >= MIN_WIRE_SIZE:
+                    can_reuse = True
+                    reused_geo_years += 1
+                    wire_sha = hashlib.sha256(yr_path.read_bytes()).hexdigest()[:16]
+                    new_geo_manifest_years[yr] = prev_entry
+                    meta_years[yr] = {
+                        "file": f"geo/geo_{yr}.enc",
+                        "dek": prev_entry["dek"],
+                        "aad": yr_aad,
+                        "activity_count": len(yr_acts),
+                        "sha256": wire_sha,
+                        "immutable": True,
+                    }
+                    logger.info(
+                        f"Reusing immutable historical geo shard geo_{yr}.enc ({len(yr_acts)} tracks)."
+                    )
+
+            if not can_reuse:
+                yr_dek = os.urandom(KEY_SIZE)
+                yr_dek_b64 = base64.b64encode(yr_dek).decode("ascii")
+                yr_bytes = gzip.compress(yr_plain, compresslevel=9, mtime=0) if compress else yr_plain
+                yr_enc = encrypt_with_key(
+                    data=yr_bytes,
+                    key=yr_dek,
+                    salt=salt,
+                    aad=yr_aad.encode("utf-8"),
+                )
+                yr_tmp = yr_path.with_suffix(".enc.tmp")
+                with open(yr_tmp, "wb") as gf:
+                    gf.write(yr_enc)
+                    gf.flush()
+                    os.fsync(gf.fileno())
+                if yr_path.exists():
+                    yr_path.unlink()
+                yr_tmp.rename(yr_path)
+
+                wire_sha = hashlib.sha256(yr_enc).hexdigest()[:16]
+                new_geo_manifest_years[yr] = {
+                    "dek": yr_dek_b64,
+                    "compress": compress,
+                    "content_hash": content_hash,
+                    "activity_count": len(yr_acts),
+                }
+                meta_years[yr] = {
+                    "file": f"geo/geo_{yr}.enc",
+                    "dek": yr_dek_b64,
+                    "aad": yr_aad,
+                    "activity_count": len(yr_acts),
+                    "sha256": wire_sha,
+                    "immutable": is_past_year,
+                }
+
+        # Persist geo_keys.enc manifest wrapped with passphrase KEK
+        geo_manifest_enc = encrypt_with_key(
+            {"version": 2, "years": new_geo_manifest_years},
+            key=shared_key,
+            salt=salt,
+        )
+        geo_keys_tmp = geo_keys_path.with_suffix(".enc.tmp")
+        with open(geo_keys_tmp, "wb") as gkf:
+            gkf.write(geo_manifest_enc)
+            gkf.flush()
+            os.fsync(gkf.fileno())
+        if geo_keys_path.exists():
+            geo_keys_path.unlink()
+        geo_keys_tmp.rename(geo_keys_path)
+
+        # Prune stale yearly geo shards & legacy single geo_heatmap.enc
+        active_geo_files = {f"geo_{yr}.enc" for yr in yearly_geo_payloads.keys()}
+        for stale_geo in out_geo_dir.glob("geo_*.enc"):
+            if stale_geo.name != "geo_keys.enc" and stale_geo.name not in active_geo_files:
+                stale_geo.unlink()
+        legacy_geo = target_path.parent / "geo_heatmap.enc"
+        if legacy_geo.exists():
+            legacy_geo.unlink()
 
         if should_mirror:
             for mirror_dir in mirror_dirs:
                 if mirror_dir.exists() and mirror_dir.is_dir() and mirror_dir != target_path.parent:
-                    shutil.copyfile(geo_target, mirror_dir / "geo_heatmap.enc")
+                    m_geo = mirror_dir / "geo"
+                    m_geo.mkdir(parents=True, exist_ok=True)
+                    for stale_geo in m_geo.glob("geo_*.enc"):
+                        if stale_geo.name not in active_geo_files:
+                            stale_geo.unlink()
+                    for yr in yearly_geo_payloads.keys():
+                        shutil.copyfile(out_geo_dir / f"geo_{yr}.enc", m_geo / f"geo_{yr}.enc")
+                    m_legacy = mirror_dir / "geo_heatmap.enc"
+                    if m_legacy.exists():
+                        m_legacy.unlink()
 
         rollup_data["geo_heatmap_meta"] = {
-            "version": 1,
-            "file": "geo_heatmap.enc",
-            "dek": base64.b64encode(geo_dek).decode("ascii"),
-            "aad": GEO_HEATMAP_AAD,
-            "activity_count": len(geo_payload["activities"]),
-            "tile_count": int(geo_payload.get("total_unique_tiles", 0)),
-            "sha256": hashlib.sha256(geo_enc).hexdigest()[:16],
+            "version": 2,
+            "mode": "yearly",
+            "dir": "geo",
+            "activity_count": total_geo_acts,
+            "tile_count": total_geo_tiles,
+            "years": meta_years,
         }
         logger.info(
-            f"Encrypted geo heatmap shard: {geo_target} "
-            f"({len(geo_payload['activities'])} GPS tracks, {geo_payload.get('total_unique_tiles', 0)} Z14 tiles, "
-            f"{len(geo_enc) / 1024.0:.2f} KB)."
+            f"Encrypted yearly geo shards under {out_geo_dir}: {len(yearly_geo_payloads)} year(s) "
+            f"({reused_geo_years} immutable reused verbatim), {total_geo_acts} GPS tracks, {total_geo_tiles} Z14 tiles."
         )
-        del geo_plain, geo_bytes, geo_enc
 
     # 3. Serialize, Optionally Gzip-Compress, and Encrypt data.enc
     logger.info("Serializing rollup to compact UTF-8 JSON...")
@@ -493,27 +617,57 @@ def build_and_encrypt_rollup(
                 json.loads(dec_chunk.decode("utf-8"))
 
         v_geo_meta = decrypted_dict.get("geo_heatmap_meta")
-        if isinstance(v_geo_meta, dict) and v_geo_meta.get("file"):
-            geo_path = target_path.parent / str(v_geo_meta["file"])
-            if not geo_path.exists():
-                raise RuntimeError(f"Verification failed: missing geo heatmap shard {geo_path}.")
-            geo_dek_b64 = v_geo_meta.get("dek")
-            if not isinstance(geo_dek_b64, str):
-                raise RuntimeError("Verification failed: missing DEK in geo_heatmap_meta.")
-            geo_dek_bytes = base64.b64decode(geo_dek_b64)
-            if len(geo_dek_bytes) != KEY_SIZE:
-                raise RuntimeError("Verification failed: invalid geo_heatmap DEK length.")
-            geo_aad_str = str(v_geo_meta.get("aad") or GEO_HEATMAP_AAD)
-            geo_dec_raw = decrypt_with_key(
-                geo_path.read_bytes(),
-                key=geo_dek_bytes,
-                aad=geo_aad_str.encode("utf-8"),
-            )
-            if len(geo_dec_raw) >= 2 and geo_dec_raw[:2] == b"\x1f\x8b":
-                geo_dec_raw = gzip.decompress(geo_dec_raw)
-            geo_dec_obj = json.loads(geo_dec_raw.decode("utf-8"))
-            if len(geo_dec_obj.get("activities", [])) != v_geo_meta.get("activity_count"):
-                raise RuntimeError("Verification failed: geo_heatmap activity_count mismatch.")
+        if isinstance(v_geo_meta, dict):
+            if v_geo_meta.get("mode") == "yearly" and isinstance(v_geo_meta.get("years"), dict):
+                verified_geo_acts = 0
+                for yr, ymeta in v_geo_meta["years"].items():
+                    if not isinstance(ymeta, dict) or not ymeta.get("file"):
+                        raise RuntimeError(f"Verification failed: invalid geo_heatmap_meta entry for year {yr!r}.")
+                    geo_path = target_path.parent / str(ymeta["file"])
+                    if not geo_path.exists():
+                        raise RuntimeError(f"Verification failed: missing yearly geo shard {geo_path}.")
+                    geo_dek_b64 = ymeta.get("dek")
+                    if not isinstance(geo_dek_b64, str):
+                        raise RuntimeError(f"Verification failed: missing DEK for geo year {yr!r}.")
+                    geo_dek_bytes = base64.b64decode(geo_dek_b64)
+                    if len(geo_dek_bytes) != KEY_SIZE:
+                        raise RuntimeError(f"Verification failed: invalid DEK length for geo year {yr!r}.")
+                    geo_aad_str = str(ymeta.get("aad") or geo_year_aad(yr))
+                    geo_dec_raw = decrypt_with_key(
+                        geo_path.read_bytes(),
+                        key=geo_dek_bytes,
+                        aad=geo_aad_str.encode("utf-8"),
+                    )
+                    if len(geo_dec_raw) >= 2 and geo_dec_raw[:2] == b"\x1f\x8b":
+                        geo_dec_raw = gzip.decompress(geo_dec_raw)
+                    geo_dec_obj = json.loads(geo_dec_raw.decode("utf-8"))
+                    yr_count = len(geo_dec_obj.get("activities", []))
+                    if yr_count != ymeta.get("activity_count"):
+                        raise RuntimeError(f"Verification failed: geo year {yr} activity_count mismatch.")
+                    verified_geo_acts += yr_count
+                if verified_geo_acts != v_geo_meta.get("activity_count"):
+                    raise RuntimeError("Verification failed: total geo_heatmap activity_count mismatch.")
+            elif v_geo_meta.get("file"):
+                geo_path = target_path.parent / str(v_geo_meta["file"])
+                if not geo_path.exists():
+                    raise RuntimeError(f"Verification failed: missing geo heatmap shard {geo_path}.")
+                geo_dek_b64 = v_geo_meta.get("dek")
+                if not isinstance(geo_dek_b64, str):
+                    raise RuntimeError("Verification failed: missing DEK in geo_heatmap_meta.")
+                geo_dek_bytes = base64.b64decode(geo_dek_b64)
+                if len(geo_dek_bytes) != KEY_SIZE:
+                    raise RuntimeError("Verification failed: invalid geo_heatmap DEK length.")
+                geo_aad_str = str(v_geo_meta.get("aad") or GEO_HEATMAP_AAD)
+                geo_dec_raw = decrypt_with_key(
+                    geo_path.read_bytes(),
+                    key=geo_dek_bytes,
+                    aad=geo_aad_str.encode("utf-8"),
+                )
+                if len(geo_dec_raw) >= 2 and geo_dec_raw[:2] == b"\x1f\x8b":
+                    geo_dec_raw = gzip.decompress(geo_dec_raw)
+                geo_dec_obj = json.loads(geo_dec_raw.decode("utf-8"))
+                if len(geo_dec_obj.get("activities", [])) != v_geo_meta.get("activity_count"):
+                    raise RuntimeError("Verification failed: geo_heatmap activity_count mismatch.")
 
         logger.info(
             f"Verification PASSED: Roundtrip decryption verified {len(decrypted_dict.get('activities', []))} "

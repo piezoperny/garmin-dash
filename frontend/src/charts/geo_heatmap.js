@@ -86,7 +86,7 @@ let onOpenActivityCallback = null;
 let decodedTrackCache = new Map(); // actId -> Array<Array<[lat, lng]>>
 
 const filterState = {
-  sport: 'hiking_trail', // 'hiking_trail' | 'hiking' | 'running' | 'cycling' | 'all'
+  sport: 'all',          // 'all' | 'hiking_trail' | 'hiking' | 'running' | 'cycling'
   year: 'all',           // 'all' | '30d' | '90d' | '365d' | 'YYYY'
   minElevationM: 0,
   displayMode: 'heatmap', // 'heatmap' | 'lines'

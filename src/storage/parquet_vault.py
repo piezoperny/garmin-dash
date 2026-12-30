@@ -623,6 +623,8 @@ class ParquetVault:
                 "laps": shard.get("laps", []),
                 "hr_zones": shard.get("hr_zones", {}),
             }
+            if shard.get("gps_checked"):
+                shard_clean["gps_checked"] = True
             rows.append({
                 "activity_id": str(aid),
                 "year": str(year),

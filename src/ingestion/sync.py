@@ -18,6 +18,8 @@ import shutil
 import statistics
 import sys
 import time
+import xml.etree.ElementTree as ET
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable, Dict, List, Optional, Set, Tuple, Union
@@ -31,6 +33,7 @@ from src.ingestion.garmin_client import (
     GarminClient,
     GarminClientProtocol,
     GarminCredentials,
+    GarminRateLimitError,
     LiveGarminClient,
     MockGarminClient,
     SecretRedactionFilter,
@@ -758,6 +761,68 @@ def parse_garmin_activity_detail_metrics(
     return stream_res
 
 
+def parse_gpx_bytes(gpx_bytes: Optional[bytes]) -> Optional[Dict[str, Any]]:
+    """
+    Parse a GPX XML payload into a canonical gps_track dict:
+    {polyline, points: [[lat, lon, elev, hr], ...], bounds: [[min_lat, min_lon], [max_lat, max_lon]]}.
+    Returns None if fewer than 2 valid coordinates are present.
+    """
+    if not gpx_bytes or not isinstance(gpx_bytes, (bytes, bytearray)):
+        return None
+    try:
+        root = ET.fromstring(gpx_bytes)
+    except Exception:
+        return None
+
+    pts_full: List[List[float]] = []
+    lat_lon_pairs: List[Tuple[float, float]] = []
+    for elem in root.iter():
+        tag = elem.tag.rsplit("}", 1)[-1].lower() if isinstance(elem.tag, str) else ""
+        if tag not in ("trkpt", "rtept"):
+            continue
+        raw_lat = elem.attrib.get("lat")
+        raw_lon = elem.attrib.get("lon")
+        if raw_lat is None or raw_lon is None:
+            continue
+        try:
+            lat_f = float(raw_lat)
+            lon_f = float(raw_lon)
+        except (TypeError, ValueError):
+            continue
+        if not (math.isfinite(lat_f) and math.isfinite(lon_f)):
+            continue
+        if lat_f < -90.0 or lat_f > 90.0 or lon_f < -180.0 or lon_f > 180.0:
+            continue
+        if abs(lat_f) < 0.001 and abs(lon_f) < 0.001:
+            continue
+        ele_f = 0.0
+        for child in elem:
+            ctag = child.tag.rsplit("}", 1)[-1].lower() if isinstance(child.tag, str) else ""
+            if ctag == "ele" and child.text:
+                try:
+                    ev = float(child.text.strip())
+                    if math.isfinite(ev):
+                        ele_f = round(ev, 1)
+                except (TypeError, ValueError):
+                    pass
+                break
+        pts_full.append([lat_f, lon_f, ele_f, 0])
+        lat_lon_pairs.append((lat_f, lon_f))
+
+    if len(lat_lon_pairs) < 2:
+        return None
+
+    min_lat = min(p[0] for p in lat_lon_pairs)
+    max_lat = max(p[0] for p in lat_lon_pairs)
+    min_lon = min(p[1] for p in lat_lon_pairs)
+    max_lon = max(p[1] for p in lat_lon_pairs)
+    return {
+        "polyline": encode_polyline(lat_lon_pairs),
+        "points": pts_full,
+        "bounds": [[min_lat, min_lon], [max_lat, max_lon]],
+    }
+
+
 def normalize_garmin_activity(payload: Dict[str, Any]) -> Dict[str, Any]:
     """Normalize a raw Garmin summary+details payload into canonical rollup format."""
     if not isinstance(payload, dict):
@@ -912,13 +977,33 @@ def normalize_garmin_activity(payload: Dict[str, Any]) -> Dict[str, Any]:
             elev_stream: List[float] = []
             hr_stream: List[int] = []
             for idx_pt, pt in enumerate(poly_raw):
-                if isinstance(pt, dict) and pt.get("lat") is not None and pt.get("lon") is not None:
-                    lat_f = float(pt["lat"])
-                    lon_f = float(pt["lon"])
+                lat_raw = None
+                lon_raw = None
+                alt_raw = 0.0
+                hr_raw = hr_fallback
+                if isinstance(pt, dict):
+                    lat_raw = pt.get("lat") if pt.get("lat") is not None else pt.get("latitude")
+                    lon_raw = pt.get("lon") if pt.get("lon") is not None else pt.get("longitude")
+                    alt_raw = pt.get("altitude") or pt.get("elevation") or 0.0
+                    hr_raw = pt.get("hr") or pt.get("heartRate") or hr_fallback
+                elif isinstance(pt, (list, tuple)) and len(pt) >= 2:
+                    lat_raw, lon_raw = pt[0], pt[1]
+                    if len(pt) >= 3 and pt[2] is not None:
+                        alt_raw = pt[2]
+                    if len(pt) >= 4 and pt[3] is not None:
+                        hr_raw = pt[3]
+                if lat_raw is not None and lon_raw is not None:
+                    try:
+                        lat_f = float(lat_raw)
+                        lon_f = float(lon_raw)
+                    except (TypeError, ValueError):
+                        continue
+                    if not (math.isfinite(lat_f) and math.isfinite(lon_f)):
+                        continue
                     if abs(lat_f) < 0.001 and abs(lon_f) < 0.001:
                         continue
-                    alt_f = round(float(pt.get("altitude") or pt.get("elevation") or 0.0), 1)
-                    hr_i = int(float(pt.get("hr") or pt.get("heartRate") or hr_fallback))
+                    alt_f = round(float(alt_raw or 0.0), 1)
+                    hr_i = int(float(hr_raw or hr_fallback))
                     pts_full.append([lat_f, lon_f, alt_f, hr_i])
                     lat_lon_pairs.append((lat_f, lon_f))
                     t_sec = int((idx_pt / max(1, len(poly_raw) - 1)) * dur_sec)
@@ -941,6 +1026,9 @@ def normalize_garmin_activity(payload: Dict[str, Any]) -> Dict[str, Any]:
                         "elevation": elev_stream,
                         "hr": hr_stream,
                     }
+
+    if not gps_track and payload.get("gpx_bytes"):
+        gps_track = parse_gpx_bytes(payload.get("gpx_bytes"))
 
     # If no splits (or only empty 0-duration/0-distance splits) were returned by Garmin, synthesize clean per-km splits
     has_valid_splits = any(
@@ -1365,6 +1453,7 @@ def execute_incremental_pull(
                 gpx_bytes = garmin_client.fetch_gpx_file(activity_id)
 
         if gpx_bytes:
+            combined_payload["gpx_bytes"] = gpx_bytes
             if archive_individual_files:
                 local_gpx_path = local_subfolder / f"{activity_id}.gpx"
                 with open(local_gpx_path, "wb") as f:
@@ -1385,6 +1474,396 @@ def execute_incremental_pull(
     manifest.last_sync_timestamp = end_ts
     manifest.last_sync_datetime = datetime.now(timezone.utc).isoformat()
     return all_current_activities, synced_count
+
+
+INDOOR_NON_GPS_TYPES: Set[str] = {
+    "indoor_cycling",
+    "virtual_ride",
+    "treadmill_running",
+    "indoor_running",
+    "indoor_rowing",
+    "elliptical",
+    "stair_climbing",
+    "floor_climbing",
+    "strength_training",
+    "functional_strength_training",
+    "yoga",
+    "pilates",
+    "stretching",
+    "mobility",
+    "lap_swimming",
+    "indoor_climbing",
+    "breathwork",
+    "meditation",
+    "indoor_cardio",
+    "hiit",
+    "cardio_training",
+    "fitness_equipment",
+}
+
+
+def _is_outdoor_gps_candidate(act: Dict[str, Any]) -> bool:
+    """Return True if an activity could plausibly have outdoor GPS coordinates."""
+    sport = str(act.get("sport") or "").strip().lower()
+    if sport in ("strength", "weights", "yoga"):
+        return False
+    raw_type = str(act.get("raw_activity_type") or "").strip().lower()
+    if raw_type in INDOOR_NON_GPS_TYPES:
+        return False
+    dist_m = safe_float(act.get("distance_meters")) or 0.0
+    if dist_m > 10.0:
+        return True
+    return sport in ("hiking", "running", "cycling", "walking", "skiing", "snowboarding", "rowing")
+
+
+def _shard_has_valid_gps(act: Dict[str, Any], shard: Optional[Dict[str, Any]]) -> bool:
+    """Return True if either the stream shard or activity already contains a usable GPS track."""
+    if isinstance(shard, dict):
+        gt = shard.get("gps_track")
+        if isinstance(gt, dict):
+            pts = gt.get("points")
+            if isinstance(pts, list) and len(pts) >= 2:
+                return True
+            poly = gt.get("polyline") or gt.get("encoded_polyline")
+            if isinstance(poly, str) and len(poly) >= 2:
+                return True
+    sp = act.get("summary_polyline")
+    if isinstance(sp, str) and len(sp) >= 2:
+        return True
+    return False
+
+
+def _call_get_activity_details(
+    garmin_client: Any,
+    activity_id: str,
+    include_extended_details: bool = False,
+    gps_only: bool = False,
+) -> Optional[Dict[str, Any]]:
+    """Invoke garmin_client.get_activity_details while staying compatible with custom/mock signatures."""
+    try:
+        sig = inspect.signature(garmin_client.get_activity_details)
+        has_varkw = any(p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values())
+        kwargs: Dict[str, Any] = {}
+        if has_varkw or "include_extended_details" in sig.parameters:
+            kwargs["include_extended_details"] = include_extended_details
+        if has_varkw or "gps_only" in sig.parameters:
+            kwargs["gps_only"] = gps_only
+        return garmin_client.get_activity_details(activity_id, **kwargs)
+    except (TypeError, ValueError):
+        return garmin_client.get_activity_details(activity_id)
+
+
+def _extract_gpx_from_raw_zip(
+    parquet_vault: Any,
+    year_str: str,
+    activity_id: str,
+    zip_cache: Dict[str, Optional[Path]],
+) -> Optional[Dict[str, Any]]:
+    """Attempt zero-API GPS extraction from archived raw_YYYY.zip if {activity_id}.gpx exists."""
+    if year_str not in zip_cache:
+        local_zip = parquet_vault.local_raw_zip_path(year_str)
+        if not local_zip.exists() and parquet_vault.storage_client is not None:
+            try:
+                parquet_vault._pull_file(f"raw_{year_str}.zip", local_zip)
+            except Exception:
+                pass
+        zip_cache[year_str] = local_zip if local_zip.exists() else None
+
+    zpath = zip_cache.get(year_str)
+    if zpath is None or not zpath.exists():
+        return None
+    member_name = f"{activity_id}.gpx"
+    try:
+        with zipfile.ZipFile(zpath, "r") as zf:
+            if member_name in zf.namelist():
+                return parse_gpx_bytes(zf.read(member_name))
+    except Exception:
+        return None
+    return None
+
+
+def backfill_historical_activities_and_gps(
+    garmin_client: Any,
+    parquet_vault: Any,
+    manifest: SyncManifest,
+    existing_acts_map: Dict[str, Dict[str, Any]],
+    streams_by_year: Dict[str, Dict[str, Any]],
+    dirty_years: Set[str],
+    local_streams_dir: Path,
+    get_vault_year_streams: Callable[[str], Dict[str, Any]],
+    backfill_history: bool = False,
+    backfill_gps: bool = False,
+    batch_limit: int = 400,
+    max_wall_seconds: float = 900.0,
+    throttle_seconds: float = 0.15,
+) -> Dict[str, int]:
+    """
+    Resumable historical activity discovery & missing GPS track backfill:
+    1. When `backfill_history=True`, enumerates the full Garmin Connect activity catalog
+       (bypassing the 90-day lookback cap) and ingests any missing historical activities.
+    2. When `backfill_gps=True` (or `backfill_history=True`), scans all outdoor activities in
+       the vault lacking a GPS track and enriches them from `raw_YYYY.zip` (0 API calls) or
+       lightweight Garmin Connect GPS calls, marking confirmed GPS-less activities with
+       `gps_checked=True` so future runs never re-query them.
+    Gracefully checkpoints on GarminRateLimitError or wall-clock budget exhaustion.
+    """
+    t0 = time.monotonic()
+    stats = {
+        "discovered_new": 0,
+        "gps_enriched_zip": 0,
+        "gps_enriched_api": 0,
+        "confirmed_no_gps": 0,
+        "remaining_missing_activities": 0,
+        "remaining_missing_gps": 0,
+        "rate_limited": 0,
+    }
+    api_calls_used = 0
+
+    def _budget_exceeded() -> bool:
+        if batch_limit > 0 and api_calls_used >= batch_limit:
+            return True
+        if max_wall_seconds > 0 and (time.monotonic() - t0) >= max_wall_seconds:
+            return True
+        return False
+
+    # Phase 1: Discover and ingest missing historical activities from Garmin Connect
+    if backfill_history and garmin_client is not None:
+        all_summaries: List[Dict[str, Any]] = []
+        try:
+            if hasattr(garmin_client, "get_all_activities"):
+                all_summaries = garmin_client.get_all_activities()
+            else:
+                all_summaries = garmin_client.get_activities(0, int(time.time()))
+        except GarminRateLimitError as e:
+            logger.warning(f"Rate limited while enumerating full Garmin history: {e}")
+            stats["rate_limited"] = 1
+        except Exception as e:
+            logger.warning(f"Could not enumerate full Garmin history: {e}")
+
+        missing_summaries = [
+            s for s in all_summaries
+            if isinstance(s, dict)
+            and s.get("activityId") is not None
+            and str(s.get("activityId")) not in existing_acts_map
+        ]
+        logger.info(
+            f"Historical discovery: Garmin Connect returned {len(all_summaries)} total activities; "
+            f"{len(missing_summaries)} missing from vault."
+        )
+
+        for idx, summary in enumerate(missing_summaries):
+            if _budget_exceeded():
+                stats["remaining_missing_activities"] = len(missing_summaries) - idx
+                logger.info(
+                    f"Historical discovery budget reached after {stats['discovered_new']} new activities; "
+                    f"{stats['remaining_missing_activities']} remaining for next run."
+                )
+                break
+
+            aid = str(summary.get("activityId"))
+            try:
+                details = _call_get_activity_details(
+                    garmin_client, aid, include_extended_details=False, gps_only=False
+                ) or {}
+                api_calls_used += 1
+            except GarminRateLimitError as e:
+                logger.warning(f"Rate limit hit during historical activity discovery at {aid}: {e}")
+                stats["rate_limited"] = 1
+                stats["remaining_missing_activities"] = len(missing_summaries) - idx
+                break
+            except Exception as e:
+                logger.warning(f"Skipping historical activity {aid} due to fetch error: {e}")
+                continue
+
+            combined: Dict[str, Any] = {"summary": summary, "details": details}
+            norm_act = normalize_garmin_activity(combined)
+
+            # Fallback to GPX download if outdoor activity still has no GPS track
+            if (
+                _is_outdoor_gps_candidate(norm_act)
+                and not _shard_has_valid_gps(norm_act, {"gps_track": norm_act.get("gps_track")})
+                and hasattr(garmin_client, "download_gpx_file")
+            ):
+                try:
+                    gpx_bytes = garmin_client.download_gpx_file(aid)
+                    if gpx_bytes:
+                        gpx_track = parse_gpx_bytes(gpx_bytes)
+                        if gpx_track:
+                            norm_act["gps_track"] = gpx_track
+                            norm_act["summary_polyline"] = gpx_track.get("polyline")
+                            norm_act["has_streams"] = True
+                except GarminRateLimitError as e:
+                    logger.warning(f"Rate limit hit downloading GPX for {aid}: {e}")
+                    stats["rate_limited"] = 1
+                    break
+                except Exception:
+                    pass
+
+            date_str = str(norm_act.get("start_time") or norm_act.get("date") or "")
+            year_str = date_str[:4] if len(date_str) >= 4 and date_str[:4].isdigit() else "unknown"
+            shard_obj: Dict[str, Any] = {
+                "id": aid,
+                "gps_track": norm_act.get("gps_track"),
+                "telemetry_stream": norm_act.get("telemetry_stream"),
+                "splits": norm_act.get("splits", []),
+                "laps": norm_act.get("laps", []),
+                "hr_zones": norm_act.get("hr_zones", {}),
+            }
+            if not _shard_has_valid_gps(norm_act, shard_obj):
+                shard_obj["gps_checked"] = True
+
+            existing_acts_map[aid] = norm_act
+            y_map = get_vault_year_streams(year_str)
+            y_map[aid] = shard_obj
+            dirty_years.add(year_str)
+            (local_streams_dir / f"{aid}.json").write_text(
+                json.dumps(shard_obj, separators=(",", ":")), encoding="utf-8"
+            )
+            manifest.record_activity(aid, year=year_str, formats=["json"])
+            stats["discovered_new"] += 1
+
+            if throttle_seconds > 0:
+                time.sleep(throttle_seconds)
+
+    # Phase 2: Backfill missing GPS tracks on already-synced outdoor activities
+    if (backfill_gps or backfill_history) and not stats["rate_limited"]:
+        # Ensure all existing stream years are loaded so we can inspect gps_track & gps_checked
+        for yr in parquet_vault.list_remote_stream_years():
+            get_vault_year_streams(yr)
+
+        candidates: List[Tuple[str, str, Dict[str, Any], Dict[str, Any]]] = []
+        for aid, act in existing_acts_map.items():
+            if not isinstance(act, dict) or not _is_outdoor_gps_candidate(act):
+                continue
+            date_str = str(act.get("start_time") or act.get("date") or "")
+            year_str = date_str[:4] if len(date_str) >= 4 and date_str[:4].isdigit() else "unknown"
+            y_map = get_vault_year_streams(year_str)
+            shard = y_map.get(aid)
+            if isinstance(shard, dict) and shard.get("gps_checked"):
+                continue
+            if _shard_has_valid_gps(act, shard):
+                continue
+            candidates.append((date_str, year_str, act, shard if isinstance(shard, dict) else {"id": aid}))
+
+        # Process newest-first so recent seasons fill in immediately
+        candidates.sort(key=lambda item: item[0], reverse=True)
+        logger.info(f"GPS backfill: found {len(candidates)} outdoor activities missing GPS tracks across vault.")
+
+        zip_cache: Dict[str, Optional[Path]] = {}
+        processed_count = 0
+        for idx, (_date_str, year_str, act, shard) in enumerate(candidates):
+            aid = str(act.get("id") or "")
+            if not aid:
+                continue
+
+            # 1. Free local/archived raw_YYYY.zip GPX extraction (0 API calls)
+            gpx_track = _extract_gpx_from_raw_zip(parquet_vault, year_str, aid, zip_cache)
+            if gpx_track is not None:
+                shard["gps_track"] = gpx_track
+                shard.pop("gps_checked", None)
+                act["summary_polyline"] = gpx_track.get("polyline")
+                act["has_streams"] = True
+                y_map = get_vault_year_streams(year_str)
+                y_map[aid] = shard
+                dirty_years.add(year_str)
+                (local_streams_dir / f"{aid}.json").write_text(
+                    json.dumps(shard, separators=(",", ":")), encoding="utf-8"
+                )
+                stats["gps_enriched_zip"] += 1
+                processed_count += 1
+                continue
+
+            if garmin_client is None:
+                continue
+
+            if _budget_exceeded():
+                stats["remaining_missing_gps"] = len(candidates) - idx
+                logger.info(
+                    f"GPS backfill budget reached (zip={stats['gps_enriched_zip']}, "
+                    f"api={stats['gps_enriched_api']}, no_gps={stats['confirmed_no_gps']}); "
+                    f"{stats['remaining_missing_gps']} remaining for next run."
+                )
+                break
+
+            # 2. Lightweight Garmin API fetch (gps_only=True -> 1 API call)
+            try:
+                details = _call_get_activity_details(
+                    garmin_client, aid, include_extended_details=False, gps_only=True
+                ) or {}
+                api_calls_used += 1
+            except GarminRateLimitError as e:
+                logger.warning(f"Rate limit hit during GPS backfill at activity {aid}: {e}")
+                stats["rate_limited"] = 1
+                stats["remaining_missing_gps"] = len(candidates) - idx
+                break
+            except Exception as e:
+                logger.warning(f"Transient error fetching GPS for {aid}: {e}")
+                continue
+
+            probe_norm = normalize_garmin_activity({
+                "summary": {
+                    "activityId": aid,
+                    "activityType": {"typeKey": act.get("raw_activity_type") or act.get("sport") or "other"},
+                    "duration": act.get("duration_seconds") or 0,
+                    "distance": act.get("distance_meters") or 0,
+                    "averageHR": act.get("avg_hr"),
+                },
+                "details": details,
+            })
+            fetched_gps = probe_norm.get("gps_track")
+
+            # 3. Fallback to GPX download if details lacked geoPolylineDTO
+            if fetched_gps is None and hasattr(garmin_client, "download_gpx_file"):
+                try:
+                    gpx_bytes = garmin_client.download_gpx_file(aid)
+                    if gpx_bytes:
+                        fetched_gps = parse_gpx_bytes(gpx_bytes)
+                except GarminRateLimitError as e:
+                    logger.warning(f"Rate limit hit downloading GPX during backfill for {aid}: {e}")
+                    stats["rate_limited"] = 1
+                    stats["remaining_missing_gps"] = len(candidates) - idx
+                    break
+                except Exception:
+                    pass
+
+            y_map = get_vault_year_streams(year_str)
+            if fetched_gps is not None:
+                shard["gps_track"] = fetched_gps
+                shard.pop("gps_checked", None)
+                if not shard.get("telemetry_stream") and probe_norm.get("telemetry_stream"):
+                    shard["telemetry_stream"] = probe_norm.get("telemetry_stream")
+                act["summary_polyline"] = fetched_gps.get("polyline")
+                act["has_streams"] = True
+                stats["gps_enriched_api"] += 1
+            else:
+                shard["gps_checked"] = True
+                stats["confirmed_no_gps"] += 1
+
+            y_map[aid] = shard
+            dirty_years.add(year_str)
+            (local_streams_dir / f"{aid}.json").write_text(
+                json.dumps(shard, separators=(",", ":")), encoding="utf-8"
+            )
+            processed_count += 1
+
+            if processed_count % 50 == 0:
+                logger.info(
+                    f"GPS backfill progress: {processed_count}/{len(candidates)} processed "
+                    f"(enriched_api={stats['gps_enriched_api']}, enriched_zip={stats['gps_enriched_zip']}, "
+                    f"no_gps={stats['confirmed_no_gps']})."
+                )
+
+            if throttle_seconds > 0:
+                time.sleep(throttle_seconds)
+
+    logger.info(
+        f"Historical backfill summary: discovered_new={stats['discovered_new']}, "
+        f"gps_enriched_zip={stats['gps_enriched_zip']}, gps_enriched_api={stats['gps_enriched_api']}, "
+        f"confirmed_no_gps={stats['confirmed_no_gps']}, "
+        f"remaining_missing_activities={stats['remaining_missing_activities']}, "
+        f"remaining_missing_gps={stats['remaining_missing_gps']}."
+    )
+    return stats
 
 
 def _file_sha256(path: Path) -> str:
@@ -1529,6 +2008,9 @@ def run_sync_pipeline(
     lookback_days: int = 90,
     reconcile_days: int = 14,
     fast_sync: bool = True,
+    backfill_history: bool = False,
+    backfill_gps: bool = False,
+    backfill_batch_limit: int = 400,
     staging_dir: Union[Path, str] = Path(".raw_staging"),
     output_rollup: Union[Path, str] = Path(".staging/dashboard_rollup.json"),
     sftp_client: Optional[Any] = None,
@@ -1669,6 +2151,21 @@ def run_sync_pipeline(
                 y_map = _get_vault_year_streams(year_str)
                 y_map[act_id_str] = shard_obj
                 dirty_years.add(year_str)
+
+            if (backfill_history or backfill_gps) and not reprocess_archive:
+                backfill_historical_activities_and_gps(
+                    garmin_client=active_garmin,
+                    parquet_vault=parquet_vault,
+                    manifest=manifest,
+                    existing_acts_map=existing_acts_map,
+                    streams_by_year=streams_by_year,
+                    dirty_years=dirty_years,
+                    local_streams_dir=local_streams_dir,
+                    get_vault_year_streams=_get_vault_year_streams,
+                    backfill_history=backfill_history,
+                    backfill_gps=backfill_gps,
+                    batch_limit=backfill_batch_limit,
+                )
 
             canonical_acts = reprocess_canonical_activities(list(existing_acts_map.values()))
 
@@ -2426,6 +2923,9 @@ def main() -> None:
     parser.add_argument("--lookback-days", type=int, default=90, help="Initial lookback window in days (default: 90)")
     parser.add_argument("--reconcile-days", type=int, default=None, help="Retroactive reconciliation window in days (default: 14 or RECONCILE_DAYS)")
     parser.add_argument("--fast-sync", action="store_true", default=None, help="Fast incremental delta sync (only new/edited activities & last 3 days wellness)")
+    parser.add_argument("--backfill-history", action="store_true", help="Enumerate full Garmin Connect history and backfill missing activities & GPS tracks")
+    parser.add_argument("--backfill-gps", action="store_true", help="Backfill missing GPS tracks for already-synced outdoor activities")
+    parser.add_argument("--backfill-batch-limit", type=int, default=None, help="Max Garmin API calls per backfill run (default: 400 or BACKFILL_BATCH_LIMIT; 0=unlimited)")
     parser.add_argument("--storage-backend", choices=["auto", "parquet", "legacy"], default=None, help="Remote vault backend (default: auto)")
     parser.add_argument("--staging-dir", type=Path, default=Path(".raw_staging"), help="Temporary raw staging directory")
     parser.add_argument("--output-rollup", type=Path, default=Path(".staging/dashboard_rollup.json"), help="Output path for compiled rollup JSON")
@@ -2445,6 +2945,13 @@ def main() -> None:
     env_force = os.environ.get("FORCE_REFRESH", "").lower() in ("true", "1", "yes") or args.force_refresh
     env_reprocess = os.environ.get("REPROCESS_ARCHIVE", "").lower() in ("true", "1", "yes") or args.reprocess_archive
     env_reconcile_days = args.reconcile_days if args.reconcile_days is not None else int(os.environ.get("RECONCILE_DAYS", "14"))
+    env_backfill_history = os.environ.get("BACKFILL_HISTORY", "").lower() in ("true", "1", "yes") or args.backfill_history
+    env_backfill_gps = os.environ.get("BACKFILL_GPS", "").lower() in ("true", "1", "yes") or args.backfill_gps
+    env_backfill_limit = (
+        args.backfill_batch_limit
+        if args.backfill_batch_limit is not None
+        else int(os.environ.get("BACKFILL_BATCH_LIMIT", "400") or "400")
+    )
     env_fast_sync_str = os.environ.get("FAST_SYNC", "").lower()
     if args.fast_sync is not None:
         env_fast_sync = args.fast_sync
@@ -2460,6 +2967,9 @@ def main() -> None:
         lookback_days=args.lookback_days,
         reconcile_days=env_reconcile_days,
         fast_sync=env_fast_sync,
+        backfill_history=env_backfill_history,
+        backfill_gps=env_backfill_gps,
+        backfill_batch_limit=env_backfill_limit,
         staging_dir=args.staging_dir,
         output_rollup=args.output_rollup,
         storage_backend=args.storage_backend,

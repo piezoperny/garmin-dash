@@ -1324,10 +1324,72 @@ class LiveGarminClient:
     def fetch_activities(self, start_epoch: int, end_epoch: int, limit: int = 100) -> List[Dict[str, Any]]:
         return self.get_activities(start_epoch, end_epoch, limit=limit)
 
-    def get_activity_details(self, activity_id: str, include_extended_details: bool = True) -> Optional[Dict[str, Any]]:
+    def get_all_activities(self, batch_size: int = 100, max_activities: int = 10000) -> List[Dict[str, Any]]:
+        """
+        Paginate through the entire historical Garmin Connect activity catalog
+        (reverse-chronological) without a 90-day lookback cap.
+        """
+        if self._personal_garmin is not None:
+            all_acts: List[Dict[str, Any]] = []
+            seen_ids: set[str] = set()
+            if hasattr(self._personal_garmin, "get_activities"):
+                start = 0
+                while len(all_acts) < max_activities:
+                    batch = self._personal_garmin.get_activities(start, batch_size)
+                    if not isinstance(batch, list) or not batch:
+                        break
+                    added_in_batch = 0
+                    for act in batch:
+                        if not isinstance(act, dict):
+                            continue
+                        aid = str(act.get("activityId") or act.get("id") or "")
+                        if aid and aid in seen_ids:
+                            continue
+                        if aid:
+                            seen_ids.add(aid)
+                        all_acts.append(act)
+                        added_in_batch += 1
+                    if len(batch) < batch_size or added_in_batch == 0:
+                        break
+                    start += len(batch)
+                    time.sleep(0.15)
+                logger.info(f"Fetched {len(all_acts)} total historical activities from personal Garmin Connect.")
+                return all_acts
+
+            # Fallback: year-by-year via get_activities_by_date
+            cur_year = datetime.now(timezone.utc).year
+            for yr in range(cur_year, 2009, -1):
+                try:
+                    yr_acts = self._personal_garmin.get_activities_by_date(f"{yr}-01-01", f"{yr}-12-31")
+                except Exception as e:
+                    logger.warning(f"Could not fetch personal activities for year {yr}: {e}")
+                    continue
+                if isinstance(yr_acts, list):
+                    for act in yr_acts:
+                        if not isinstance(act, dict):
+                            continue
+                        aid = str(act.get("activityId") or act.get("id") or "")
+                        if aid and aid in seen_ids:
+                            continue
+                        if aid:
+                            seen_ids.add(aid)
+                        all_acts.append(act)
+                time.sleep(0.15)
+            logger.info(f"Fetched {len(all_acts)} total historical activities via yearly date sweep.")
+            return all_acts
+
+        now_ts = int(time.time())
+        return self.get_activities(0, now_ts, limit=batch_size)
+
+    def get_activity_details(
+        self,
+        activity_id: str,
+        include_extended_details: bool = True,
+        gps_only: bool = False,
+    ) -> Optional[Dict[str, Any]]:
         if self._personal_garmin is not None:
             result: Dict[str, Any] = {"activityId": activity_id, "splits": []}
-            if hasattr(self._personal_garmin, "get_activity_splits"):
+            if not gps_only and hasattr(self._personal_garmin, "get_activity_splits"):
                 try:
                     splits = self._personal_garmin.get_activity_splits(activity_id)
                     if isinstance(splits, dict):
@@ -1337,7 +1399,10 @@ class LiveGarminClient:
 
             if hasattr(self._personal_garmin, "get_activity_details"):
                 try:
-                    details = self._personal_garmin.get_activity_details(activity_id, maxchart=2000, maxpoly=4000)
+                    maxchart = 500 if gps_only else 2000
+                    details = self._personal_garmin.get_activity_details(
+                        activity_id, maxchart=maxchart, maxpoly=4000
+                    )
                     if isinstance(details, dict):
                         if "geoPolylineDTO" in details:
                             result["geoPolylineDTO"] = details["geoPolylineDTO"]
@@ -1346,9 +1411,12 @@ class LiveGarminClient:
                         if "activityDetailMetrics" in details:
                             result["activityDetailMetrics"] = details["activityDetailMetrics"]
                 except Exception as e:
+                    err_s = str(e).lower()
+                    if "429" in err_s or "rate limit" in err_s or "too many requests" in err_s:
+                        raise GarminRateLimitError(f"Garmin rate limit hit fetching details for {activity_id}: {e}")
                     logger.warning(f"Could not fetch personal activity GPS/chart details for {activity_id}: {e}")
 
-            if hasattr(self._personal_garmin, "get_activity_hr_in_timezones"):
+            if not gps_only and hasattr(self._personal_garmin, "get_activity_hr_in_timezones"):
                 try:
                     hr_zones_raw = self._personal_garmin.get_activity_hr_in_timezones(activity_id)
                     if isinstance(hr_zones_raw, list):
@@ -1363,7 +1431,7 @@ class LiveGarminClient:
                 except Exception as e:
                     logger.debug(f"Could not fetch personal activity HR zones for {activity_id}: {e}")
 
-            if include_extended_details:
+            if include_extended_details and not gps_only:
                 extra_activity_calls = [
                     ("typed_splits", "get_activity_typed_splits"),
                     ("split_summaries", "get_activity_split_summaries"),

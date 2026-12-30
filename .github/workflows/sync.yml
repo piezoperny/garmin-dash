@@ -21,6 +21,16 @@ on:
         required: false
         type: boolean
         default: true
+      backfill_history:
+        description: 'Backfill missing historical Garmin activities and missing GPS tracks across all years'
+        required: false
+        type: boolean
+        default: false
+      backfill_batch_limit:
+        description: 'Max Garmin API calls per backfill run (0 = unlimited, default 400)'
+        required: false
+        type: string
+        default: '400'
 
 concurrency:
   group: 'garmin-sync'
@@ -103,6 +113,9 @@ jobs:
           FORCE_MOCK: ${{ inputs.mock_mode || false }}
           FORCE_REFRESH: ${{ inputs.force_refresh || false }}
           FAST_SYNC: ${{ inputs.fast_sync != false }}
+          BACKFILL_HISTORY: ${{ inputs.backfill_history || false }}
+          BACKFILL_GPS: ${{ inputs.backfill_history || (github.event_name == 'schedule') }}
+          BACKFILL_BATCH_LIMIT: ${{ inputs.backfill_batch_limit || (github.event_name == 'schedule' && '100' || '400') }}
         run: |
           python -m src.ingestion.sync
 

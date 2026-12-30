@@ -349,6 +349,17 @@ function getSportEmoji(category) {
   }
 }
 
+function getSportDotColor(category) {
+  switch (category) {
+    case 'Running': return 'bg-emerald-400';
+    case 'Cycling': return 'bg-sky-400';
+    case 'Strength': return 'bg-amber-400';
+    case 'Hiking': return 'bg-teal-400';
+    case 'Walking': return 'bg-indigo-400';
+    default: return 'bg-purple-400';
+  }
+}
+
 function formatSleepDuration(minutesOrHours) {
   const val = Number(minutesOrHours);
   if (!Number.isFinite(val) || val <= 0) return '--';
@@ -375,23 +386,27 @@ function renderCalendarHTML(containerId, isModal = false) {
   const sortedYears = Array.from(yearSet).sort((a, b) => b - a);
 
   const navHtml = `
-    <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-[#2d2147]">
-      <div class="flex items-center space-x-2">
-        <button type="button" data-cal-action="prev-month" class="px-2.5 py-1.5 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-200 border border-[#2d2147] text-xs font-semibold transition" aria-label="Previous Month">◀</button>
-        <div class="text-sm font-semibold text-white min-w-[130px] text-center">${monthLabel}</div>
-        <button type="button" data-cal-action="next-month" class="px-2.5 py-1.5 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-200 border border-[#2d2147] text-xs font-semibold transition" aria-label="Next Month">▶</button>
-        <select data-cal-action="select-year" class="bg-[#0b0714] border border-[#2d2147] rounded-lg px-2 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-purple-400">
-          ${sortedYears.map(y => `<option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>`).join('')}
-        </select>
-        <button type="button" data-cal-action="today" class="px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-semibold transition">Today</button>
+    <div class="flex flex-col md:flex-row md:flex-wrap md:items-center justify-between gap-2.5 pb-3 border-b border-[#2d2147]">
+      <div class="flex flex-wrap items-center justify-between md:justify-start gap-2">
+        <div class="flex items-center gap-1.5">
+          <button type="button" data-cal-action="prev-month" class="min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-200 border border-[#2d2147] text-xs font-semibold transition" aria-label="Previous Month">◀</button>
+          <div class="text-sm font-semibold text-white whitespace-nowrap px-1 text-center">${monthLabel}</div>
+          <button type="button" data-cal-action="next-month" class="min-w-[36px] min-h-[36px] px-2.5 py-1.5 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-200 border border-[#2d2147] text-xs font-semibold transition" aria-label="Next Month">▶</button>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <select data-cal-action="select-year" class="min-h-[36px] bg-[#0b0714] border border-[#2d2147] rounded-lg px-2 py-1.5 text-xs text-zinc-200 focus:outline-none focus:border-purple-400">
+            ${sortedYears.map(y => `<option value="${y}" ${y === year ? 'selected' : ''}>${y}</option>`).join('')}
+          </select>
+          <button type="button" data-cal-action="today" class="min-h-[36px] px-2.5 py-1.5 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-semibold transition">Today</button>
+        </div>
       </div>
 
-      <div class="flex flex-wrap items-center gap-1.5">
+      <div class="flex flex-nowrap sm:flex-wrap items-center gap-1.5 overflow-x-auto no-scrollbar max-w-full pb-0.5">
         ${CALENDAR_SPORT_FILTERS.map(sf => `
           <button
             type="button"
             data-cal-sport="${sf}"
-            class="px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+            class="shrink-0 whitespace-nowrap px-2.5 py-1.5 sm:py-1 rounded-full text-[11px] font-semibold border transition ${
               sportFilter === sf
                 ? 'bg-purple-500/25 text-white border-purple-400'
                 : 'bg-[#130d21] text-zinc-400 border-[#2d2147] hover:text-zinc-200'
@@ -401,7 +416,7 @@ function renderCalendarHTML(containerId, isModal = false) {
       </div>
     </div>
 
-    <div class="flex flex-wrap items-center justify-between gap-2 py-2.5">
+    <div class="hidden md:flex flex-wrap items-center justify-between gap-2 py-2.5">
       <div class="flex flex-wrap items-center gap-1.5">
         <span class="text-[10px] font-mono uppercase tracking-wider text-zinc-500 mr-1">Wellness Layers:</span>
         ${WELLNESS_LAYERS.map(layer => {
@@ -424,6 +439,44 @@ function renderCalendarHTML(containerId, isModal = false) {
       </div>
     </div>
   `;
+
+  // Compact Mobile 7-Column Month Grid (Zero Horizontal Scroll)
+  const mobileHeaderHtml = `
+    <div class="grid grid-cols-7 gap-1 text-[10px] font-mono uppercase tracking-wider text-zinc-400 pb-1">
+      ${WEEKDAY_HEADERS.map(d => `<div class="text-center py-1">${d.slice(0, 1)}<span class="hidden xs:inline">${d.slice(1)}</span></div>`).join('')}
+    </div>
+  `;
+
+  const mobileRowsHtml = weeks.map(week => {
+    const cells = week.days.map(day => {
+      const isSelected = selectedDate === day.dateStr;
+      const borderClass = isSelected
+        ? 'border-purple-400 ring-1 ring-purple-400/60 bg-[#22173a]'
+        : day.isToday
+          ? 'border-emerald-500/60 bg-[#130d21]'
+          : 'border-[#2d2147]/70 bg-[#0e091a]';
+      const opacityClass = day.inMonth ? '' : 'opacity-35';
+      const dots = day.activities.slice(0, 3).map(act => {
+        const cat = normalizeSportCategory(act);
+        return `<span class="w-1.5 h-1.5 rounded-full ${getSportDotColor(cat)}"></span>`;
+      }).join('');
+      const hasWellness = Boolean(day.wellness);
+
+      return `
+        <button
+          type="button"
+          data-cal-date="${day.dateStr}"
+          class="min-h-[48px] p-1 rounded-xl border flex flex-col items-center justify-between transition ${borderClass} ${opacityClass}"
+        >
+          <span class="text-xs font-mono font-semibold ${day.isToday ? 'text-emerald-400' : (isSelected ? 'text-white' : 'text-zinc-300')}">${day.dayNum}</span>
+          <div class="flex items-center justify-center gap-0.5 min-h-[8px]">
+            ${dots || (hasWellness ? '<span class="w-1 h-1 rounded-full bg-zinc-600"></span>' : '')}
+          </div>
+        </button>
+      `;
+    }).join('');
+    return `<div class="grid grid-cols-7 gap-1">${cells}</div>`;
+  }).join('');
 
   const gridHeaderHtml = `
     <div class="grid grid-cols-8 gap-1.5 text-[10px] font-mono uppercase tracking-wider text-zinc-400 pb-1.5">
@@ -525,7 +578,13 @@ function renderCalendarHTML(containerId, isModal = false) {
 
   return `
     ${navHtml}
-    <div class="overflow-x-auto">
+    <!-- Compact Mobile 7-Column Month Grid (< 768px) -->
+    <div class="md:hidden space-y-1 pt-1">
+      ${mobileHeaderHtml}
+      ${mobileRowsHtml}
+    </div>
+    <!-- Desktop 8-Column Month + Weekly Summary Grid (>= 768px) -->
+    <div class="hidden md:block overflow-x-auto">
       <div class="min-w-[680px] space-y-1.5">
         ${gridHeaderHtml}
         ${gridRowsHtml}
@@ -741,7 +800,8 @@ function rerenderActiveCalendars() {
   }
 
   const inlineBody = document.getElementById('calendar-inline-body');
-  if (inlineBody && !calendarState.inlineCollapsed) {
+  const isMobile = typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 768;
+  if (inlineBody && (!calendarState.inlineCollapsed || isMobile)) {
     inlineBody.innerHTML = renderCalendarHTML('calendar-inline', false);
     bindCalendarContainerEvents(inlineBody, false);
   }

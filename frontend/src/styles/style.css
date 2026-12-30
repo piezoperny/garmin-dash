@@ -114,6 +114,12 @@ table,
 }
 
 /* Touch & Mobile Scroll Ergonomics */
+html,
+body {
+  overflow-x: clip;
+  max-width: 100%;
+}
+
 canvas,
 .chart-container {
   touch-action: pan-y;
@@ -124,3 +130,136 @@ canvas,
   user-select: none;
   -webkit-user-select: none;
 }
+
+/* Hide scrollbars on horizontal pill strips */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe-area bottom padding utility */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* ========================================================================= */
+/* MOBILE APP SHELL & TAB VISIBILITY (< 768px)                               */
+/* Desktop (>= 768px) is completely unaffected by data-mobile-tab.           */
+/* ========================================================================= */
+@media (max-width: 767px) {
+  #dashboard-main {
+    padding-top: 1rem;
+    padding-bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px));
+    padding-left: 0.875rem;
+    padding-right: 0.875rem;
+  }
+
+  /* Default tab (home): Today's Activity + Health & Fitness */
+  body[data-mobile-tab="home"] #calendar-section,
+  body[data-mobile-tab="home"] #endurance-training-section,
+  body[data-mobile-tab="home"] #physiological-distribution-section,
+  body[data-mobile-tab="home"] #card-activities,
+  body[data-mobile-tab="home"] #card-backup-vault,
+  body[data-mobile-tab="home"] #mobile-activities-subnav,
+  body[data-mobile-tab="home"] #mobile-vault-header {
+    display: none !important;
+  }
+
+  /* Activities tab */
+  body[data-mobile-tab="activities"] #today-activity-section,
+  body[data-mobile-tab="activities"] #health-fitness-dashboard,
+  body[data-mobile-tab="activities"] #endurance-training-section,
+  body[data-mobile-tab="activities"] #physiological-distribution-section,
+  body[data-mobile-tab="activities"] #card-backup-vault,
+  body[data-mobile-tab="activities"] #mobile-vault-header {
+    display: none !important;
+  }
+
+  /* Activities sub-tabs: Workouts | Calendar | Records */
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="workouts"] #calendar-section {
+    display: none !important;
+  }
+
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="calendar"] #card-activities,
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="calendar"] #pr-trophy-case,
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="calendar"] #consistency-heatmap-card {
+    display: none !important;
+  }
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="calendar"] #calendar-inline-body {
+    display: block !important;
+  }
+
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="records"] #card-activities,
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="records"] #calendar-section-header,
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="records"] #calendar-inline-body {
+    display: none !important;
+  }
+  body[data-mobile-tab="activities"][data-mobile-activities-subtab="records"] #pr-trophy-case {
+    border-top: none !important;
+    padding-top: 0 !important;
+  }
+
+  /* Analytics tab: Endurance & Training Load + Physiological Distribution */
+  body[data-mobile-tab="analytics"] #today-activity-section,
+  body[data-mobile-tab="analytics"] #calendar-section,
+  body[data-mobile-tab="analytics"] #health-fitness-dashboard,
+  body[data-mobile-tab="analytics"] #card-activities,
+  body[data-mobile-tab="analytics"] #card-backup-vault,
+  body[data-mobile-tab="analytics"] #mobile-activities-subnav,
+  body[data-mobile-tab="analytics"] #mobile-vault-header {
+    display: none !important;
+  }
+
+  /* Backup Vault view (opened from Mobile Settings Sheet) */
+  body[data-mobile-tab="vault"] #today-activity-section,
+  body[data-mobile-tab="vault"] #calendar-section,
+  body[data-mobile-tab="vault"] #health-fitness-dashboard,
+  body[data-mobile-tab="vault"] #endurance-training-section,
+  body[data-mobile-tab="vault"] #physiological-distribution-section,
+  body[data-mobile-tab="vault"] #card-activities,
+  body[data-mobile-tab="vault"] #mobile-activities-subnav {
+    display: none !important;
+  }
+
+  /* Hide desktop footer on mobile to keep bottom nav clean */
+  #dashboard-content > footer {
+    display: none;
+  }
+
+  /* Mobile Full-Screen 100dvh Modal Sheets */
+  .mobile-fullscreen-modal,
+  #metric-trend-modal {
+    padding: 0 !important;
+    align-items: stretch !important;
+    justify-content: stretch !important;
+  }
+
+  .mobile-fullscreen-modal > .mobile-sheet-panel,
+  #metric-trend-modal > .mobile-sheet-panel {
+    width: 100% !important;
+    max-width: 100% !important;
+    height: 100dvh !important;
+    max-height: 100dvh !important;
+    border-radius: 0 !important;
+    border: none !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  /* Explore Filter Drawer -> Slide-Up Bottom Sheet on Mobile */
+  #explore-filter-drawer {
+    top: auto !important;
+    left: 0 !important;
+    right: 0 !important;
+    bottom: 0 !important;
+    width: 100% !important;
+    max-height: 78dvh !important;
+    border-left: none !important;
+    border-top: 1px solid #433269 !important;
+    border-radius: 1.25rem 1.25rem 0 0 !important;
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+  }
+}
+

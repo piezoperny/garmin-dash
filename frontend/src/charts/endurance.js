@@ -181,13 +181,29 @@ export function renderKPICards(rollup, unit = 'km', sportFilter = 'all') {
 }
 
 /**
+ * Slices weekly training load array to the requested time range ('3m' | '6m' | '1y' | 'all').
+ * @param {Array} weeklyData
+ * @param {string} timeRange
+ * @returns {Array}
+ */
+export function sliceWeeklyDataByRange(weeklyData, timeRange = 'all') {
+  if (!Array.isArray(weeklyData) || weeklyData.length === 0) return [];
+  const norm = String(timeRange || 'all').toLowerCase();
+  if (norm === '3m') return weeklyData.slice(-13);
+  if (norm === '6m') return weeklyData.slice(-26);
+  if (norm === '1y') return weeklyData.slice(-52);
+  return weeklyData;
+}
+
+/**
  * Renders the stacked weekly duration (hours) bar chart.
  * Plots Weekly Duration (Hours) so Weights, Cycling, and Hiking all display meaningful bars.
  * @param {object} rollup
  * @param {string} unit - 'km' or 'mi'
  * @param {string} sportFilter - 'all' | 'cycling' | 'hiking' | 'running' | 'strength' | 'weights'
+ * @param {string} [timeRange='all'] - '3m' | '6m' | '1y' | 'all'
  */
-export function renderWeeklyVolumeChart(rollup, unit = 'km', sportFilter = 'all') {
+export function renderWeeklyVolumeChart(rollup, unit = 'km', sportFilter = 'all', timeRange = 'all') {
   const canvas = document.getElementById('weekly-volume-chart');
   if (!canvas) return;
 
@@ -196,7 +212,8 @@ export function renderWeeklyVolumeChart(rollup, unit = 'km', sportFilter = 'all'
     volumeChartInstance = null;
   }
 
-  const weeklyData = rollup?.training_load?.weekly || [];
+  const allWeeklyData = rollup?.training_load?.weekly || [];
+  const weeklyData = sliceWeeklyDataByRange(allWeeklyData, timeRange);
   const labels = weeklyData.map(w => w.week || 'Week');
 
   // Compute weekly duration in hours for all distinct sports
@@ -284,8 +301,9 @@ export function renderWeeklyVolumeChart(rollup, unit = 'km', sportFilter = 'all'
 /**
  * Renders the continuous training load curves (ATL, CTL, TSB).
  * @param {object} rollup
+ * @param {string} [timeRange='all'] - '3m' | '6m' | '1y' | 'all'
  */
-export function renderTrainingLoadChart(rollup) {
+export function renderTrainingLoadChart(rollup, timeRange = 'all') {
   const canvas = document.getElementById('training-load-chart');
   if (!canvas) return;
 
@@ -294,7 +312,8 @@ export function renderTrainingLoadChart(rollup) {
     loadChartInstance = null;
   }
 
-  const weeklyData = rollup?.training_load?.weekly || [];
+  const allWeeklyData = rollup?.training_load?.weekly || [];
+  const weeklyData = sliceWeeklyDataByRange(allWeeklyData, timeRange);
   const labels = weeklyData.map(w => w.week || 'Week');
   let atlData = weeklyData.map(w => Number(w.atl ?? 0));
   let ctlData = weeklyData.map(w => Number(w.ctl ?? 0));

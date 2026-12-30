@@ -122,6 +122,7 @@ function normalizeSectionOrder(order) {
 let activeRollup = null;
 let activeUnit = 'km'; // 'km' or 'mi'
 let activeSportFilter = 'all'; // 'all', 'running', 'cycling', 'strength', etc.
+let activeEnduranceRange = null; // null = auto ('6m' on mobile, 'all' on desktop)
 let activeCustomization = {
   wellness_layout: JSON.parse(JSON.stringify(DEFAULT_WELLNESS_LAYOUT)),
   hidden_cards: [],
@@ -256,7 +257,7 @@ function syncDynamicSportFilterButtons(activities) {
     const btn = document.createElement('button');
     btn.id = `filter-btn-dyn-${sp}`;
     btn.setAttribute('data-dynamic-sport', sp);
-    btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition';
+    btn.className = 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition';
     btn.textContent = sp.charAt(0).toUpperCase() + sp.slice(1).replace(/_/g, ' ');
     btn.addEventListener('click', () => updateSportFilter(sp));
     filterBar.appendChild(btn);
@@ -379,8 +380,10 @@ function renderDashboard(rollup) {
 
   // 2. Endurance & Training Load
   safeRender('endurance-charts', () => {
-    renderWeeklyVolumeChart(rollup, activeUnit, activeSportFilter);
-    renderTrainingLoadChart(rollup);
+    const range = getEffectiveEnduranceRange();
+    syncEnduranceRangeUI(range);
+    renderWeeklyVolumeChart(rollup, activeUnit, activeSportFilter, range);
+    renderTrainingLoadChart(rollup, range);
   });
 
   // 3. Physiological Distribution (respecting custom HR / Cycling FTP thresholds)
@@ -400,11 +403,15 @@ function renderDashboard(rollup) {
   // 5. Multi-Year Hetzner Backup Vault Explorer
   safeRender('backup-vault', () => {
     renderBackupVaultExplorer(rollup, year => {
+      if (isMobileViewport()) {
+        setMobileActivitiesSubtab('workouts');
+        setMobileTab('activities');
+      }
       const searchInput = document.getElementById('activity-search');
       if (searchInput) {
         searchInput.value = String(year);
         searchInput.dispatchEvent(new Event('input'));
-        const tableEl = document.getElementById('activity-table');
+        const tableEl = document.getElementById('card-activities') || document.getElementById('activity-table');
         if (tableEl && typeof tableEl.scrollIntoView === 'function') {
           tableEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
@@ -541,6 +548,158 @@ async function handlePassphraseSubmit(e) {
 }
 
 let isExploreViewOpen = false;
+let activeMobileTab = 'home';
+let lastNonExploreMobileTab = 'home';
+let activeMobileActivitiesSubtab = 'workouts';
+
+export function isMobileViewport() {
+  return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth < 768;
+}
+
+function updateMobileNavUI(tab) {
+  if (typeof document === 'undefined') return;
+  const nav = document.getElementById('mobile-bottom-nav');
+  if (!nav || !nav.querySelectorAll) return;
+  nav.querySelectorAll('[data-mobile-nav]').forEach(btn => {
+    const t = btn.getAttribute('data-mobile-nav');
+    const isActive = t === tab;
+    const indicator = btn.querySelector ? btn.querySelector('.mobile-nav-indicator') : null;
+    if (isActive) {
+      btn.setAttribute('aria-current', 'page');
+      btn.classList.remove('text-zinc-400');
+      btn.classList.add(t === 'explore' ? 'text-amber-300' : 'text-purple-300');
+      if (indicator) indicator.classList.remove('hidden');
+    } else {
+      btn.removeAttribute('aria-current');
+      btn.classList.remove('text-purple-300', 'text-amber-300');
+      btn.classList.add('text-zinc-400');
+      if (indicator) indicator.classList.add('hidden');
+    }
+  });
+}
+
+export function setMobileActivitiesSubtab(subtab) {
+  const valid = ['workouts', 'calendar', 'records'].includes(subtab) ? subtab : 'workouts';
+  activeMobileActivitiesSubtab = valid;
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.setAttribute('data-mobile-activities-subtab', valid);
+    const subnav = document.getElementById('mobile-activities-subnav');
+    if (subnav && subnav.querySelectorAll) {
+      subnav.querySelectorAll('[data-mobile-subtab]').forEach(btn => {
+        const isAct = btn.getAttribute('data-mobile-subtab') === valid;
+        btn.setAttribute('aria-selected', isAct ? 'true' : 'false');
+        if (isAct) {
+          btn.className = 'min-h-[40px] rounded-lg text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition';
+        } else {
+          btn.className = 'min-h-[40px] rounded-lg text-xs font-medium text-zinc-400 transition';
+        }
+      });
+    }
+  }
+  if (valid === 'calendar' && activeRollup) {
+    const inlineBody = document.getElementById('calendar-inline-body');
+    if (inlineBody && (!inlineBody.innerHTML || inlineBody.innerHTML.trim() === '')) {
+      renderCalendar(activeRollup, activeUnit);
+    }
+  }
+}
+
+export function setMobileTab(tab) {
+  const valid = ['home', 'activities', 'analytics', 'explore', 'vault'].includes(tab) ? tab : 'home';
+  activeMobileTab = valid;
+  if (valid !== 'explore') {
+    lastNonExploreMobileTab = valid;
+  }
+
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.setAttribute('data-mobile-tab', valid === 'explore' ? lastNonExploreMobileTab : valid);
+  }
+  updateMobileNavUI(valid === 'vault' ? 'home' : valid);
+
+  if (valid === 'explore') {
+    openExploreView();
+    return;
+  }
+
+  if (isExploreViewOpen) {
+    closeExploreView(true);
+  }
+
+  if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+    window.scrollTo(0, 0);
+  }
+
+  if (valid === 'analytics' && activeRollup) {
+    const rerenderAnalytics = () => {
+      const range = getEffectiveEnduranceRange();
+      syncEnduranceRangeUI(range);
+      safeRender('endurance-charts', () => {
+        renderWeeklyVolumeChart(activeRollup, activeUnit, activeSportFilter, range);
+        renderTrainingLoadChart(activeRollup, range);
+      });
+      safeRender('physiological-charts', () => {
+        renderHeartRateZoneChart(activeRollup, activeCustomization.thresholds);
+        renderPowerZoneChart(activeRollup, activeCustomization.thresholds);
+        renderThresholdTrendsChart(activeRollup, activeCustomization.thresholds);
+        renderPaceZoneChart(activeRollup);
+      });
+    };
+    if (typeof requestAnimationFrame === 'function') {
+      requestAnimationFrame(rerenderAnalytics);
+    } else {
+      rerenderAnalytics();
+    }
+  }
+}
+
+export function getEffectiveEnduranceRange() {
+  if (activeEnduranceRange) return activeEnduranceRange;
+  return isMobileViewport() ? '6m' : 'all';
+}
+
+function syncEnduranceRangeUI(range) {
+  if (typeof document === 'undefined') return;
+  const bar = document.getElementById('endurance-range-bar');
+  if (!bar || !bar.querySelectorAll) return;
+  bar.querySelectorAll('[data-endurance-range]').forEach(btn => {
+    const isAct = btn.getAttribute('data-endurance-range') === range;
+    if (isAct) {
+      btn.className = 'px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 shadow-sm transition';
+    } else {
+      btn.className = 'px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition';
+    }
+  });
+}
+
+export function updateEnduranceRange(range) {
+  const valid = ['3m', '6m', '1y', 'all'].includes(range) ? range : 'all';
+  activeEnduranceRange = valid;
+  syncEnduranceRangeUI(valid);
+  if (activeRollup) {
+    renderWeeklyVolumeChart(activeRollup, activeUnit, activeSportFilter, valid);
+    renderTrainingLoadChart(activeRollup, valid);
+  }
+}
+
+export function openMobileSettingsSheet() {
+  const sheet = document.getElementById('mobile-settings-sheet');
+  if (!sheet) return;
+  sheet.classList.remove('hidden');
+  sheet.setAttribute('aria-hidden', 'false');
+  if (typeof document !== 'undefined' && document.body && document.body.style) {
+    document.body.style.overflow = 'hidden';
+  }
+}
+
+export function closeMobileSettingsSheet() {
+  const sheet = document.getElementById('mobile-settings-sheet');
+  if (!sheet) return;
+  sheet.classList.add('hidden');
+  sheet.setAttribute('aria-hidden', 'true');
+  if (typeof document !== 'undefined' && document.body && document.body.style && !isExploreViewOpen) {
+    document.body.style.overflow = '';
+  }
+}
 
 /**
  * Switches to the Explore / Geo Heatmap view and lazily decrypts geo_heatmap.enc on demand.
@@ -551,6 +710,7 @@ export async function openExploreView() {
   const exploreBtn = document.getElementById('btn-header-explore');
 
   isExploreViewOpen = true;
+  updateMobileNavUI('explore');
   if (dashboardMain) dashboardMain.classList.add('hidden');
   if (exploreView) exploreView.classList.remove('hidden');
   if (typeof document !== 'undefined' && document.body && document.body.style) {
@@ -572,7 +732,7 @@ export async function openExploreView() {
 /**
  * Returns from the Explore / Geo Heatmap view back to the main dashboard.
  */
-export function closeExploreView() {
+export function closeExploreView(skipTabRestore = false) {
   const dashboardMain = document.getElementById('dashboard-main');
   const exploreView = document.getElementById('explore-map-view');
   const exploreBtn = document.getElementById('btn-header-explore');
@@ -586,6 +746,13 @@ export function closeExploreView() {
   if (exploreBtn) {
     exploreBtn.classList.remove('border-amber-500/50', 'bg-amber-500/15', 'text-amber-200');
   }
+  if (!skipTabRestore) {
+    activeMobileTab = lastNonExploreMobileTab || 'home';
+    if (typeof document !== 'undefined' && document.body) {
+      document.body.setAttribute('data-mobile-tab', activeMobileTab);
+    }
+    updateMobileNavUI(activeMobileTab === 'vault' ? 'home' : activeMobileTab);
+  }
 }
 
 /**
@@ -595,6 +762,7 @@ export async function handleLockVault() {
   clearSession();
   activeRollup = null;
   modalHeatmapRenderedForRollup = null;
+  closeMobileSettingsSheet();
   closeExploreView();
   clearGeoHeatmapCache();
   clearActivityCaches();
@@ -635,9 +803,9 @@ function updateSportFilter(sport) {
       return;
     }
     if (match.includes(normalized)) {
-      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 shadow-sm';
+      btn.className = 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 shadow-sm';
     } else {
-      btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-purple-300/75 hover:text-white transition-colors';
+      btn.className = 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-purple-300/75 hover:text-white transition-colors';
     }
   });
 
@@ -646,16 +814,16 @@ function updateSportFilter(sport) {
     filterBar.querySelectorAll('[data-dynamic-sport]').forEach(btn => {
       const sp = btn.getAttribute('data-dynamic-sport');
       if (sp === normalized) {
-        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 shadow-sm';
+        btn.className = 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 shadow-sm';
       } else {
-        btn.className = 'px-3 py-1.5 rounded-lg text-xs font-medium text-purple-300/75 hover:text-white transition-colors';
+        btn.className = 'shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-purple-300/75 hover:text-white transition-colors';
       }
     });
   }
 
   if (activeRollup) {
     renderKPICards(activeRollup, activeUnit, activeSportFilter);
-    renderWeeklyVolumeChart(activeRollup, activeUnit, activeSportFilter);
+    renderWeeklyVolumeChart(activeRollup, activeUnit, activeSportFilter, getEffectiveEnduranceRange());
     setActivitySportFilter(activeSportFilter);
   }
 }
@@ -893,6 +1061,10 @@ function toggleDistanceUnit() {
   if (toggleBtn) {
     toggleBtn.textContent = activeUnit.toUpperCase();
   }
+  const mobileUnitBtn = document.getElementById('btn-mobile-unit-toggle');
+  if (mobileUnitBtn) {
+    mobileUnitBtn.textContent = activeUnit.toUpperCase();
+  }
 
   setExploreUnit(activeUnit);
 
@@ -912,6 +1084,64 @@ export async function initApp() {
   setupWellnessEventListeners();
   setupLazyModalHeatmapListener();
   initTrendsModal();
+
+  // Attach Mobile Bottom Tab Bar & Activities Sub-Tabs
+  const mobileBottomNav = document.getElementById('mobile-bottom-nav');
+  if (mobileBottomNav && mobileBottomNav.querySelectorAll) {
+    mobileBottomNav.querySelectorAll('[data-mobile-nav]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const targetTab = btn.getAttribute('data-mobile-nav');
+        if (targetTab) setMobileTab(targetTab);
+      });
+    });
+  }
+  const mobileActivitiesSubnav = document.getElementById('mobile-activities-subnav');
+  if (mobileActivitiesSubnav && mobileActivitiesSubnav.querySelectorAll) {
+    mobileActivitiesSubnav.querySelectorAll('[data-mobile-subtab]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const subtab = btn.getAttribute('data-mobile-subtab');
+        if (subtab) setMobileActivitiesSubtab(subtab);
+      });
+    });
+  }
+
+  // Attach Mobile Settings / More Sheet Controls
+  const mobileMenuBtn = document.getElementById('btn-mobile-menu');
+  if (mobileMenuBtn) {
+    mobileMenuBtn.addEventListener('click', () => openMobileSettingsSheet());
+  }
+  const closeMobileSettingsBtn = document.getElementById('btn-close-mobile-settings');
+  if (closeMobileSettingsBtn) {
+    closeMobileSettingsBtn.addEventListener('click', () => closeMobileSettingsSheet());
+  }
+  const mobileUnitBtn = document.getElementById('btn-mobile-unit-toggle');
+  if (mobileUnitBtn) {
+    mobileUnitBtn.addEventListener('click', toggleDistanceUnit);
+  }
+  const mobileCustomizeBtn = document.getElementById('btn-mobile-customize');
+  if (mobileCustomizeBtn) {
+    mobileCustomizeBtn.addEventListener('click', () => {
+      closeMobileSettingsSheet();
+      if (typeof document !== 'undefined' && typeof CustomEvent === 'function') {
+        document.dispatchEvent(new CustomEvent('garmin-dash:open-customize'));
+      }
+    });
+  }
+  const mobileOpenVaultBtn = document.getElementById('btn-mobile-open-vault');
+  if (mobileOpenVaultBtn) {
+    mobileOpenVaultBtn.addEventListener('click', () => {
+      closeMobileSettingsSheet();
+      setMobileTab('vault');
+    });
+  }
+  const mobileVaultBackBtn = document.getElementById('btn-mobile-vault-back');
+  if (mobileVaultBackBtn) {
+    mobileVaultBackBtn.addEventListener('click', () => setMobileTab('home'));
+  }
+  const mobileLockBtn = document.getElementById('btn-mobile-lock-vault');
+  if (mobileLockBtn) {
+    mobileLockBtn.addEventListener('click', handleLockVault);
+  }
 
   // Attach Explore / Geo Heatmap view toggles
   const exploreHeaderBtn = document.getElementById('btn-header-explore');
@@ -956,7 +1186,9 @@ export async function initApp() {
   const GH_TOKEN_STORAGE_KEY = 'garmin_dash_gh_pat';
   const headerSyncBtns = [
     document.getElementById('btn-header-reprocess'),
-    document.getElementById('btn-header-sync')
+    document.getElementById('btn-header-sync'),
+    document.getElementById('btn-mobile-sync'),
+    document.getElementById('btn-mobile-sheet-sync')
   ].filter(Boolean);
   const syncModal = document.getElementById('garmin-sync-modal');
   const closeSyncBtn = document.getElementById('btn-close-sync-modal');
@@ -983,6 +1215,7 @@ export async function initApp() {
   headerSyncBtns.forEach(btn => {
     if (!syncModal) return;
     btn.addEventListener('click', () => {
+      closeMobileSettingsSheet();
       try {
         const saved = typeof localStorage !== 'undefined' ? localStorage.getItem(GH_TOKEN_STORAGE_KEY) : '';
         if (tokenInput && saved) tokenInput.value = saved;
@@ -1074,6 +1307,18 @@ export async function initApp() {
     }
   });
 
+  // Attach Endurance time-range selector buttons (3M · 6M · 1Y · All)
+  const enduranceRangeBar = document.getElementById('endurance-range-bar');
+  if (enduranceRangeBar && enduranceRangeBar.querySelectorAll) {
+    enduranceRangeBar.querySelectorAll('[data-endurance-range]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const range = btn.getAttribute('data-endurance-range');
+        if (range) updateEnduranceRange(range);
+      });
+    });
+    syncEnduranceRangeUI(getEffectiveEnduranceRange());
+  }
+
   // Check for existing session (Reload bypass — always fetch fresh data.enc if raw key is cached)
   const cachedKey = getStoredKey();
   const cachedPayload = getStoredPayload();
@@ -1124,10 +1369,12 @@ function updateSyncProgressUI(pct, stage) {
 
   const headerBar = document.getElementById('header-sync-progress-bar');
   const headerLabel = document.getElementById('header-sync-label');
+  const mobileBar = document.getElementById('mobile-sync-progress-bar');
   const tableBar = document.getElementById('table-sync-progress-bar');
   const tableLabel = document.getElementById('table-sync-label');
 
   if (headerBar) headerBar.style.width = `${clamped}%`;
+  if (mobileBar) mobileBar.style.width = `${clamped}%`;
   if (tableBar) tableBar.style.width = `${clamped}%`;
 
   if (clamped > 0 && clamped < 100) {
@@ -1142,9 +1389,11 @@ function updateSyncProgressUI(pct, stage) {
 function resetSyncButtonsUI() {
   const headerBar = document.getElementById('header-sync-progress-bar');
   const headerLabel = document.getElementById('header-sync-label');
+  const mobileBar = document.getElementById('mobile-sync-progress-bar');
   const tableBar = document.getElementById('table-sync-progress-bar');
   const tableLabel = document.getElementById('table-sync-label');
   if (headerBar) headerBar.style.width = '0%';
+  if (mobileBar) mobileBar.style.width = '0%';
   if (tableBar) tableBar.style.width = '0%';
   if (headerLabel) headerLabel.textContent = 'Sync Activities';
   if (tableLabel) tableLabel.textContent = 'Reprocess';

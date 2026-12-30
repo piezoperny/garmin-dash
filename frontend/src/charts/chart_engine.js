@@ -122,6 +122,9 @@ export class Chart {
     this._onMouseLeave = this._handleMouseLeave.bind(this);
     this._onMouseDown = this._handleMouseDown.bind(this);
     this._onMouseUp = this._handleMouseUp.bind(this);
+    this._onTouchStart = this._handleTouchMove.bind(this);
+    this._onTouchMove = this._handleTouchMove.bind(this);
+    this._onTouchEnd = this._handleMouseLeave.bind(this);
     this._onContextMenu = (e) => e.preventDefault();
     this._onDblClick = () => {
       this._view = { xZoom: 1, yZoom: 1, xPan: 0, yPan: 0 };
@@ -137,6 +140,10 @@ export class Chart {
     this.canvas.addEventListener('mousemove', this._onMouseMove);
     this.canvas.addEventListener('mouseleave', this._onMouseLeave);
     this.canvas.addEventListener('mousedown', this._onMouseDown);
+    this.canvas.addEventListener('touchstart', this._onTouchStart, { passive: true });
+    this.canvas.addEventListener('touchmove', this._onTouchMove, { passive: true });
+    this.canvas.addEventListener('touchend', this._onTouchEnd, { passive: true });
+    this.canvas.addEventListener('touchcancel', this._onTouchEnd, { passive: true });
     this.canvas.addEventListener('contextmenu', this._onContextMenu);
     this.canvas.addEventListener('dblclick', this._onDblClick);
     if (typeof window !== 'undefined') {
@@ -167,6 +174,10 @@ export class Chart {
     this.canvas.removeEventListener('mousemove', this._onMouseMove);
     this.canvas.removeEventListener('mouseleave', this._onMouseLeave);
     this.canvas.removeEventListener('mousedown', this._onMouseDown);
+    this.canvas.removeEventListener('touchstart', this._onTouchStart);
+    this.canvas.removeEventListener('touchmove', this._onTouchMove);
+    this.canvas.removeEventListener('touchend', this._onTouchEnd);
+    this.canvas.removeEventListener('touchcancel', this._onTouchEnd);
     this.canvas.removeEventListener('contextmenu', this._onContextMenu);
     this.canvas.removeEventListener('dblclick', this._onDblClick);
     if (typeof window !== 'undefined') {
@@ -1521,9 +1532,15 @@ export class Chart {
     }
   }
 
+  _handleTouchMove(evt) {
+    const touch = evt?.touches?.[0] || evt?.changedTouches?.[0];
+    if (!touch) return;
+    this._handleMouseMove({ clientX: touch.clientX, clientY: touch.clientY, isTouch: true });
+  }
+
   _handleMouseMove(evt) {
     if (typeof requestAnimationFrame === 'function') {
-      this._pendingMouseEvt = { clientX: evt.clientX, clientY: evt.clientY };
+      this._pendingMouseEvt = { clientX: evt.clientX, clientY: evt.clientY, isTouch: Boolean(evt.isTouch) };
       if (this._mouseMoveRafId) return;
       this._mouseMoveRafId = requestAnimationFrame(() => {
         this._mouseMoveRafId = null;
@@ -1565,7 +1582,7 @@ export class Chart {
     if (!this.dataPoints || this.dataPoints.length === 0) return;
 
     let nearest = null;
-    let minDist = 30;
+    let minDist = evt.isTouch ? 48 : 30;
 
     for (const pt of this.dataPoints) {
       let dist;

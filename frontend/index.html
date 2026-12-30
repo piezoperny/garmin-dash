@@ -2,12 +2,13 @@
 <html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0714" />
   <title>Garmin Vault — Client-Side Encrypted Fitness Dashboard</title>
   <link rel="icon" type="image/svg+xml" href="../public/icon.svg" />
   <link rel="stylesheet" href="./src/styles/style.css" />
 </head>
-<body class="bg-[#0b0714] text-[#f5f3ff] min-h-screen flex flex-col font-sans antialiased selection:bg-zinc-800 selection:text-white">
+<body data-mobile-tab="home" data-mobile-activities-subtab="workouts" class="bg-[#0b0714] text-[#f5f3ff] min-h-screen flex flex-col font-sans antialiased selection:bg-zinc-800 selection:text-white">
 
   <!-- ========================================================================= -->
   <!-- PASSPHRASE AUTHENTICATION MODAL (Initial Locked State)                     -->
@@ -66,26 +67,53 @@
   <div id="dashboard-content" class="hidden flex-1 flex flex-col" aria-hidden="true">
     
     <!-- Minimalist Navigation Bar -->
-    <header class="bg-[#0b0714]/90 border-b border-[#2d2147] sticky top-0 z-30 backdrop-blur-md">
-      <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+    <header class="bg-[#0b0714]/95 border-b border-[#2d2147] sticky top-0 z-30 backdrop-blur-md">
+      <div class="max-w-7xl mx-auto px-3.5 sm:px-6 lg:px-8 h-14 md:h-16 flex items-center justify-between gap-2">
         
-        <div class="flex items-center space-x-3">
-          <div class="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center">
+        <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+          <div class="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center shrink-0">
             <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
             </svg>
           </div>
-          <div>
-            <div class="text-sm font-semibold text-white flex items-center space-x-2">
-              <span>Garmin Vault</span>
-              <span class="text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">ENCRYPTED</span>
+          <div class="min-w-0">
+            <div class="text-sm font-semibold text-white flex items-center space-x-2 whitespace-nowrap">
+              <span class="truncate">Garmin Vault</span>
+              <span class="md:hidden inline-block w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.85)] shrink-0" title="Encrypted (AES-256-GCM)"></span>
+              <span class="hidden md:inline text-[10px] px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 font-mono">ENCRYPTED</span>
             </div>
-            <div class="text-[11px] text-zinc-400">Zero-Knowledge Performance Dashboard</div>
+            <div class="hidden md:block text-[11px] text-zinc-400">Zero-Knowledge Performance Dashboard</div>
           </div>
         </div>
 
-        <!-- Controls: Explore Map, Calendar, Customize, Unit Toggle & Lock Button -->
-        <div class="flex items-center space-x-2.5">
+        <!-- Mobile Compact Top Actions (Sync + Settings/More) -->
+        <div class="flex md:hidden items-center gap-1.5 shrink-0">
+          <button
+            id="btn-mobile-sync"
+            type="button"
+            data-sync-trigger="true"
+            title="Sync from Garmin Connect"
+            aria-label="Sync from Garmin Connect"
+            class="relative overflow-hidden min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-[#130d21] active:bg-[#1b132e] text-zinc-200 border border-[#2d2147] text-sm font-semibold flex items-center justify-center transition"
+          >
+            <span id="mobile-sync-icon">↻</span>
+            <div id="mobile-sync-progress-bar" class="absolute bottom-0 left-0 h-0.5 w-0 bg-gradient-to-r from-purple-500 to-emerald-400 transition-all duration-300"></div>
+          </button>
+          <button
+            id="btn-mobile-menu"
+            type="button"
+            title="Settings &amp; More"
+            aria-label="Open Settings & More"
+            class="min-w-[44px] min-h-[44px] px-2.5 rounded-xl bg-[#130d21] active:bg-[#1b132e] text-zinc-200 border border-[#2d2147] flex items-center justify-center transition"
+          >
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"/>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Desktop Controls: Explore Map, Calendar, Customize, Unit Toggle, Sync & Lock Button -->
+        <div class="hidden md:flex items-center space-x-2.5 shrink-0">
           <!-- Explore / Geo Heatmap View Trigger -->
           <button
             id="btn-header-explore"
@@ -96,7 +124,7 @@
             <svg class="w-3.5 h-3.5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
             </svg>
-            <span class="hidden sm:inline">Explore</span>
+            <span class="hidden lg:inline">Explore</span>
           </button>
 
           <!-- Calendar Modal Trigger -->
@@ -109,7 +137,7 @@
             <svg class="w-3.5 h-3.5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
             </svg>
-            <span class="hidden sm:inline">Calendar</span>
+            <span class="hidden lg:inline">Calendar</span>
           </button>
 
           <!-- Customize Dashboard & Thresholds Button -->
@@ -160,7 +188,25 @@
     </header>
 
     <!-- Main Body Container -->
-    <main id="dashboard-main" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 flex-1 w-full">
+    <main id="dashboard-main" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6 sm:space-y-8 flex-1 w-full">
+
+      <!-- Mobile-only Activities Segmented Sub-Navigation (Workouts | Calendar | Records) -->
+      <div id="mobile-activities-subnav" class="md:hidden">
+        <div class="grid grid-cols-3 gap-1 bg-[#130d21] border border-[#2d2147] rounded-xl p-1" role="tablist" aria-label="Activities sub-views">
+          <button type="button" role="tab" data-mobile-subtab="workouts" aria-selected="true" class="min-h-[40px] rounded-lg text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition">Workouts</button>
+          <button type="button" role="tab" data-mobile-subtab="calendar" aria-selected="false" class="min-h-[40px] rounded-lg text-xs font-medium text-zinc-400 transition">Calendar</button>
+          <button type="button" role="tab" data-mobile-subtab="records" aria-selected="false" class="min-h-[40px] rounded-lg text-xs font-medium text-zinc-400 transition">Records</button>
+        </div>
+      </div>
+
+      <!-- Mobile-only Backup Vault Back Bar -->
+      <div id="mobile-vault-header" class="md:hidden flex items-center justify-between pb-1">
+        <button id="btn-mobile-vault-back" type="button" class="min-h-[40px] px-3 rounded-xl bg-[#130d21] border border-[#2d2147] text-xs font-semibold text-zinc-200 flex items-center gap-1.5">
+          <span>←</span>
+          <span>Back to Home</span>
+        </button>
+        <span class="text-[11px] font-mono text-zinc-400">Backup Vault</span>
+      </div>
       
       <!-- ===================================================================== -->
       <!-- TODAY'S / LATEST ACTIVITY HERO CARD (Garmin Connect Style)            -->
@@ -172,26 +218,26 @@
       <!-- ===================================================================== -->
       <!-- TRAINING & WELLNESS CALENDAR (Inline Section)                         -->
       <!-- ===================================================================== -->
-      <section id="calendar-section" class="hidden bg-[#130d21]/70 border border-[#2d2147] rounded-2xl p-4 sm:p-5 space-y-4">
-        <div class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2d2147]">
-          <div class="flex items-center space-x-2.5">
-            <h2 class="text-base font-semibold text-white tracking-tight">Training &amp; Wellness Calendar</h2>
-            <span id="calendar-month-badge" class="px-2.5 py-0.5 rounded-full text-[10px] font-mono font-semibold border text-purple-300 border-purple-500/35 bg-purple-500/15">
+      <section id="calendar-section" class="hidden bg-[#130d21]/70 border border-[#2d2147] rounded-2xl p-3.5 sm:p-5 space-y-4">
+        <div id="calendar-section-header" class="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#2d2147]">
+          <div class="flex items-center space-x-2 min-w-0">
+            <h2 class="text-sm sm:text-base font-semibold text-white tracking-tight truncate">Training &amp; Wellness Calendar</h2>
+            <span id="calendar-month-badge" class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border text-purple-300 border-purple-500/35 bg-purple-500/15 whitespace-nowrap shrink-0">
               CALENDAR
             </span>
           </div>
-          <div class="flex items-center space-x-2">
+          <div class="flex items-center space-x-2 shrink-0">
             <button
               id="btn-toggle-inline-calendar"
               type="button"
-              class="px-2.5 py-1 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-300 border border-[#2d2147] text-xs font-semibold transition"
+              class="hidden md:inline-flex px-2.5 py-1 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-300 border border-[#2d2147] text-xs font-semibold transition"
             >
               Collapse
             </button>
             <button
               id="btn-open-calendar-modal"
               type="button"
-              class="px-2.5 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-semibold transition"
+              class="px-2.5 py-1 rounded-lg bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 text-xs font-semibold whitespace-nowrap transition"
             >
               Fullscreen ↗
             </button>
@@ -294,30 +340,30 @@
       <!-- Endurance & Training Load (KPI Summary + Charts) -->
       <section id="endurance-training-section" class="space-y-6">
       <!-- Top KPI Summary Cards -->
-      <section class="grid grid-cols-2 md:grid-cols-4 gap-4">
+      <section class="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
         <!-- KPI 1: Distance -->
-        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5">
+        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5">
           <div class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Total Distance</div>
-          <div id="kpi-total-distance" class="text-2xl font-bold font-mono text-white mt-1 tabular-nums">-</div>
+          <div id="kpi-total-distance" class="text-lg sm:text-2xl font-bold font-mono text-white mt-1 tabular-nums whitespace-nowrap">-</div>
           <div class="text-[11px] text-zinc-500 mt-0.5">Cumulative mileage</div>
         </div>
 
         <!-- KPI 2: Moving Time -->
-        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5">
+        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5">
           <div class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Moving Time</div>
-          <div id="kpi-total-time" class="text-2xl font-bold font-mono text-zinc-200 mt-1 tabular-nums">-</div>
+          <div id="kpi-total-time" class="text-lg sm:text-2xl font-bold font-mono text-zinc-200 mt-1 tabular-nums whitespace-nowrap">-</div>
           <div class="text-[11px] text-zinc-500 mt-0.5">Active endurance hours</div>
         </div>
 
         <!-- KPI 3: Weekly Training Load -->
-        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5">
+        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5">
           <div class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Weekly Load</div>
-          <div id="kpi-weekly-load" class="text-2xl font-bold font-mono text-emerald-400 mt-1 tabular-nums">-</div>
+          <div id="kpi-weekly-load" class="text-lg sm:text-2xl font-bold font-mono text-emerald-400 mt-1 tabular-nums whitespace-nowrap">-</div>
           <div class="text-[11px] text-zinc-500 mt-0.5">Average weekly TSS</div>
         </div>
 
         <!-- KPI 4: Training Status -->
-        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col justify-between">
+        <div class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col justify-between">
           <div>
             <div class="text-[11px] font-medium text-zinc-400 uppercase tracking-wider">Training Status</div>
             <div class="mt-2">
@@ -334,44 +380,54 @@
       <!-- ENDURANCE & TRAINING LOAD                                             -->
       <!-- ===================================================================== -->
       <section class="space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h2 class="text-base font-semibold text-white tracking-tight">Endurance & Training Load</h2>
-            <p class="text-xs text-zinc-400">Weekly duration breakdown & continuous fitness/fatigue/form curves</p>
+        <div class="flex flex-col gap-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+            <div>
+              <h2 class="text-base font-semibold text-white tracking-tight">Endurance & Training Load</h2>
+              <p class="text-xs text-zinc-400">Weekly duration breakdown & continuous fitness/fatigue/form curves</p>
+            </div>
+
+            <!-- Time Range Selector Pills (3M · 6M · 1Y · All) -->
+            <div id="endurance-range-bar" class="inline-flex items-center self-start sm:self-auto bg-[#130d21] border border-[#2d2147] rounded-xl p-1 gap-0.5" role="group" aria-label="Chart time range">
+              <button type="button" data-endurance-range="3m" class="px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">3M</button>
+              <button type="button" data-endurance-range="6m" class="px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">6M</button>
+              <button type="button" data-endurance-range="1y" class="px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">1Y</button>
+              <button type="button" data-endurance-range="all" class="px-2.5 py-1.5 sm:py-1 rounded-lg text-xs font-semibold bg-[#2d2147] text-white transition">All</button>
+            </div>
           </div>
 
-          <!-- Sport Filter Pills (All · Cycling · Running · Walking · Hiking · Weights + Dynamic Sports) -->
-          <div id="sport-filter-bar" class="flex flex-wrap items-center gap-1 bg-[#130d21] border border-[#2d2147] rounded-xl p-1">
-            <button id="filter-btn-all" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2d2147] text-white">All</button>
-            <button id="filter-btn-cycling" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Cycling</button>
-            <button id="filter-btn-running" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Running</button>
-            <button id="filter-btn-walking" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Walking</button>
-            <button id="filter-btn-hiking" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Hiking</button>
-            <button id="filter-btn-strength" class="px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Weights</button>
+          <!-- Sport Filter Pills (Single-row horizontal swipe strip on mobile, wrap on desktop) -->
+          <div id="sport-filter-bar" class="flex flex-nowrap sm:flex-wrap items-center gap-1 bg-[#130d21] border border-[#2d2147] rounded-xl p-1 overflow-x-auto no-scrollbar max-w-full">
+            <button id="filter-btn-all" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-semibold bg-[#2d2147] text-white">All</button>
+            <button id="filter-btn-cycling" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Cycling</button>
+            <button id="filter-btn-running" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Running</button>
+            <button id="filter-btn-walking" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Walking</button>
+            <button id="filter-btn-hiking" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Hiking</button>
+            <button id="filter-btn-strength" class="shrink-0 whitespace-nowrap px-3 py-1.5 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Weights</button>
             <!-- Backward compatibility aliases for legacy test suites -->
             <button id="filter-btn-weights" class="hidden" style="display:none"></button>
           </div>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
           <!-- Stacked Weekly Volume Chart Card -->
-          <div id="card-weekly-volume" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col">
-            <div class="flex items-center justify-between mb-3">
+          <div id="card-weekly-volume" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 mb-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Stacked Weekly Duration</h3>
               <span class="text-[11px] font-mono text-zinc-400">Cycling • Running • Walking • Hiking • Weights</span>
             </div>
-            <div class="flex-1 min-h-[280px] relative">
+            <div class="flex-1 min-h-[250px] sm:min-h-[280px] relative">
               <canvas id="weekly-volume-chart" class="w-full h-full"></canvas>
             </div>
           </div>
 
           <!-- Continuous Training Load Curves Card -->
-          <div id="card-training-load" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col">
-            <div class="flex items-center justify-between mb-3">
+          <div id="card-training-load" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-0.5 mb-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Continuous Training Load Curves</h3>
               <span class="text-[11px] font-mono text-zinc-400">CTL (Fitness) • ATL (Fatigue) • TSB (Form)</span>
             </div>
-            <div class="flex-1 min-h-[280px] relative">
+            <div class="flex-1 min-h-[250px] sm:min-h-[280px] relative">
               <canvas id="training-load-chart" class="w-full h-full"></canvas>
             </div>
           </div>
@@ -388,47 +444,47 @@
           <p class="text-xs text-zinc-400">Heart rate, cycling power, hiking pace zones, and threshold trends</p>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
           <!-- 5-Zone HR Distribution -->
-          <div id="card-hr-zone" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col">
+          <div id="card-hr-zone" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
             <div class="mb-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Heart Rate Zones</h3>
               <p id="hr-zone-subtitle" class="text-[11px] text-zinc-400">5-Zone Model (Z1 - Z5)</p>
             </div>
-            <div class="flex-1 min-h-[260px] max-h-[280px] relative flex items-center justify-center">
+            <div class="flex-1 min-h-[250px] sm:min-h-[260px] max-h-[280px] relative flex items-center justify-center">
               <canvas id="hr-zone-chart" class="w-full h-full block"></canvas>
             </div>
           </div>
 
           <!-- Coggan 7-Zone Power Distribution -->
-          <div id="card-power-zone" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col">
+          <div id="card-power-zone" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
             <div class="mb-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Cycling Power Zones</h3>
               <p id="power-zone-subtitle" class="text-[11px] text-zinc-400">Cycling Power Only • Coggan 7-Zone</p>
             </div>
-            <div class="flex-1 min-h-[260px] max-h-[280px] relative">
+            <div class="flex-1 min-h-[250px] sm:min-h-[260px] max-h-[280px] relative">
               <canvas id="power-zone-chart" class="w-full h-full block"></canvas>
             </div>
           </div>
 
           <!-- Pace / Grade Zones -->
-          <div id="card-pace-zone" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col">
+          <div id="card-pace-zone" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
             <div class="mb-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Hiking Pace & Grade Zones</h3>
               <p class="text-[11px] text-zinc-400">Speed & Vertical Distribution</p>
             </div>
-            <div class="flex-1 min-h-[260px] max-h-[280px] relative">
+            <div class="flex-1 min-h-[250px] sm:min-h-[260px] max-h-[280px] relative">
               <canvas id="pace-zone-chart" class="w-full h-full block"></canvas>
             </div>
           </div>
 
           <!-- Threshold Progression Trends -->
-          <div id="card-threshold-trends" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-5 flex flex-col">
+          <div id="card-threshold-trends" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
             <div class="mb-3">
               <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Threshold Performance Trends</h3>
               <p class="text-[11px] text-zinc-400">VO2max • Cycling FTP • LTHR Progression</p>
             </div>
-            <div class="flex-1 min-h-[260px] max-h-[280px] relative">
+            <div class="flex-1 min-h-[250px] sm:min-h-[260px] max-h-[280px] relative">
               <canvas id="threshold-trends-chart" class="w-full h-full block"></canvas>
             </div>
           </div>
@@ -439,47 +495,55 @@
       <!-- ACTIVITY DRILL-DOWN                                                   -->
       <!-- ===================================================================== -->
       <section id="card-activities" class="space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 sm:gap-4">
           <div>
             <h2 class="text-base font-semibold text-white tracking-tight">Activity Drill-Down</h2>
-            <p class="text-xs text-zinc-400">Detailed workout table with per-km/mile splits and cadence profiles</p>
+            <p class="text-xs text-zinc-400">Detailed workouts with per-km/mile splits and cadence profiles</p>
           </div>
 
           <!-- Search & Sort Controls -->
-          <div class="flex items-center space-x-3">
-            <div class="relative">
+          <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 sm:gap-3 w-full sm:w-auto">
+            <div class="relative flex-1 sm:flex-initial">
               <input
                 id="activity-search"
                 type="text"
                 placeholder="Search activities..."
-                class="bg-[#130d21] border border-[#2d2147] rounded-lg px-3.5 py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-zinc-500 w-48 sm:w-64"
+                class="w-full sm:w-64 min-h-[40px] sm:min-h-0 bg-[#130d21] border border-[#2d2147] rounded-xl sm:rounded-lg px-3.5 py-2 sm:py-1.5 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-400"
               />
             </div>
-            <select
-              id="activity-sort"
-              class="bg-[#130d21] border border-[#2d2147] rounded-lg px-3 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-zinc-500"
-            >
-              <option value="date-desc">Newest First</option>
-              <option value="date-asc">Oldest First</option>
-              <option value="dist-desc">Longest Distance</option>
-              <option value="time-desc">Longest Duration</option>
-            </select>
-            <button
-              id="btn-reprocess-activities"
-              type="button"
-              title="Re-analyze all activities using the latest telemetry &amp; sync Garmin Connect"
-              class="relative overflow-hidden bg-[#130d21] hover:bg-[#1b132e] border border-[#2d2147] hover:border-emerald-500/50 rounded-lg px-3 py-1.5 text-xs text-zinc-300 hover:text-emerald-400 transition-colors flex items-center gap-1.5"
-            >
-              <span>↻</span>
-              <span id="table-sync-label">Reprocess</span>
-              <div id="table-sync-progress-bar" class="absolute bottom-0 left-0 h-0.5 w-0 bg-gradient-to-r from-purple-500 to-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)] transition-all duration-300"></div>
-            </button>
+            <div class="flex items-center gap-2">
+              <select
+                id="activity-sort"
+                class="flex-1 sm:flex-initial min-h-[40px] sm:min-h-0 bg-[#130d21] border border-[#2d2147] rounded-xl sm:rounded-lg px-3 py-2 sm:py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-purple-400"
+              >
+                <option value="date-desc">Newest First</option>
+                <option value="date-asc">Oldest First</option>
+                <option value="dist-desc">Longest Distance</option>
+                <option value="time-desc">Longest Duration</option>
+              </select>
+              <button
+                id="btn-reprocess-activities"
+                type="button"
+                title="Re-analyze all activities using the latest telemetry &amp; sync Garmin Connect"
+                class="relative overflow-hidden shrink-0 min-h-[40px] sm:min-h-0 bg-[#130d21] hover:bg-[#1b132e] border border-[#2d2147] hover:border-emerald-500/50 rounded-xl sm:rounded-lg px-3 py-2 sm:py-1.5 text-xs text-zinc-300 hover:text-emerald-400 transition-colors flex items-center gap-1.5"
+              >
+                <span>↻</span>
+                <span id="table-sync-label">Reprocess</span>
+                <div id="table-sync-progress-bar" class="absolute bottom-0 left-0 h-0.5 w-0 bg-gradient-to-r from-purple-500 to-emerald-400 shadow-[0_0_8px_rgba(16,185,129,0.7)] transition-all duration-300"></div>
+              </button>
+            </div>
           </div>
         </div>
 
-        <!-- Activity Table Card -->
+        <!-- Activity List / Table Card -->
         <div class="bg-[#130d21] border border-[#2d2147] rounded-xl overflow-hidden">
-          <div class="overflow-x-auto max-h-[520px] overflow-y-auto">
+          <!-- Mobile Card List (< 768px) -->
+          <div id="activities-mobile-list" class="md:hidden divide-y divide-[#2d2147]/70">
+            <!-- Dynamically populated mobile cards -->
+          </div>
+
+          <!-- Desktop Full Table (>= 768px) -->
+          <div class="hidden md:block overflow-x-auto max-h-[520px] overflow-y-auto">
             <table id="activity-table" class="w-full text-left text-xs">
               <thead class="bg-[#1b132e] text-zinc-400 uppercase text-[11px] font-medium tracking-wider border-b border-[#2d2147] sticky top-0 z-10">
                 <tr>
@@ -499,22 +563,22 @@
             </table>
           </div>
           <!-- Pagination Footer Bar -->
-          <div id="activity-pagination-bar" class="flex flex-wrap items-center justify-between gap-3 px-4 py-3 border-t border-[#2d2147] bg-[#0e091a] text-xs text-zinc-400">
-            <div class="flex items-center space-x-3">
+          <div id="activity-pagination-bar" class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 px-3.5 sm:px-4 py-3 border-t border-[#2d2147] bg-[#0e091a] text-xs text-zinc-400">
+            <div class="flex items-center justify-between sm:justify-start gap-3">
               <span id="activity-pagination-summary" class="font-mono text-[11px] text-zinc-400">Showing 0 of 0 activities</span>
               <label class="flex items-center space-x-1.5 text-[11px] text-zinc-400">
                 <span>Rows:</span>
-                <select id="activity-page-size" class="bg-[#130d21] border border-[#2d2147] rounded px-2 py-1 text-[11px] text-zinc-200 focus:outline-none">
+                <select id="activity-page-size" class="bg-[#130d21] border border-[#2d2147] rounded-lg px-2 py-1 text-[11px] text-zinc-200 focus:outline-none">
                   <option value="15" selected>15</option>
                   <option value="25">25</option>
                   <option value="50">50</option>
                 </select>
               </label>
             </div>
-            <div class="flex items-center space-x-2">
-              <button id="activity-page-prev" type="button" class="px-2.5 py-1 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-300 border border-[#2d2147] transition disabled:opacity-40 disabled:cursor-not-allowed">◀ Prev</button>
+            <div class="flex items-center justify-between sm:justify-end gap-2">
+              <button id="activity-page-prev" type="button" class="min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-300 border border-[#2d2147] transition disabled:opacity-40 disabled:cursor-not-allowed">◀ Prev</button>
               <span id="activity-page-indicator" class="font-mono text-[11px] text-zinc-300 px-2">Page 1 of 1</span>
-              <button id="activity-page-next" type="button" class="px-2.5 py-1 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-300 border border-[#2d2147] transition disabled:opacity-40 disabled:cursor-not-allowed">Next ▶</button>
+              <button id="activity-page-next" type="button" class="min-h-[38px] sm:min-h-0 px-3 py-1.5 sm:py-1 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-300 border border-[#2d2147] transition disabled:opacity-40 disabled:cursor-not-allowed">Next ▶</button>
             </div>
           </div>
         </div>
@@ -574,16 +638,17 @@
     </main>
 
     <!-- ========================================================================= -->
-    <!-- EXPLORE / GEOGRAPHIC HEATMAP & EXPLORER TILES VIEW (Full-Screen 100vh)   -->
+    <!-- EXPLORE / GEOGRAPHIC HEATMAP & EXPLORER TILES VIEW (Full-Screen 100dvh)  -->
     <!-- ========================================================================= -->
-    <section id="explore-map-view" class="hidden fixed inset-0 z-40 flex flex-col bg-[#0b0714] overflow-hidden select-none">
-      <!-- Single Slim StatsHunters-Style Top Bar (48px) -->
-      <div class="h-12 shrink-0 px-3 sm:px-4 bg-[#0e0919]/95 border-b border-[#2d2147] flex items-center justify-between gap-2 z-20">
-        <div class="flex items-center space-x-2.5 min-w-0">
+    <section id="explore-map-view" class="hidden fixed inset-0 w-full max-w-[100vw] h-[100dvh] z-40 flex flex-col bg-[#0b0714] overflow-hidden select-none">
+      <!-- Single Slim StatsHunters-Style Top Bar -->
+      <div class="h-12 sm:h-12 shrink-0 px-2.5 sm:px-4 bg-[#0e0919]/95 border-b border-[#2d2147] flex items-center justify-between gap-1.5 sm:gap-2 z-20 max-w-full overflow-hidden">
+        <div class="flex items-center space-x-1.5 sm:space-x-2.5 shrink-0">
           <button
             id="btn-explore-back-dashboard"
             type="button"
-            class="flex items-center space-x-1 px-2.5 py-1 rounded-lg bg-[#18102b] hover:bg-[#241840] text-zinc-200 hover:text-white border border-[#2d2147] text-xs font-semibold transition shrink-0"
+            aria-label="Back to Dashboard"
+            class="flex items-center justify-center space-x-1 min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 px-2 sm:px-2.5 py-1 rounded-lg bg-[#18102b] hover:bg-[#241840] text-zinc-200 hover:text-white border border-[#2d2147] text-xs font-semibold transition shrink-0"
           >
             <span>←</span>
             <span class="hidden sm:inline">Dashboard</span>
@@ -595,43 +660,44 @@
         </div>
 
         <!-- Compact Inline Live Stats Strip -->
-        <div class="flex items-center space-x-2 sm:space-x-3.5 text-[11px] font-mono overflow-x-auto no-scrollbar">
+        <div class="flex-1 min-w-0 flex items-center justify-center space-x-1.5 sm:space-x-3.5 text-[11px] font-mono overflow-x-auto no-scrollbar px-1">
           <div class="flex items-center space-x-1 shrink-0" title="Filtered GPS Activities">
             <span id="explore-stat-activities" class="font-bold text-white">0</span>
             <span class="text-zinc-400 hidden sm:inline">tracks</span>
           </div>
-          <span class="text-zinc-700">·</span>
+          <span class="text-zinc-700 shrink-0">·</span>
           <div class="flex items-center space-x-1 shrink-0" title="Total Distance">
             <span id="explore-stat-distance" class="font-bold text-sky-300">0.0 km</span>
           </div>
-          <span class="text-zinc-700 hidden sm:inline">·</span>
+          <span class="text-zinc-700 hidden sm:inline shrink-0">·</span>
           <div class="hidden sm:flex items-center space-x-1 shrink-0" title="Total Elevation Gain">
             <span id="explore-stat-elevation" class="font-bold text-emerald-300">+0 m</span>
           </div>
-          <span class="text-zinc-700">·</span>
+          <span class="text-zinc-700 shrink-0">·</span>
           <div class="flex items-center space-x-1 shrink-0" title="Visited Z14 Explorer Tiles">
             <span id="explore-stat-tiles" class="font-bold text-blue-300">0</span>
-            <span class="text-zinc-400">tiles</span>
+            <span class="text-zinc-400 hidden xs:inline sm:inline">tiles</span>
           </div>
-          <span class="text-zinc-700">·</span>
-          <div class="flex items-center space-x-1 shrink-0" title="Max Cluster (4-neighbor connected interior tiles)">
-            <span class="text-zinc-400 hidden md:inline">cluster</span>
+          <span class="text-zinc-700 hidden md:inline shrink-0">·</span>
+          <div class="hidden md:flex items-center space-x-1 shrink-0" title="Max Cluster (4-neighbor connected interior tiles)">
+            <span class="text-zinc-400 hidden lg:inline">cluster</span>
             <span id="explore-stat-cluster" class="font-bold text-emerald-400">0</span>
           </div>
-          <span class="text-zinc-700">·</span>
-          <div class="flex items-center space-x-1 shrink-0" title="Max Square (N×N contiguous tiles)">
+          <span class="text-zinc-700 hidden md:inline shrink-0">·</span>
+          <div class="hidden md:flex items-center space-x-1 shrink-0" title="Max Square (N×N contiguous tiles)">
             <span id="explore-stat-square" class="font-bold text-amber-300">0×0</span>
           </div>
         </div>
 
-        <!-- Right Quick Action: Open Filter Drawer -->
+        <!-- Right Quick Action: Open Filter Drawer / Bottom Sheet -->
         <button
           id="explore-top-filter-btn"
           type="button"
-          class="flex items-center space-x-1.5 px-2.5 py-1 rounded-lg bg-[#18102b] hover:bg-[#241840] text-zinc-200 hover:text-white border border-[#2d2147] text-xs font-semibold transition shrink-0"
+          class="flex items-center justify-center space-x-1.5 min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 px-2 sm:px-2.5 py-1 rounded-lg bg-[#18102b] hover:bg-[#241840] text-zinc-200 hover:text-white border border-[#2d2147] text-xs font-semibold transition shrink-0"
           title="Open Filters &amp; Map Layers"
+          aria-label="Open Filters & Map Layers"
         >
-          <svg class="w-3.5 h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <svg class="w-4 h-4 sm:w-3.5 sm:h-3.5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
           </svg>
           <span class="hidden sm:inline">Filters</span>
@@ -640,17 +706,17 @@
 
       <!-- Full-Bleed Map Viewport (Takes 100% Remaining Height, Zero Scroll) -->
       <div class="relative flex-1 w-full overflow-hidden bg-[#0b0714]">
-        <div id="explore-map-status" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[500] px-4 py-2 rounded-xl text-xs font-medium border border-[#2d2147] bg-[#130d21]/95 text-zinc-200 backdrop-blur-sm shadow-xl"></div>
+        <div id="explore-map-status" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-[500] px-4 py-2 rounded-xl text-xs font-medium border border-[#2d2147] bg-[#130d21]/95 text-zinc-200 backdrop-blur-sm shadow-xl max-w-[90vw] truncate"></div>
         <div id="explore-leaflet-map" class="w-full h-full"></div>
 
         <!-- Floating Right-Side Map Controls (StatsHunters-Style) -->
-        <div class="absolute right-3 top-24 z-[450] flex flex-col gap-2">
+        <div class="absolute right-2.5 sm:right-3 top-24 z-[450] flex flex-col gap-2">
           <!-- Filter & Layers Drawer Toggle -->
           <button
             id="explore-drawer-toggle-btn"
             type="button"
             title="Filters &amp; Layers"
-            class="w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
+            class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl sm:rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z"/>
@@ -662,7 +728,7 @@
             id="explore-basemap-cycle-btn"
             type="button"
             title="Switch Basemap (Dark / Topo / Satellite)"
-            class="w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
+            class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl sm:rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
@@ -674,7 +740,7 @@
             id="explore-toggle-tiles"
             type="button"
             title="Toggle Z14 Explorer Tiles Grid"
-            class="w-9 h-9 rounded-lg bg-sky-500/25 text-sky-300 border border-sky-400/50 shadow-lg flex items-center justify-center transition"
+            class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl sm:rounded-lg bg-sky-500/25 text-sky-300 border border-sky-400/50 shadow-lg flex items-center justify-center transition"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z"/>
@@ -686,7 +752,7 @@
             id="explore-fit-bounds-btn"
             type="button"
             title="Fit Map to Filtered Tracks"
-            class="w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
+            class="w-10 h-10 sm:w-9 sm:h-9 rounded-xl sm:rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-200 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition"
           >
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
@@ -703,14 +769,15 @@
           <span>Right-click to scout coords</span>
         </div>
 
-        <!-- Collapsible Slide-Out Filter & Layers Drawer -->
+        <!-- Collapsible Slide-Out Filter & Layers Drawer (Bottom Sheet on Mobile) -->
         <aside
           id="explore-filter-drawer"
-          class="hidden absolute top-0 right-0 bottom-0 w-72 sm:w-80 z-[520] bg-[#110b1f]/95 border-l border-[#2d2147] backdrop-blur-md shadow-2xl flex flex-col overflow-y-auto"
+          class="hidden absolute top-0 right-0 bottom-0 w-72 sm:w-80 z-[520] bg-[#110b1f]/98 border-l border-[#2d2147] backdrop-blur-md shadow-2xl flex flex-col overflow-y-auto"
         >
+          <div class="md:hidden w-10 h-1 rounded-full bg-zinc-600 mx-auto mt-2.5 mb-0.5 shrink-0"></div>
           <div class="px-4 py-3 border-b border-[#2d2147] flex items-center justify-between shrink-0">
             <span class="text-xs font-bold uppercase tracking-wider text-zinc-200">Filters &amp; Map Layers</span>
-            <button id="explore-drawer-close-btn" type="button" class="p-1 rounded-md text-zinc-400 hover:text-white hover:bg-[#221738] transition" aria-label="Close filters">✕</button>
+            <button id="explore-drawer-close-btn" type="button" class="min-w-[36px] min-h-[36px] sm:min-w-0 sm:min-h-0 p-1.5 rounded-lg text-zinc-400 hover:text-white hover:bg-[#221738] flex items-center justify-center transition" aria-label="Close filters">✕</button>
           </div>
 
           <div class="p-4 space-y-5 text-xs">
@@ -795,36 +862,187 @@
       </div>
     </section>
 
-    <!-- Minimalist Footer -->
+    <!-- Minimalist Footer (Desktop) -->
     <footer class="bg-[#0b0714] border-t border-[#2d2147] py-4 mt-auto">
       <div class="max-w-7xl mx-auto px-4 text-center text-xs text-zinc-500">
         Garmin Encrypted Vault • Zero-Knowledge Static Single Page Application • In-Memory PBKDF2/AES-GCM
       </div>
     </footer>
 
+    <!-- ========================================================================= -->
+    <!-- MOBILE FIXED BOTTOM TAB BAR (< 768px)                                     -->
+    <!-- ========================================================================= -->
+    <nav
+      id="mobile-bottom-nav"
+      aria-label="Mobile navigation"
+      class="md:hidden fixed bottom-0 inset-x-0 z-30 bg-[#0e091a]/95 backdrop-blur-md border-t border-[#2d2147] pb-safe"
+    >
+      <div class="grid grid-cols-4 h-16 max-w-lg mx-auto">
+        <button
+          type="button"
+          data-mobile-nav="home"
+          aria-current="page"
+          class="flex flex-col items-center justify-center gap-1 text-purple-300 relative transition"
+        >
+          <span class="mobile-nav-indicator absolute top-0 inset-x-5 h-0.5 rounded-full bg-purple-400"></span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/>
+          </svg>
+          <span class="text-[10px] font-semibold tracking-tight">Home</span>
+        </button>
+
+        <button
+          type="button"
+          data-mobile-nav="activities"
+          class="flex flex-col items-center justify-center gap-1 text-zinc-400 relative transition"
+        >
+          <span class="mobile-nav-indicator hidden absolute top-0 inset-x-5 h-0.5 rounded-full bg-purple-400"></span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/>
+          </svg>
+          <span class="text-[10px] font-medium tracking-tight">Activities</span>
+        </button>
+
+        <button
+          type="button"
+          data-mobile-nav="analytics"
+          class="flex flex-col items-center justify-center gap-1 text-zinc-400 relative transition"
+        >
+          <span class="mobile-nav-indicator hidden absolute top-0 inset-x-5 h-0.5 rounded-full bg-purple-400"></span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/>
+          </svg>
+          <span class="text-[10px] font-medium tracking-tight">Analytics</span>
+        </button>
+
+        <button
+          type="button"
+          data-mobile-nav="explore"
+          class="flex flex-col items-center justify-center gap-1 text-zinc-400 relative transition"
+        >
+          <span class="mobile-nav-indicator hidden absolute top-0 inset-x-5 h-0.5 rounded-full bg-amber-400"></span>
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.9" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/>
+          </svg>
+          <span class="text-[10px] font-medium tracking-tight">Explore</span>
+        </button>
+      </div>
+    </nav>
+
+  </div>
+
+  <!-- ========================================================================= -->
+  <!-- MOBILE SETTINGS & MORE FULL-SCREEN SHEET (< 768px)                        -->
+  <!-- ========================================================================= -->
+  <div id="mobile-settings-sheet" class="hidden md:hidden fixed inset-0 z-50 flex flex-col bg-[#0b0714]" aria-hidden="true" role="dialog" aria-modal="true" aria-label="Settings & More">
+    <div class="px-4 py-3 border-b border-[#2d2147] bg-[#130d21] flex items-center justify-between shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-purple-500/10 border border-purple-500/30 flex items-center justify-center">
+          <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+          </svg>
+        </div>
+        <div>
+          <div class="text-sm font-semibold text-white">Settings &amp; Vault</div>
+          <div class="text-[10px] font-mono text-emerald-400">ENCRYPTED • AES-256-GCM</div>
+        </div>
+      </div>
+      <button id="btn-close-mobile-settings" type="button" aria-label="Close Settings" class="min-w-[44px] min-h-[44px] rounded-xl bg-[#1b132e] text-zinc-300 flex items-center justify-center">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="flex-1 overflow-y-auto p-4 space-y-3 pb-safe">
+      <!-- Units Toggle Row -->
+      <div class="p-3.5 rounded-2xl bg-[#130d21] border border-[#2d2147] flex items-center justify-between">
+        <div>
+          <div class="text-sm font-semibold text-white">Distance Units</div>
+          <div class="text-xs text-zinc-400">Kilometers or Miles across all metrics</div>
+        </div>
+        <button id="btn-mobile-unit-toggle" type="button" class="min-w-[64px] min-h-[40px] px-3.5 rounded-xl bg-[#2d2147] text-white text-xs font-mono font-bold border border-purple-500/40">
+          KM
+        </button>
+      </div>
+
+      <!-- Customize Dashboard -->
+      <button id="btn-mobile-customize" type="button" class="w-full p-3.5 rounded-2xl bg-[#130d21] active:bg-[#1b132e] border border-[#2d2147] flex items-center justify-between text-left transition">
+        <div class="flex items-center gap-3">
+          <span class="w-9 h-9 rounded-xl bg-[#1b132e] border border-[#2d2147] flex items-center justify-center text-purple-300">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/>
+            </svg>
+          </span>
+          <div>
+            <div class="text-sm font-semibold text-white">Customize &amp; Thresholds</div>
+            <div class="text-xs text-zinc-400">Widgets, wellness cards, Max HR, LTHR &amp; FTP</div>
+          </div>
+        </div>
+        <span class="text-zinc-500 text-sm">›</span>
+      </button>
+
+      <!-- Sync from Garmin Connect -->
+      <button id="btn-mobile-sheet-sync" type="button" class="w-full p-3.5 rounded-2xl bg-[#130d21] active:bg-[#1b132e] border border-[#2d2147] flex items-center justify-between text-left transition">
+        <div class="flex items-center gap-3">
+          <span class="w-9 h-9 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold">↻</span>
+          <div>
+            <div class="text-sm font-semibold text-white">Sync from Garmin Connect</div>
+            <div class="text-xs text-zinc-400">Dispatch delta sync &amp; reload encrypted vault</div>
+          </div>
+        </div>
+        <span class="text-zinc-500 text-sm">›</span>
+      </button>
+
+      <!-- Hetzner Backup Vault -->
+      <button id="btn-mobile-open-vault" type="button" class="w-full p-3.5 rounded-2xl bg-[#130d21] active:bg-[#1b132e] border border-[#2d2147] flex items-center justify-between text-left transition">
+        <div class="flex items-center gap-3">
+          <span class="w-9 h-9 rounded-xl bg-sky-500/10 border border-sky-500/30 flex items-center justify-center text-sky-300">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2"/>
+            </svg>
+          </span>
+          <div>
+            <div class="text-sm font-semibold text-white">Hetzner Backup Vault</div>
+            <div class="text-xs text-zinc-400">Multi-year archive partitions &amp; sync status</div>
+          </div>
+        </div>
+        <span class="text-zinc-500 text-sm">›</span>
+      </button>
+
+      <!-- Lock Vault -->
+      <div class="pt-3">
+        <button id="btn-mobile-lock-vault" type="button" class="w-full min-h-[48px] px-4 rounded-2xl bg-rose-500/10 active:bg-rose-500/20 border border-rose-500/30 text-rose-300 font-semibold text-sm flex items-center justify-center gap-2 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/>
+          </svg>
+          <span>Lock Vault</span>
+        </button>
+      </div>
+    </div>
   </div>
 
   <!-- ========================================================================= -->
   <!-- ACTIVITY DRILL-DOWN STANDALONE MODAL                                      -->
   <!-- ========================================================================= -->
-  <div id="activity-drawer" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 hidden">
+  <div id="activity-drawer" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 hidden mobile-fullscreen-modal">
     <!-- Backdrop -->
     <div id="drawer-backdrop" class="fixed inset-0 drawer-backdrop transition-opacity"></div>
 
     <!-- Modal Panel -->
-    <div id="drawer-panel" class="relative w-full max-w-5xl bg-[#130d21] border border-[#2d2147] rounded-2xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden z-10 transition-all">
+    <div id="drawer-panel" class="mobile-sheet-panel relative w-full max-w-5xl bg-[#130d21] border border-[#2d2147] rounded-2xl max-h-[92vh] shadow-2xl flex flex-col overflow-hidden z-10 transition-all">
       
       <!-- Modal Header -->
-      <div class="flex items-start justify-between px-6 py-4 border-b border-[#2d2147] shrink-0">
-        <div>
-          <h3 id="drawer-activity-title" class="text-base font-semibold text-white">Workout Details</h3>
+      <div class="flex items-start justify-between px-4 py-3 sm:px-6 sm:py-4 border-b border-[#2d2147] shrink-0 gap-2">
+        <div class="min-w-0">
+          <h3 id="drawer-activity-title" class="text-sm sm:text-base font-semibold text-white truncate">Workout Details</h3>
           <p id="drawer-activity-date" class="text-xs text-zinc-400 mt-0.5">Date & Sport</p>
         </div>
-        <div class="flex items-center space-x-2">
+        <div class="flex items-center space-x-2 shrink-0">
           <button
             id="btn-expand-drawer"
             type="button"
-            class="p-2 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition"
+            class="hidden md:inline-flex p-2 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition"
             title="Expand to Full Screen"
             aria-label="Expand to Full Screen"
           >
@@ -839,7 +1057,7 @@
           </button>
           <button
             id="btn-close-drawer"
-            class="p-2 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition"
+            class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-2 rounded-xl sm:rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-300 hover:text-white flex items-center justify-center transition"
             title="Close Window"
             aria-label="Close Window"
           >
@@ -851,7 +1069,7 @@
       </div>
 
       <!-- Scrollable Modal Body -->
-      <div class="p-6 overflow-y-auto flex-1 space-y-5">
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4 sm:space-y-5">
       <!-- Telemetry KPI Summary -->
       <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
         <div class="bg-[#1b132e]/50 border border-[#2d2147] p-3 rounded-lg">
@@ -954,8 +1172,8 @@
       <!-- Per-KM / Per-Mile Splits Breakdown Table -->
       <div class="flex-1">
         <h4 class="text-xs font-semibold text-zinc-300 mb-2">Per-Split Breakdown</h4>
-        <div class="border border-[#2d2147] rounded-lg overflow-hidden">
-          <table class="w-full text-left text-xs">
+        <div class="border border-[#2d2147] rounded-lg overflow-x-auto">
+          <table class="w-full text-left text-xs whitespace-nowrap">
             <thead class="bg-[#1b132e] text-zinc-400 uppercase text-[11px] font-medium">
               <tr>
                 <th class="py-2 px-3">Split</th>
@@ -981,21 +1199,21 @@
   <!-- ========================================================================= -->
   <!-- DASHBOARD CUSTOMIZATION & THRESHOLDS MODAL                                -->
   <!-- ========================================================================= -->
-  <div id="customize-modal" class="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#0b0714]/80 backdrop-blur-sm hidden">
-    <div class="bg-[#130d21] border border-[#2d2147] rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
-      <div class="flex items-start justify-between px-6 py-4 border-b border-[#2d2147] shrink-0">
-        <div>
-          <h3 class="text-base font-semibold text-white">Customize Dashboard & Thresholds</h3>
+  <div id="customize-modal" class="mobile-fullscreen-modal fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-6 bg-[#0b0714]/80 backdrop-blur-sm hidden">
+    <div class="mobile-sheet-panel bg-[#130d21] border border-[#2d2147] rounded-2xl max-w-xl w-full max-h-[90vh] flex flex-col overflow-hidden shadow-2xl">
+      <div class="flex items-start justify-between px-4 py-3 sm:px-6 sm:py-4 border-b border-[#2d2147] shrink-0 gap-2">
+        <div class="min-w-0">
+          <h3 class="text-sm sm:text-base font-semibold text-white">Customize Dashboard & Thresholds</h3>
           <p class="text-xs text-zinc-400 mt-0.5">Show/hide sport cards (e.g. off-season cycling) and set personal HR / Power thresholds</p>
         </div>
-        <button id="btn-close-customize" type="button" class="p-1.5 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition">
+        <button id="btn-close-customize" type="button" aria-label="Close Customize" class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1.5 rounded-xl sm:rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-300 hover:text-white flex items-center justify-center shrink-0 transition">
           <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
           </svg>
         </button>
       </div>
 
-      <div class="p-6 overflow-y-auto flex-1 space-y-5">
+      <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-5">
 
       <!-- Visible Widgets Checkboxes -->
       <div class="space-y-2.5">
@@ -1157,44 +1375,46 @@
     <div id="trend-modal-backdrop" class="fixed inset-0 bg-[#0b0714]/80 backdrop-blur-md transition-opacity"></div>
 
     <!-- Modal Card Panel -->
-    <div id="trend-modal-panel" class="relative w-full max-w-4xl bg-[#130d21] border border-[#2d2147] rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden z-10 transition-all">
+    <div id="trend-modal-panel" class="mobile-sheet-panel relative w-full max-w-4xl bg-[#130d21] border border-[#2d2147] rounded-2xl shadow-2xl flex flex-col max-h-[92vh] overflow-hidden z-10 transition-all">
       
       <!-- Modal Header: Metric Identity & Time Selectors -->
-      <div class="px-6 py-4 border-b border-[#2d2147] flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#130d21]">
+      <div class="px-4 py-3 sm:px-6 sm:py-4 border-b border-[#2d2147] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 sm:gap-3 bg-[#130d21] shrink-0">
         
         <!-- Metric Title & Badge -->
-        <div class="flex items-center space-x-3">
-          <div id="trend-metric-icon" class="w-9 h-9 rounded-xl bg-[#1b132e] border border-[#2d2147] flex items-center justify-center text-zinc-300">
-            <!-- Icon injected dynamically -->
-          </div>
-          <div>
-            <div class="flex items-center space-x-2">
-              <h3 id="trend-metric-title" class="text-base font-semibold text-white tracking-tight">Metric Trends</h3>
-              <span id="trend-metric-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border text-emerald-400 border-emerald-500/30 bg-emerald-500/10">
-                OPTIMAL
-              </span>
+        <div class="flex items-center justify-between sm:justify-start gap-2">
+          <div class="flex items-center space-x-2.5 sm:space-x-3 min-w-0">
+            <div id="trend-metric-icon" class="w-9 h-9 rounded-xl bg-[#1b132e] border border-[#2d2147] flex items-center justify-center text-zinc-300 shrink-0">
+              <!-- Icon injected dynamically -->
             </div>
-            <p id="trend-metric-subtitle" class="text-xs text-zinc-400 mt-0.5">Historical telemetry & rolling averages</p>
+            <div class="min-w-0">
+              <div class="flex items-center space-x-2">
+                <h3 id="trend-metric-title" class="text-sm sm:text-base font-semibold text-white tracking-tight truncate">Metric Trends</h3>
+                <span id="trend-metric-badge" class="px-2 py-0.5 rounded text-[10px] font-mono font-semibold border text-emerald-400 border-emerald-500/30 bg-emerald-500/10 shrink-0">
+                  OPTIMAL
+                </span>
+              </div>
+              <p id="trend-metric-subtitle" class="text-xs text-zinc-400 mt-0.5 truncate">Historical telemetry & rolling averages</p>
+            </div>
           </div>
         </div>
 
         <!-- Time Interval Selector Bar (1D · 7D · 1M · 1Y · Custom) & Window Actions -->
-        <div class="flex items-center space-x-2">
-          <div id="trend-range-selector" class="flex items-center bg-[#0b0714] border border-[#2d2147] rounded-xl p-1">
-            <button type="button" data-trend-range="1d" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">1D</button>
-            <button type="button" data-trend-range="7d" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#2d2147] text-white shadow-sm transition">7D</button>
-            <button type="button" data-trend-range="1m" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">1M</button>
-            <button type="button" data-trend-range="1y" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">1Y</button>
-            <button type="button" data-trend-range="custom" class="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Custom</button>
+        <div class="flex items-center justify-between sm:justify-end gap-2">
+          <div id="trend-range-selector" class="flex items-center bg-[#0b0714] border border-[#2d2147] rounded-xl p-1 overflow-x-auto no-scrollbar">
+            <button type="button" data-trend-range="1d" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">1D</button>
+            <button type="button" data-trend-range="7d" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#2d2147] text-white shadow-sm transition">7D</button>
+            <button type="button" data-trend-range="1m" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">1M</button>
+            <button type="button" data-trend-range="1y" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">1Y</button>
+            <button type="button" data-trend-range="custom" class="shrink-0 px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition">Custom</button>
           </div>
 
           <!-- Window Action Buttons (Expand & Close) -->
-          <button id="btn-expand-trend-modal" type="button" class="p-1.5 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
+          <button id="btn-expand-trend-modal" type="button" class="hidden md:inline-flex p-1.5 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition" title="Toggle Fullscreen" aria-label="Toggle Fullscreen">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 8V4m0 0h4M4 4l5 5m11-5h-4m4 0v4m0-4l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
             </svg>
           </button>
-          <button id="btn-close-trend-modal" type="button" class="p-1.5 rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition" title="Close Window" aria-label="Close Window">
+          <button id="btn-close-trend-modal" type="button" class="min-w-[40px] min-h-[40px] sm:min-w-0 sm:min-h-0 p-1.5 rounded-xl sm:rounded-lg bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-300 hover:text-white flex items-center justify-center shrink-0 transition" title="Close Window" aria-label="Close Window">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>
             </svg>
@@ -1204,20 +1424,20 @@
       </div>
 
       <!-- Date Navigator & Custom Range Bar -->
-      <div class="px-6 py-2.5 bg-[#0b0714]/60 border-b border-[#2d2147] flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="px-4 sm:px-6 py-2.5 bg-[#0b0714]/60 border-b border-[#2d2147] flex flex-wrap items-center justify-between gap-2.5 sm:gap-3 text-xs shrink-0">
         <!-- Chronological Pagination Controls -->
         <div class="flex items-center space-x-2">
-          <button id="trend-nav-prev" type="button" class="p-1 px-2 rounded bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition text-xs font-mono" title="Previous period">
+          <button id="trend-nav-prev" type="button" class="min-w-[34px] min-h-[34px] sm:min-w-0 sm:min-h-0 p-1 px-2 rounded bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition text-xs font-mono" title="Previous period">
             ◀
           </button>
           <span id="trend-date-label" class="font-mono text-zinc-200 font-medium tracking-tight">Oct 20, 2026 – Oct 26, 2026</span>
-          <button id="trend-nav-next" type="button" class="p-1 px-2 rounded bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition text-xs font-mono" title="Next period">
+          <button id="trend-nav-next" type="button" class="min-w-[34px] min-h-[34px] sm:min-w-0 sm:min-h-0 p-1 px-2 rounded bg-[#1b132e] hover:bg-[#3b2b5e] text-zinc-400 hover:text-white transition text-xs font-mono" title="Next period">
             ▶
           </button>
         </div>
 
         <!-- Custom Date Range Inputs (hidden unless 'custom' is active) -->
-        <div id="trend-custom-date-container" class="hidden flex items-center space-x-2">
+        <div id="trend-custom-date-container" class="hidden flex flex-wrap items-center gap-2">
           <span class="text-zinc-500 text-[11px] uppercase tracking-wider">From:</span>
           <input id="trend-input-start-date" type="date" class="bg-[#130d21] border border-[#2d2147] rounded px-2 py-1 text-[11px] text-white font-mono" />
           <span class="text-zinc-500 text-[11px] uppercase tracking-wider">To:</span>
@@ -1228,7 +1448,7 @@
       </div>
 
       <!-- Scrollable Modal Body -->
-      <div class="p-6 space-y-6 overflow-y-auto flex-1">
+      <div class="p-4 sm:p-6 space-y-5 sm:space-y-6 overflow-y-auto flex-1">
         
         <!-- Metric KPI Highlight Strip (4 Stat Cards) -->
         <div id="trend-kpi-grid" class="grid grid-cols-2 sm:grid-cols-4 gap-3">
@@ -1279,17 +1499,17 @@
   <!-- ========================================================================= -->
   <!-- GARMIN SYNC MODAL (GitHub Actions Dispatch + Live Reload)                 -->
   <!-- ========================================================================= -->
-  <div id="garmin-sync-modal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-4 drawer-backdrop" aria-hidden="true">
-    <div class="bg-[#130d21] border border-[#2d2147] rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-6 shadow-2xl space-y-5">
+  <div id="garmin-sync-modal" class="mobile-fullscreen-modal hidden fixed inset-0 z-50 flex items-center justify-center p-4 drawer-backdrop" aria-hidden="true">
+    <div class="mobile-sheet-panel bg-[#130d21] border border-[#2d2147] rounded-2xl max-w-md w-full max-h-[90vh] overflow-y-auto p-4 sm:p-6 shadow-2xl space-y-5">
       <div class="flex items-center justify-between border-b border-[#2d2147] pb-3">
         <div class="flex items-center space-x-2.5">
-          <span class="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-300 font-bold">↻</span>
+          <span class="w-8 h-8 rounded-lg bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-300 font-bold shrink-0">↻</span>
           <div>
             <h3 class="text-sm font-semibold text-white">Sync from Garmin Connect</h3>
             <p class="text-[11px] text-zinc-400">Triggers GitHub Actions ingestion & reloads encrypted vault</p>
           </div>
         </div>
-        <button id="btn-close-sync-modal" type="button" class="p-1.5 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-400 hover:text-white transition text-xs">✕</button>
+        <button id="btn-close-sync-modal" type="button" aria-label="Close Sync Modal" class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 p-1.5 rounded-xl sm:rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-300 hover:text-white flex items-center justify-center transition text-xs shrink-0">✕</button>
       </div>
 
       <div class="space-y-4">
@@ -1301,7 +1521,7 @@
             id="input-gh-sync-token"
             type="password"
             placeholder="ghp_... or github_pat_... (Actions: write)"
-            class="w-full bg-[#0b0714] border border-[#2d2147] rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-400 transition font-mono"
+            class="w-full min-h-[42px] sm:min-h-0 bg-[#0b0714] border border-[#2d2147] rounded-xl px-3.5 py-2 text-xs text-white placeholder-zinc-500 focus:outline-none focus:border-purple-400 transition font-mono"
           />
           <p class="text-[10px] text-zinc-500 mt-1">
             Fine-grained PAT with <span class="font-mono text-zinc-400">Actions: Read &amp; Write</span> on <span class="font-mono text-zinc-400">piezoperny/garmin-dash</span>.
@@ -1329,11 +1549,11 @@
       </div>
 
       <div class="flex flex-col sm:flex-row gap-2 pt-2 border-t border-[#2d2147]">
-        <button id="btn-trigger-garmin-sync" type="button" class="flex-1 bg-purple-600 hover:bg-purple-500 text-white font-semibold py-2 px-4 rounded-xl text-xs transition flex items-center justify-center space-x-1.5">
+        <button id="btn-trigger-garmin-sync" type="button" class="flex-1 min-h-[44px] sm:min-h-0 bg-purple-600 hover:bg-purple-500 text-white font-semibold py-2 px-4 rounded-xl text-xs transition flex items-center justify-center space-x-1.5">
           <span>↻</span>
           <span>Sync Now</span>
         </button>
-        <button id="btn-reload-vault-data" type="button" class="px-3.5 py-2 rounded-xl bg-[#1b132e] hover:bg-[#2d2147] text-zinc-200 border border-[#2d2147] text-xs font-semibold transition" title="Re-fetch data.enc without triggering a new workflow">
+        <button id="btn-reload-vault-data" type="button" class="min-h-[44px] sm:min-h-0 px-3.5 py-2 rounded-xl bg-[#1b132e] hover:bg-[#2d2147] text-zinc-200 border border-[#2d2147] text-xs font-semibold transition" title="Re-fetch data.enc without triggering a new workflow">
           Reload Vault
         </button>
       </div>
@@ -1352,9 +1572,9 @@
   <!-- ========================================================================= -->
   <!-- FULLSCREEN TRAINING & WELLNESS CALENDAR MODAL                             -->
   <!-- ========================================================================= -->
-  <div id="calendar-modal" class="hidden fixed inset-0 z-50 drawer-backdrop bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="calendar-modal-title">
-    <div class="bg-[#0e091a] border border-[#2d2147] rounded-2xl max-w-7xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
-      <div class="flex items-center justify-between px-5 py-3.5 border-b border-[#2d2147] bg-[#130d21]">
+  <div id="calendar-modal" class="mobile-fullscreen-modal hidden fixed inset-0 z-50 drawer-backdrop bg-black/75 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="calendar-modal-title">
+    <div class="mobile-sheet-panel bg-[#0e091a] border border-[#2d2147] rounded-2xl max-w-7xl w-full max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+      <div class="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-3.5 border-b border-[#2d2147] bg-[#130d21] shrink-0">
         <div class="flex items-center space-x-2.5">
           <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/>
@@ -1364,13 +1584,13 @@
         <button
           id="btn-close-calendar-modal"
           type="button"
-          class="px-2.5 py-1 rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-300 hover:text-white border border-[#2d2147] text-xs font-semibold transition"
+          class="min-w-[44px] min-h-[44px] sm:min-w-0 sm:min-h-0 px-2.5 py-1 rounded-xl sm:rounded-lg bg-[#1b132e] hover:bg-[#2d2147] text-zinc-300 hover:text-white border border-[#2d2147] text-xs font-semibold flex items-center justify-center transition"
           aria-label="Close Calendar Modal"
         >
           ✕
         </button>
       </div>
-      <div class="p-4 sm:p-6 overflow-y-auto flex-1 space-y-4">
+      <div class="p-3.5 sm:p-6 overflow-y-auto flex-1 space-y-4">
         <div id="calendar-modal-body" class="space-y-4">
           <!-- Dynamically populated by calendar.js -->
         </div>

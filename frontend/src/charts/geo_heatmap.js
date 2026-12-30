@@ -1583,6 +1583,49 @@ export async function renderExploreHeatmapView(rollup, options = {}) {
     exploreMap.on('click', (ev) => handleActivityOrMapClick(L, ev, null));
     exploreMap.on('contextmenu', (ev) => handleMapContextMenu(L, ev));
     exploreMap.on('zoomend moveend', () => renderUnvisitedNeighborTiles(L));
+
+    // Mobile long-press (~550ms without drag) to scout coordinates & explorer tile
+    if (mapEl && typeof mapEl.addEventListener === 'function' && typeof exploreMap.mouseEventToLatLng === 'function') {
+      let lpTimer = null;
+      let lpStart = null;
+      const cancelLongPress = () => {
+        if (lpTimer) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+        lpStart = null;
+      };
+      mapEl.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+          cancelLongPress();
+          return;
+        }
+        const t = e.touches[0];
+        lpStart = { x: t.clientX, y: t.clientY };
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          if (!exploreMap || !lpStart) return;
+          try {
+            const latlng = exploreMap.mouseEventToLatLng({ clientX: lpStart.x, clientY: lpStart.y });
+            if (latlng) handleMapContextMenu(L, { latlng });
+          } catch {
+            // ignore
+          }
+        }, 550);
+      }, { passive: true });
+      mapEl.addEventListener('touchmove', (e) => {
+        if (!lpStart || !e.touches || e.touches.length !== 1) {
+          cancelLongPress();
+          return;
+        }
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - lpStart.x, t.clientY - lpStart.y) > 10) {
+          cancelLongPress();
+        }
+      }, { passive: true });
+      mapEl.addEventListener('touchend', cancelLongPress, { passive: true });
+      mapEl.addEventListener('touchcancel', cancelLongPress, { passive: true });
+    }
   }
 
   renderFilteredTracksAndTiles(L, true);

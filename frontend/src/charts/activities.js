@@ -501,6 +501,10 @@ export function applyFiltersAndRender() {
   });
 
   tbody.innerHTML = '';
+  const mobileList = document.getElementById('activities-mobile-list');
+  if (mobileList) {
+    mobileList.innerHTML = '';
+  }
 
   const isNodeTestEnv = typeof process !== 'undefined' && Boolean(process.versions && process.versions.node);
   const effectivePageSize = isNodeTestEnv ? Math.max(1000, currentPageSize) : currentPageSize;
@@ -535,6 +539,13 @@ export function applyFiltersAndRender() {
       </td>
     `;
     tbody.appendChild(emptyRow);
+    if (mobileList) {
+      mobileList.innerHTML = `
+        <div class="text-center py-8 px-4 text-xs text-zinc-500">
+          No activities found matching criteria.
+        </div>
+      `;
+    }
     return;
   }
 
@@ -578,16 +589,16 @@ export function applyFiltersAndRender() {
     const tssStr = act.tss || act.training_stress_score ? Math.round(act.tss || act.training_stress_score) : '-';
 
     row.innerHTML = `
-      <td class="py-3 px-4 font-mono text-xs text-zinc-400 tabular-nums">${escapeHtml(dateStr)}</td>
-      <td class="py-3 px-4">
+      <td class="py-3 px-4 font-mono text-xs text-zinc-400 tabular-nums whitespace-nowrap">${escapeHtml(dateStr)}</td>
+      <td class="py-3 px-4 whitespace-nowrap">
         <span class="px-2 py-0.5 rounded text-xs font-semibold ${sportBadgeClass}">${escapeHtml(sportLabel)}</span>
       </td>
       <td class="py-3 px-4 font-medium text-zinc-200">${escapeHtml(act.title || 'Workout')}</td>
-      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">${escapeHtml(distStr)}</td>
-      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums">${escapeHtml(durStr)}</td>
-      <td class="py-3 px-4 text-right font-mono text-rose-400 tabular-nums">${escapeHtml(hrStr)}</td>
-      <td class="py-3 px-4 text-right font-mono text-zinc-400 tabular-nums">${escapeHtml(elevStr)}</td>
-      <td class="py-3 px-4 text-right font-mono text-amber-400 tabular-nums">${escapeHtml(tssStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums whitespace-nowrap">${escapeHtml(distStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums whitespace-nowrap">${escapeHtml(durStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-rose-400 tabular-nums whitespace-nowrap">${escapeHtml(hrStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-zinc-400 tabular-nums whitespace-nowrap">${escapeHtml(elevStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-amber-400 tabular-nums whitespace-nowrap">${escapeHtml(tssStr)}</td>
     `;
 
     row.addEventListener('click', () => {
@@ -595,6 +606,46 @@ export function applyFiltersAndRender() {
     });
 
     tbody.appendChild(row);
+
+    if (mobileList) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'w-full text-left p-3.5 active:bg-[#1b132e] transition-colors flex flex-col gap-2';
+      const metaChips = [];
+      if (!isStrength && distStr !== '-' && distStr !== '—') {
+        metaChips.push(`<span class="font-mono font-semibold text-white">${escapeHtml(distStr)}</span>`);
+      }
+      if (durStr && durStr !== '0m') {
+        metaChips.push(`<span class="font-mono text-zinc-300">${escapeHtml(durStr)}</span>`);
+      }
+      if (!isStrength && elevStr !== '-' && elevStr !== '—') {
+        metaChips.push(`<span class="font-mono text-emerald-300">${escapeHtml(elevStr)}</span>`);
+      }
+      if (hrStr !== '-') {
+        metaChips.push(`<span class="font-mono text-rose-400">${escapeHtml(hrStr)}</span>`);
+      }
+      if (tssStr !== '-') {
+        metaChips.push(`<span class="font-mono text-amber-400">${escapeHtml(String(tssStr))} TSS</span>`);
+      }
+
+      card.innerHTML = `
+        <div class="flex items-center justify-between gap-2">
+          <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${sportBadgeClass}">${escapeHtml(sportLabel)}</span>
+          <span class="font-mono text-[11px] text-zinc-400 tabular-nums">${escapeHtml(dateStr)}</span>
+        </div>
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-sm font-semibold text-white truncate">${escapeHtml(act.title || 'Workout')}</span>
+          <span class="text-zinc-500 text-sm shrink-0">›</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums">
+          ${metaChips.join('<span class="text-zinc-700">·</span>')}
+        </div>
+      `;
+      card.addEventListener('click', () => {
+        openActivityDrawer(act, currentUnit);
+      });
+      mobileList.appendChild(card);
+    }
   });
 }
 
@@ -2405,9 +2456,9 @@ export function renderTodayActivityBanner(activities, unit = 'km') {
     }
 
     const metricsHtml = metrics.map(m => `
-      <div>
-        <div class="text-lg sm:text-xl font-bold font-mono text-purple-50 tabular-nums leading-tight">${escapeHtml(m.value)}</div>
-        <div class="text-[11px] text-purple-300/65 mt-0.5">${escapeHtml(m.label)}</div>
+      <div class="bg-[#0b0714]/60 sm:bg-transparent border border-[#2d2147]/70 sm:border-0 rounded-xl sm:rounded-none px-3 py-2 sm:p-0">
+        <div class="text-base sm:text-xl font-bold font-mono text-purple-50 tabular-nums leading-tight">${escapeHtml(m.value)}</div>
+        <div class="text-[10px] sm:text-[11px] text-purple-300/65 mt-0.5">${escapeHtml(m.label)}</div>
       </div>
     `).join('');
 
@@ -2459,10 +2510,10 @@ export function renderTodayActivityBanner(activities, unit = 'km') {
       : 'text-purple-300 border-purple-500/35 bg-purple-500/15';
 
     return `
-      <div data-today-act-idx="${idx}" role="button" tabindex="0" class="bg-[#130d21] border border-[#2d2147] hover:border-purple-500/60 rounded-2xl p-5 transition-card cursor-pointer shadow-lg shadow-purple-950/20">
+      <div data-today-act-idx="${idx}" role="button" tabindex="0" class="bg-[#130d21] border border-[#2d2147] hover:border-purple-500/60 rounded-2xl p-4 sm:p-5 transition-card cursor-pointer shadow-lg shadow-purple-950/20">
         <div class="flex items-center justify-between gap-4">
-          <div class="min-w-0 flex-1 space-y-3">
-            <div class="flex flex-wrap items-center gap-2 text-xs text-purple-300/80">
+          <div class="min-w-0 flex-1 space-y-2.5 sm:space-y-3">
+            <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-purple-300/80">
               <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${statusBadgeClasses}">
                 ${statusBadgeText}
               </span>
@@ -2470,15 +2521,15 @@ export function renderTodayActivityBanner(activities, unit = 'km') {
                 ${sportInfo.iconSvg}
                 <span>${escapeHtml(sportInfo.label)}</span>
               </span>
-              <span class="text-purple-400/60">•</span>
+              <span class="hidden sm:inline text-purple-400/60">•</span>
               <span class="font-mono text-[11px] text-purple-300/70">${escapeHtml(timeLabel)}</span>
             </div>
 
-            <div class="text-lg sm:text-xl font-semibold text-white tracking-tight truncate">
+            <div class="text-base sm:text-xl font-semibold text-white tracking-tight truncate">
               ${escapeHtml(act.title || `${sportInfo.label} Session`)}
             </div>
 
-            <div class="flex flex-wrap items-center gap-x-7 gap-y-2 pt-1">
+            <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-x-7 sm:gap-y-2 pt-1">
               ${metricsHtml}
             </div>
           </div>
@@ -2492,19 +2543,19 @@ export function renderTodayActivityBanner(activities, unit = 'km') {
   container.classList.remove('hidden');
   container.innerHTML = `
     <div class="space-y-3">
-      <div class="flex items-center justify-between pb-2 border-b border-[#2d2147]">
-        <div class="flex items-center space-x-2.5">
-          <h2 class="text-base font-semibold text-white tracking-tight">Today's Activities</h2>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${hasToday ? 'text-emerald-300 border-emerald-500/35 bg-emerald-500/15' : 'text-purple-300 border-purple-500/35 bg-purple-500/15'}">
-            ${hasToday ? `${todaysActs.length} TODAY` : 'LATEST ACTIVITY'}
+      <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#2d2147]">
+        <div class="flex items-center space-x-2 min-w-0">
+          <h2 class="text-sm sm:text-base font-semibold text-white tracking-tight truncate">Today's Activities</h2>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border whitespace-nowrap shrink-0 ${hasToday ? 'text-emerald-300 border-emerald-500/35 bg-emerald-500/15' : 'text-purple-300 border-purple-500/35 bg-purple-500/15'}">
+            ${hasToday ? `${todaysActs.length} TODAY` : 'LATEST'}
           </span>
         </div>
-        <div class="flex items-center space-x-2.5">
+        <div class="flex items-center space-x-2 shrink-0">
           ${!hasToday ? '<span class="hidden sm:inline text-[11px] text-zinc-400">No activities recorded today yet</span>' : ''}
           <button
             type="button"
             data-open-calendar="true"
-            class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 transition"
+            class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-purple-500/15 hover:bg-purple-500/25 text-purple-300 border border-purple-500/30 whitespace-nowrap transition"
           >
             View Calendar
           </button>

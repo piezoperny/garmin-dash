@@ -513,11 +513,30 @@ export class Chart {
     // Apply interactive X pan and scale if active
     const xZoom = Math.max(0.25, Math.min(10, this._view?.xZoom || 1));
     const xPan = this._view?.xPan || 0;
-    const baseStep = chartW / Math.max(1, labels.length);
-    const xStep = baseStep * xZoom;
-    const totalZoomedW = xStep * labels.length;
-    const xOrigin = padding.left + (chartW - totalZoomedW) / 2 + xPan;
-    const getX = (idx) => xOrigin + (idx + 0.5) * xStep;
+    const xScaleCfg = this.options.scales?.x || {};
+    const isLogX = xScaleCfg.type === 'logarithmic' && Array.isArray(xScaleCfg.values) && xScaleCfg.values.length === labels.length && labels.length > 1;
+    let getX;
+    let xStep = (chartW / Math.max(1, labels.length)) * xZoom;
+    if (isLogX) {
+      const logVals = xScaleCfg.values.map(v => Math.log10(Math.max(1e-6, Number(v) || 1)));
+      const minLog = Math.min(...logVals);
+      const maxLog = Math.max(...logVals);
+      const logSpan = (maxLog - minLog) || 1;
+      const inset = Math.min(16, chartW * 0.04);
+      const baseUsableW = Math.max(20, chartW - 2 * inset);
+      const usableW = baseUsableW * xZoom;
+      const logOrigin = padding.left + inset + (baseUsableW - usableW) / 2 + xPan;
+      getX = (idx) => {
+        const lv = logVals[idx] ?? minLog;
+        return logOrigin + ((lv - minLog) / logSpan) * usableW;
+      };
+    } else {
+      const baseStep = chartW / Math.max(1, labels.length);
+      xStep = baseStep * xZoom;
+      const totalZoomedW = xStep * labels.length;
+      const xOrigin = padding.left + (chartW - totalZoomedW) / 2 + xPan;
+      getX = (idx) => xOrigin + (idx + 0.5) * xStep;
+    }
 
     // Y Gridlines and Ticks
     const steps = 4;
@@ -851,7 +870,13 @@ export class Chart {
             }
             ctx.strokeStyle = color;
             ctx.lineWidth = ds.borderWidth || 2;
+            if (Array.isArray(ds.borderDash) && typeof ctx.setLineDash === 'function') {
+              ctx.setLineDash(ds.borderDash);
+            }
             ctx.stroke();
+            if (Array.isArray(ds.borderDash) && typeof ctx.setLineDash === 'function') {
+              ctx.setLineDash([]);
+            }
           }
 
           // Draw point dots (auto-scale down on dense series like 1Y so trend lines stay legible)

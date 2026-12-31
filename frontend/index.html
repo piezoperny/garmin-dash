@@ -441,7 +441,7 @@
       <section id="physiological-distribution-section" class="space-y-4">
         <div>
           <h2 class="text-base font-semibold text-white tracking-tight">Physiological Distribution</h2>
-          <p class="text-xs text-zinc-400">Heart rate, cycling power, hiking pace zones, and threshold trends</p>
+          <p class="text-xs text-zinc-400">Heart rate, cycling power zones, power curve, and threshold trends</p>
         </div>
 
         <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6">
@@ -467,24 +467,48 @@
             </div>
           </div>
 
-          <!-- Pace / Grade Zones -->
-          <div id="card-pace-zone" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
-            <div class="mb-3">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Hiking Pace & Grade Zones</h3>
-              <p class="text-[11px] text-zinc-400">Speed & Vertical Distribution</p>
+          <!-- Cycling Power Curve (Mean Maximal Power vs Duration) -->
+          <div id="card-power-curve" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
+            <div class="mb-3 flex flex-wrap items-start justify-between gap-2">
+              <div>
+                <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Cycling Power Curve</h3>
+                <p id="power-curve-subtitle" class="text-[11px] text-zinc-400">Mean Maximal Power • All-Time vs Last 90d</p>
+              </div>
+              <div id="power-curve-window-controls" class="inline-flex items-center rounded-lg bg-[#0d0818] border border-[#2d2147] p-0.5 text-[10px] font-medium">
+                <button type="button" data-power-curve-window="30d" class="px-2 py-0.5 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors">30d</button>
+                <button type="button" data-power-curve-window="90d" class="px-2 py-0.5 rounded-md bg-violet-500/25 text-violet-200 border border-violet-500/40 transition-colors">90d</button>
+                <button type="button" data-power-curve-window="1y" class="px-2 py-0.5 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors">1y</button>
+              </div>
             </div>
             <div class="flex-1 min-h-[250px] sm:min-h-[260px] max-h-[280px] relative">
-              <canvas id="pace-zone-chart" class="w-full h-full block"></canvas>
+              <canvas id="power-curve-chart" class="w-full h-full block"></canvas>
             </div>
           </div>
 
           <!-- Threshold Progression Trends -->
           <div id="card-threshold-trends" class="bg-[#130d21] border border-[#2d2147] rounded-xl p-4 sm:p-5 flex flex-col">
-            <div class="mb-3">
-              <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Threshold Performance Trends</h3>
-              <p class="text-[11px] text-zinc-400">VO2max • Cycling FTP • LTHR Progression</p>
+            <div class="mb-2.5 space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div>
+                  <h3 class="text-xs font-semibold uppercase tracking-wider text-zinc-300">Threshold Performance Trends</h3>
+                  <p id="threshold-trends-subtitle" class="text-[11px] text-zinc-400">Running &amp; Cycling VO2max Progression</p>
+                </div>
+                <span id="threshold-trends-badge" class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold bg-[#1b132e] border border-[#2d2147] text-emerald-300">--</span>
+              </div>
+              <div class="flex flex-wrap items-center justify-between gap-1.5">
+                <div id="threshold-metric-controls" class="inline-flex items-center rounded-lg bg-[#0d0818] border border-[#2d2147] p-0.5 text-[10px] font-medium">
+                  <button type="button" data-threshold-metric="vo2max" class="px-2 py-0.5 rounded-md bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition-colors">VO2max</button>
+                  <button type="button" data-threshold-metric="ftp" class="px-2 py-0.5 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors">Cycling FTP</button>
+                  <button type="button" data-threshold-metric="lthr" class="px-2 py-0.5 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors">LTHR</button>
+                </div>
+                <div id="threshold-range-controls" class="inline-flex items-center rounded-lg bg-[#0d0818] border border-[#2d2147] p-0.5 text-[10px] font-medium">
+                  <button type="button" data-threshold-range="90d" class="px-1.5 py-0.5 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors">90d</button>
+                  <button type="button" data-threshold-range="1y" class="px-1.5 py-0.5 rounded-md text-zinc-400 hover:text-zinc-200 transition-colors">1y</button>
+                  <button type="button" data-threshold-range="all" class="px-1.5 py-0.5 rounded-md bg-violet-500/25 text-violet-200 border border-violet-500/40 transition-colors">All</button>
+                </div>
+              </div>
             </div>
-            <div class="flex-1 min-h-[250px] sm:min-h-[260px] max-h-[280px] relative">
+            <div class="flex-1 min-h-[230px] sm:min-h-[240px] max-h-[260px] relative">
               <canvas id="threshold-trends-chart" class="w-full h-full block"></canvas>
             </div>
           </div>
@@ -1236,8 +1260,8 @@
             <span class="text-zinc-200">Cycling Power Zones (FTP)</span>
           </label>
           <label class="flex items-center space-x-2.5 p-2 rounded-lg bg-[#1b132e]/60 border border-[#2d2147] cursor-pointer">
-            <input type="checkbox" data-card-target="card-pace-zone" checked class="rounded border-zinc-700 bg-zinc-900 text-emerald-500" />
-            <span class="text-zinc-200">Hiking Pace & Grade Zones</span>
+            <input type="checkbox" data-card-target="card-power-curve" checked class="rounded border-zinc-700 bg-zinc-900 text-emerald-500" />
+            <span class="text-zinc-200">Cycling Power Curve</span>
           </label>
           <label class="flex items-center space-x-2.5 p-2 rounded-lg bg-[#1b132e]/60 border border-[#2d2147] cursor-pointer">
             <input type="checkbox" data-card-target="card-threshold-trends" checked class="rounded border-zinc-700 bg-zinc-900 text-emerald-500" />

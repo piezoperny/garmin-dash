@@ -717,7 +717,7 @@ async function runEnhancementsE2ESuite() {
   await test('Tier 1', 'M5', 'E2E-T1-M5-03', 'frontend/index.html & dist/index.html use purple favicon/badges and preserve 12 root IDs', async () => {
     const mandatoryIds = [
       'passphrase-modal', 'dashboard-main', 'weekly-volume-chart', 'training-load-chart',
-      'hr-zone-chart', 'power-zone-chart', 'pace-zone-chart', 'threshold-trends-chart',
+      'hr-zone-chart', 'power-zone-chart', 'power-curve-chart', 'threshold-trends-chart',
       'activities-table-body', 'activity-drawer', 'dashboard-content', 'activity-table',
       'metric-trend-modal'
     ];

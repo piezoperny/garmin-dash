@@ -866,10 +866,10 @@ function createHeadlessEnv(options = {}) {
   }
 
   // Endurance & Physiological charts
-  for (const cardId of ['card-weekly-volume', 'card-training-load', 'card-hr-zone', 'card-power-zone', 'card-pace-zone', 'card-threshold-trends', 'card-backup-vault']) {
+  for (const cardId of ['card-weekly-volume', 'card-training-load', 'card-hr-zone', 'card-power-zone', 'card-power-curve', 'card-threshold-trends', 'card-backup-vault']) {
     reg('div', cardId, '', dashMain);
   }
-  for (const canvasId of ['weekly-volume-chart', 'training-load-chart', 'hr-zone-chart', 'power-zone-chart', 'pace-zone-chart', 'threshold-trends-chart']) {
+  for (const canvasId of ['weekly-volume-chart', 'training-load-chart', 'hr-zone-chart', 'power-zone-chart', 'power-curve-chart', 'threshold-trends-chart']) {
     const parent = reg('div', `${canvasId}-wrap`, '', dashMain);
     reg('canvas', canvasId, '', parent);
   }
@@ -915,7 +915,7 @@ function createHeadlessEnv(options = {}) {
   reg('input', 'input-custom-max-hr', '', custModal);
   reg('input', 'input-custom-lthr', '', custModal);
   reg('input', 'input-custom-ftp', '', custModal);
-  for (const cardId of ['card-weekly-volume', 'card-training-load', 'card-hr-zone', 'card-power-zone', 'card-pace-zone', 'card-threshold-trends', 'card-backup-vault']) {
+  for (const cardId of ['card-weekly-volume', 'card-training-load', 'card-hr-zone', 'card-power-zone', 'card-power-curve', 'card-threshold-trends', 'card-backup-vault']) {
     const cb = reg('input', `cb-${cardId}`, '', custModal);
     cb.checked = true;
     cb.setAttribute('data-card-target', cardId);

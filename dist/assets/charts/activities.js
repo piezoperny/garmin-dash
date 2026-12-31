@@ -1,111 +1,2557 @@
-import{formatDuration as it}from"./endurance.js";import{renderRouteMap as rt,destroyRouteMap as ut,updateScrubberMarker as ht,clearScrubberMarker as gt,decodePolyline as ot,invalidateMapSize as Be}from"./route_map.js";import{decryptWithRawKey as je}from"../crypto.js";import{getStoredKey as Ve}from"../session.js";let de=null,fe=null,Ge=null,ge=[],Le=[],Ie="all",Ke="",$e="date-desc",ye="km",J=1,Ue=15,te=null,Ce=!1,lt=0;const yt=50,vt=2,Re=new Map,_e=new Map,He=new Map;let we={},Xe={},Ye=null;function at(e,t){if(!e.has(t))return;const s=e.get(t);return e.delete(t),e.set(t,s),s}function ct(e,t,s,n){for(e.has(t)&&e.delete(t);e.size>=n;){const r=e.keys().next().value;e.delete(r)}e.set(t,s)}function Lt(e,t=null){we=e&&typeof e=="object"?e:{};const s=t?.stream_pack_keys??e?.stream_pack_keys??null;Xe=s&&typeof s=="object"?s:{},Ye=t?.aad_version??e?.aad_version??null??null}function It(){Re.clear(),He.clear(),_e.clear(),we={},Xe={},Ye=null,ge=[],Le=[],te=null}function B(e){return e==null?"":String(e).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;").replace(/'/g,"&#39;")}function xt(e,t){!e||!t||typeof t!="object"||(t.gps_track&&(e.gps_track=t.gps_track),t.telemetry_stream&&(e.telemetry_stream=t.telemetry_stream),Array.isArray(t.splits)&&t.splits.length>0&&(e.splits=t.splits),Array.isArray(t.laps)&&t.laps.length>0&&(e.laps=t.laps),t.hr_zones&&Object.keys(t.hr_zones).length>0&&(e.hr_zones=t.hr_zones),!e.summary_polyline&&t.gps_track&&typeof t.gps_track=="object"&&(e.summary_polyline=t.gps_track.polyline||t.gps_track.encoded_polyline||null),e._streamsLoaded=!0,e._streamsLoading=!1)}function Me(e,t,s=null){const n=String(e),r=new Set,o=[s,...ge||[],...Le||[]];for(const a of o)!a||typeof a!="object"||r.has(a)||(r.add(a),(a===s||String(a.id)===n)&&(t?xt(a,t):a._streamsLoading=!1))}async function bt(e){const t=we&&we[e];if(t&&typeof t.year=="string"&&Number.isFinite(t.offset)&&Number.isFinite(t.length)&&t.length>=44){const r=`./streams/streams_${encodeURIComponent(t.year)}.pack`;if(He.has(r))return at(He,r).subarray(t.offset,t.offset+t.length);const o=t.offset+t.length-1,a=await fetch(r,{headers:{Range:`bytes=${t.offset}-${o}`}});if(a&&a.ok){const u=await a.arrayBuffer(),b=new Uint8Array(u);if(a.status===206||b.byteLength===t.length)return b;if(b.byteLength>=t.offset+t.length)return ct(He,r,b,vt),b.subarray(t.offset,t.offset+t.length)}}const s=await fetch(`./streams/${encodeURIComponent(e)}.enc`);if(!s||!s.ok)return null;const n=await s.arrayBuffer();return new Uint8Array(n)}async function dt(e,t=null){if(e==null||e==="")return null;const s=String(e),n=Ve();if(!n||typeof fetch!="function")return t&&typeof t=="object"&&(t._streamsLoading=!1),null;const r=`${n}::${s}`;if(Re.has(r)){const a=at(Re,r);return Me(s,a,t),a}if(_e.has(r)){const a=await _e.get(r);return a?Me(s,a,t):t&&typeof t=="object"&&(t._streamsLoading=!1),a}t&&typeof t=="object"&&(t._streamsLoading=!0);const o=(async()=>{try{const a=await bt(s);if(!a||a.byteLength<44)return Me(s,null,t),null;const u=we&&we[s],b=u?.dek||u?.key||u?.year&&Xe[u.year]||null,v=u?.aad_version??Ye,A=v!=null&&u?.year!=null?`garmin-dash:v${v}:stream:${u.year}:${s}`:null;let d=null;if(b||A)try{d=await je(n,a,{...b?{dek:b}:{},...A?{aad_version:v,aad:A}:{}})}catch{d=await je(n,a)}else d=await je(n,a);return!d||typeof d!="object"?(Me(s,null,t),null):(ct(Re,r,d,yt),Me(s,d,t),d)}catch{return Me(s,null,t),null}finally{_e.delete(r)}})();return _e.set(r,o),o}const se={elevation:!0,hr:!0,pace:!0,cadence:!0};function ft(e){const t=(e?.sport||"").toLowerCase(),s=t==="strength"||t==="weights",n=s||["cardio","stair_stepper","indoor_cycling","elliptical"].includes(t),r=Number(e?.elevation_gain_meters||0),o=!!(e?.telemetry_stream?.elevation&&e.telemetry_stream.elevation.some(d=>typeof d=="number"&&d>0)),a=!!(e?.gps_track?.points&&e.gps_track.points.some(d=>typeof d[2]=="number"&&d[2]>0)),u=!n&&(r>0||o||a),b=!!(e?.avg_hr&&e.avg_hr>0||e?.telemetry_stream?.hr&&e.telemetry_stream.hr.some(d=>d>0)||Array.isArray(e?.splits)&&e.splits.some(d=>d.avg_hr>0)),v=!s&&!!(e?.distance_meters&&e.distance_meters>0||e?.telemetry_stream?.speed&&e.telemetry_stream.speed.some(d=>d>0)||Array.isArray(e?.splits)&&e.splits.some(d=>d.speed_mps>0)),A=!s&&!!(e?.avg_cadence&&e.avg_cadence>0||e?.telemetry_stream?.cadence&&e.telemetry_stream.cadence.some(d=>d>0)||Array.isArray(e?.splits)&&e.splits.some(d=>d.avg_cadence>0));se.elevation=!!u,se.hr=!!b,se.pace=!!v,se.cadence=!!A}function qe(e){const t=Math.round(Number(e)||0);if(t<=0)return"00:00";const s=Math.floor(t/3600),n=Math.floor(t%3600/60),r=t%60;return s>0?`${s}:${n.toString().padStart(2,"0")}:${r.toString().padStart(2,"0")}`:`${n.toString().padStart(2,"0")}:${r.toString().padStart(2,"0")}`}function Pe(e,t="km"){const s=Number(e);return isNaN(s)||s<=0?"-":t==="mi"?`${(s*2.236936).toFixed(1)} mph`:`${(s*3.6).toFixed(1)} km/h`}function Fe(e,t="km"){if(!e||e<=0)return"-";const s=t==="mi"?e*1.609344:e;let n=Math.floor(s/60),r=Math.round(s%60);return r===60&&(n+=1,r=0),`${n}:${r.toString().padStart(2,"0")}/${t}`}function ve(e,t="km"){if(!e||e<=0)return"-";const s=e/1e3;return t==="mi"?`${(s*.621371).toFixed(2)} mi`:`${s.toFixed(2)} km`}function De(e,t="km"){if(e==null)return"-";const s=Number(e);if(isNaN(s))return"-";const n=t==="mi",r=Math.round(n?s*3.28084:s),o=n?"ft":"m";return`${r>0?"+":""}${r} ${o}`}function Oe(e){if(!e)return"-";try{const t=new Date(e);return isNaN(t.getTime())?String(e).split("T")[0]||"-":t.toLocaleDateString(void 0,{month:"short",day:"numeric",year:"numeric"})}catch{return String(e).split("T")[0]||"-"}}function Rt(e,t="km"){ge=Array.isArray(e)?e.filter(s=>{if(!s||typeof s!="object")return!1;if(s._sortTs===void 0){const n=Date.parse(s.date||s.start_time||"");s._sortTs=Number.isFinite(n)?n:0}return!0}):[],ye=t,J=1,xe()}function xe(){const e=document.getElementById("activity-table");if(!e)return;const t=(e?e.querySelector("tbody"):null)||document.getElementById("activities-table-body");if(!t)return;let s=(Array.isArray(ge)?ge:[]).filter(h=>h&&typeof h=="object");if(Ie&&Ie!=="all"){const h=Ie.toLowerCase();s=s.filter(c=>{const g=(c.sport||"").toLowerCase();return h==="hiking"||h==="hike"?g==="hiking"||g==="hike":h==="running"||h==="run"?g==="running"||g==="run":h==="walking"||h==="walk"?g==="walking"||g==="walk":h==="weights"||h==="strength"?g==="strength"||g==="weights":h==="cycling"||h==="cycle"?g==="cycling"||g==="cycle":g===h})}if(Ke.trim()){const h=Ke.toLowerCase().trim();s=s.filter(c=>{const g=(c.title||"").toLowerCase(),N=(c.sport||"").toLowerCase(),M=(c.date||c.start_time||"").toLowerCase();return g.includes(h)||N.includes(h)||M.includes(h)})}for(const h of s)if(h._sortTs===void 0){const c=Date.parse(h.date||h.start_time||"");h._sortTs=Number.isFinite(c)?c:0}s.sort((h,c)=>$e==="date-desc"?c._sortTs-h._sortTs:$e==="date-asc"?h._sortTs-c._sortTs:$e==="dist-desc"?(c.distance_meters||0)-(h.distance_meters||0):$e==="time-desc"?(c.moving_time_seconds||c.duration_seconds||0)-(h.moving_time_seconds||h.duration_seconds||0):0),t.innerHTML="";const n=document.getElementById("activities-mobile-list");n&&(n.innerHTML="");const o=typeof process<"u"&&!!(process.versions&&process.versions.node)?Math.max(1e3,Ue):Ue,a=Math.max(1,Math.ceil(s.length/o));J>a&&(J=a),J<1&&(J=1);const u=(J-1)*o,b=Math.min(s.length,u+o),v=document.getElementById("activity-pagination-summary"),A=document.getElementById("activity-page-indicator"),d=document.getElementById("activity-page-prev"),E=document.getElementById("activity-page-next");if(v&&(v.textContent=s.length===0?"Showing 0 of 0 activities":`Showing ${u+1}\u2013${b} of ${s.length} activities`),A&&(A.textContent=`Page ${J} of ${a}`),d&&(d.disabled=J<=1),E&&(E.disabled=J>=a),s.length===0){const h=document.createElement("tr");h.innerHTML=`
+/**
+ * frontend/src/charts/activities.js
+ * 
+ * Activity Drill-Down & Inspection
+ * - Filterable & Searchable Activity Table (#activity-table, #activities-table-body)
+ * - Sport toggles: All · Cycling · Hiking · Weights
+ * - Interactive Split & Lap Breakdown Drawer (#activity-drawer)
+ *   tailored for Weights (duration & HR profile only, no distance/tonnage),
+ *   Cycling (cadence in rpm, distance, elevation), and Hiking (cadence in spm, ascent, splits)
+ */
+
+import { formatDuration } from './endurance.js';
+import {
+  renderRouteMap,
+  destroyRouteMap,
+  updateScrubberMarker,
+  clearScrubberMarker,
+  decodePolyline,
+  invalidateMapSize
+} from './route_map.js';
+import { decryptWithRawKey } from '../crypto.js';
+import { getStoredKey } from '../session.js';
+
+let profileChartInstance = null;
+let profileResizeObserver = null;
+let profileResizeObserverTarget = null;
+let currentActivities = [];
+let currentTodayActivities = [];
+let currentFilter = 'all';
+let currentSearch = '';
+let currentSort = 'date-desc';
+let currentUnit = 'km';
+let currentPage = 1;
+let currentPageSize = 15;
+let currentSelectedActivity = null;
+let isDrawerExpanded = false;
+let bannerRenderGeneration = 0;
+
+const SHARD_CACHE_MAX = 50;
+const PACK_CACHE_MAX = 2;
+const shardCache = new Map();
+const inFlightShards = new Map();
+const packFileCache = new Map();
+let streamPackIndex = {};
+let streamPackKeys = {};
+let streamAadVersion = null;
+
+function lruGet(map, key) {
+  if (!map.has(key)) return undefined;
+  const val = map.get(key);
+  map.delete(key);
+  map.set(key, val);
+  return val;
+}
+
+function lruSet(map, key, val, maxEntries) {
+  if (map.has(key)) {
+    map.delete(key);
+  }
+  while (map.size >= maxEntries) {
+    const oldestKey = map.keys().next().value;
+    map.delete(oldestKey);
+  }
+  map.set(key, val);
+}
+
+export function setStreamPackIndex(indexObj, options = null) {
+  streamPackIndex = indexObj && typeof indexObj === 'object' ? indexObj : {};
+  const keys = options?.stream_pack_keys ?? indexObj?.stream_pack_keys ?? null;
+  streamPackKeys = keys && typeof keys === 'object' ? keys : {};
+  const aadVer = options?.aad_version ?? indexObj?.aad_version ?? null;
+  streamAadVersion = aadVer ?? null;
+}
+
+export function clearActivityCaches() {
+  shardCache.clear();
+  packFileCache.clear();
+  inFlightShards.clear();
+  streamPackIndex = {};
+  streamPackKeys = {};
+  streamAadVersion = null;
+  currentActivities = [];
+  currentTodayActivities = [];
+  currentSelectedActivity = null;
+}
+
+export function escapeHtml(str) {
+  if (str === null || str === undefined) return '';
+  return String(str)
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function applyShardToActivity(act, shard) {
+  if (!act || !shard || typeof shard !== 'object') return;
+  if (shard.gps_track) act.gps_track = shard.gps_track;
+  if (shard.telemetry_stream) act.telemetry_stream = shard.telemetry_stream;
+  if (Array.isArray(shard.splits) && shard.splits.length > 0) act.splits = shard.splits;
+  if (Array.isArray(shard.laps) && shard.laps.length > 0) act.laps = shard.laps;
+  if (shard.hr_zones && Object.keys(shard.hr_zones).length > 0) act.hr_zones = shard.hr_zones;
+  if (!act.summary_polyline && shard.gps_track && typeof shard.gps_track === 'object') {
+    act.summary_polyline = shard.gps_track.polyline || shard.gps_track.encoded_polyline || null;
+  }
+  act._streamsLoaded = true;
+  act._streamsLoading = false;
+}
+
+function syncActivityShardState(actId, shard, targetAct = null) {
+  const idStr = String(actId);
+  const seen = new Set();
+  const candidates = [targetAct, ...(currentActivities || []), ...(currentTodayActivities || [])];
+  for (const item of candidates) {
+    if (!item || typeof item !== 'object' || seen.has(item)) continue;
+    seen.add(item);
+    if (item === targetAct || String(item.id) === idStr) {
+      if (shard) {
+        applyShardToActivity(item, shard);
+      } else {
+        item._streamsLoading = false;
+      }
+    }
+  }
+}
+
+async function fetchEncryptedShardBytes(idStr) {
+  const packEntry = streamPackIndex && streamPackIndex[idStr];
+  if (
+    packEntry &&
+    typeof packEntry.year === 'string' &&
+    Number.isFinite(packEntry.offset) &&
+    Number.isFinite(packEntry.length) &&
+    packEntry.length >= 44
+  ) {
+    const packUrl = `./streams/streams_${encodeURIComponent(packEntry.year)}.pack`;
+    if (packFileCache.has(packUrl)) {
+      const fullBytes = lruGet(packFileCache, packUrl);
+      return fullBytes.subarray(packEntry.offset, packEntry.offset + packEntry.length);
+    }
+
+    const endByte = packEntry.offset + packEntry.length - 1;
+    const res = await fetch(packUrl, {
+      headers: { Range: `bytes=${packEntry.offset}-${endByte}` }
+    });
+    if (res && res.ok) {
+      const buf = await res.arrayBuffer();
+      const bytes = new Uint8Array(buf);
+      if (res.status === 206 || bytes.byteLength === packEntry.length) {
+        return bytes;
+      }
+      // Server returned 200 OK (full packfile); cache with LRU eviction and slice
+      if (bytes.byteLength >= packEntry.offset + packEntry.length) {
+        lruSet(packFileCache, packUrl, bytes, PACK_CACHE_MAX);
+        return bytes.subarray(packEntry.offset, packEntry.offset + packEntry.length);
+      }
+    }
+  }
+
+  // Fallback to legacy per-activity shard
+  const res = await fetch(`./streams/${encodeURIComponent(idStr)}.enc`);
+  if (!res || !res.ok) return null;
+  const buf = await res.arrayBuffer();
+  return new Uint8Array(buf);
+}
+
+/**
+ * Fetches and decrypts a sharded activity stream payload (via yearly .pack Range request or legacy ./streams/<id>.enc).
+ * Resolves to null gracefully on missing key, network/404 failure, <44B wire, or decrypt error.
+ * @param {string|number} actId
+ * @param {object|null} targetAct
+ * @returns {Promise<object|null>}
+ */
+export async function loadActivityStreamShard(actId, targetAct = null) {
+  if (actId === null || actId === undefined || actId === '') return null;
+  const idStr = String(actId);
+  const rawKey = getStoredKey();
+  if (!rawKey || typeof fetch !== 'function') {
+    if (targetAct && typeof targetAct === 'object') {
+      targetAct._streamsLoading = false;
+    }
+    return null;
+  }
+
+  const cacheKey = `${rawKey}::${idStr}`;
+  if (shardCache.has(cacheKey)) {
+    const cached = lruGet(shardCache, cacheKey);
+    syncActivityShardState(idStr, cached, targetAct);
+    return cached;
+  }
+
+  if (inFlightShards.has(cacheKey)) {
+    const shard = await inFlightShards.get(cacheKey);
+    if (shard) {
+      syncActivityShardState(idStr, shard, targetAct);
+    } else if (targetAct && typeof targetAct === 'object') {
+      targetAct._streamsLoading = false;
+    }
+    return shard;
+  }
+
+  if (targetAct && typeof targetAct === 'object') {
+    targetAct._streamsLoading = true;
+  }
+
+  const promise = (async () => {
+    try {
+      const encBytes = await fetchEncryptedShardBytes(idStr);
+      if (!encBytes || encBytes.byteLength < 44) {
+        syncActivityShardState(idStr, null, targetAct);
+        return null;
+      }
+      const packEntry = streamPackIndex && streamPackIndex[idStr];
+      const dek = packEntry?.dek || packEntry?.key || (packEntry?.year && streamPackKeys[packEntry.year]) || null;
+      const aadVersion = packEntry?.aad_version ?? streamAadVersion;
+      const aadString = (aadVersion != null && packEntry?.year != null)
+        ? `garmin-dash:v${aadVersion}:stream:${packEntry.year}:${idStr}`
+        : null;
+      let shard = null;
+      if (dek || aadString) {
+        try {
+          shard = await decryptWithRawKey(rawKey, encBytes, {
+            ...(dek ? { dek } : {}),
+            ...(aadString ? { aad_version: aadVersion, aad: aadString } : {})
+          });
+        } catch (_aadErr) {
+          shard = await decryptWithRawKey(rawKey, encBytes);
+        }
+      } else {
+        shard = await decryptWithRawKey(rawKey, encBytes);
+      }
+      if (!shard || typeof shard !== 'object') {
+        syncActivityShardState(idStr, null, targetAct);
+        return null;
+      }
+      lruSet(shardCache, cacheKey, shard, SHARD_CACHE_MAX);
+      syncActivityShardState(idStr, shard, targetAct);
+      return shard;
+    } catch (_err) {
+      syncActivityShardState(idStr, null, targetAct);
+      return null;
+    } finally {
+      inFlightShards.delete(cacheKey);
+    }
+  })();
+
+  inFlightShards.set(cacheKey, promise);
+  return promise;
+}
+
+export const streamVisibility = {
+  elevation: true,
+  hr: true,
+  pace: true,
+  cadence: true
+};
+
+/**
+ * Resets stream visibility sensibly per activity type.
+ * Indoor/zero-elevation activities suppress elevation, etc.
+ * @param {object} act
+ */
+export function resetStreamVisibilityForActivity(act) {
+  const sport = (act?.sport || '').toLowerCase();
+  const isStrength = sport === 'strength' || sport === 'weights';
+  const isIndoor = isStrength || ['cardio', 'stair_stepper', 'indoor_cycling', 'elliptical'].includes(sport);
+  const elevGain = Number(act?.elevation_gain_meters || 0);
+  const hasElevStream = Boolean(
+    act?.telemetry_stream?.elevation &&
+    act.telemetry_stream.elevation.some(e => typeof e === 'number' && e > 0)
+  );
+  const hasGpsElev = Boolean(
+    act?.gps_track?.points &&
+    act.gps_track.points.some(p => typeof p[2] === 'number' && p[2] > 0)
+  );
+  const hasElev = !isIndoor && (elevGain > 0 || hasElevStream || hasGpsElev);
+
+  const hasHr = Boolean(
+    (act?.avg_hr && act.avg_hr > 0) ||
+    (act?.telemetry_stream?.hr && act.telemetry_stream.hr.some(h => h > 0)) ||
+    (Array.isArray(act?.splits) && act.splits.some(s => s.avg_hr > 0))
+  );
+
+  const hasSpeed = !isStrength && Boolean(
+    (act?.distance_meters && act.distance_meters > 0) ||
+    (act?.telemetry_stream?.speed && act.telemetry_stream.speed.some(s => s > 0)) ||
+    (Array.isArray(act?.splits) && act.splits.some(s => s.speed_mps > 0))
+  );
+
+  const hasCadence = !isStrength && Boolean(
+    (act?.avg_cadence && act.avg_cadence > 0) ||
+    (act?.telemetry_stream?.cadence && act.telemetry_stream.cadence.some(c => c > 0)) ||
+    (Array.isArray(act?.splits) && act.splits.some(s => s.avg_cadence > 0))
+  );
+
+  streamVisibility.elevation = Boolean(hasElev);
+  streamVisibility.hr = Boolean(hasHr);
+  streamVisibility.pace = Boolean(hasSpeed);
+  streamVisibility.cadence = Boolean(hasCadence);
+}
+
+/**
+ * Formats split duration seconds into "MM:SS" (or "H:MM:SS" if >= 1 hour).
+ * @param {number} totalSeconds
+ * @returns {string}
+ */
+export function formatSplitDuration(totalSeconds) {
+  const sec = Math.round(Number(totalSeconds) || 0);
+  if (sec <= 0) return '00:00';
+  const hours = Math.floor(sec / 3600);
+  const minutes = Math.floor((sec % 3600) / 60);
+  const seconds = sec % 60;
+  if (hours > 0) {
+    return `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+  }
+  return `${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+}
+
+/**
+ * Formats speed in km/h or mph.
+ * @param {number} speedMps - Speed in meters per second
+ * @param {string} unit - 'km' or 'mi'
+ * @returns {string}
+ */
+export function formatSpeed(speedMps, unit = 'km') {
+  const num = Number(speedMps);
+  if (isNaN(num) || num <= 0) return '-';
+  const isImperial = unit === 'mi';
+  if (isImperial) {
+    const mph = num * 2.236936;
+    return `${mph.toFixed(1)} mph`;
+  }
+  const kmh = num * 3.6;
+  return `${kmh.toFixed(1)} km/h`;
+}
+
+/**
+ * Formats pace seconds per km/mi into "M:SS /km" or "M:SS /mi".
+ * @param {number} secPerKm
+ * @param {string} unit
+ * @returns {string}
+ */
+export function formatPace(secPerKm, unit = 'km') {
+  if (!secPerKm || secPerKm <= 0) return '-';
+  const paceSec = unit === 'mi' ? secPerKm * 1.609344 : secPerKm;
+  let mins = Math.floor(paceSec / 60);
+  let secs = Math.round(paceSec % 60);
+  if (secs === 60) {
+    mins += 1;
+    secs = 0;
+  }
+  return `${mins}:${secs.toString().padStart(2, '0')}/${unit}`;
+}
+
+/**
+ * Formats distance with unit.
+ * @param {number} meters
+ * @param {string} unit
+ * @returns {string}
+ */
+export function formatDistance(meters, unit = 'km') {
+  if (!meters || meters <= 0) return '-';
+  const km = meters / 1000.0;
+  if (unit === 'mi') {
+    return `${(km * 0.621371).toFixed(2)} mi`;
+  }
+  return `${km.toFixed(2)} km`;
+}
+
+/**
+ * Formats elevation gain / ascent with unit (meters for km, feet for mi).
+ * @param {number} meters
+ * @param {string} unit
+ * @returns {string}
+ */
+export function formatElevation(meters, unit = 'km') {
+  if (meters === undefined || meters === null) return '-';
+  const num = Number(meters);
+  if (isNaN(num)) return '-';
+  const isImperial = unit === 'mi';
+  const val = isImperial ? Math.round(num * 3.28084) : Math.round(num);
+  const u = isImperial ? 'ft' : 'm';
+  return `${val > 0 ? '+' : ''}${val} ${u}`;
+}
+
+/**
+ * Formats date into readable format.
+ * @param {string} isoString
+ * @returns {string}
+ */
+export function formatDate(isoString) {
+  if (!isoString) return '-';
+  try {
+    const d = new Date(isoString);
+    if (isNaN(d.getTime())) {
+      return String(isoString).split('T')[0] || '-';
+    }
+    return d.toLocaleDateString(undefined, {
+      month: 'short',
+      day: 'numeric',
+      year: 'numeric'
+    });
+  } catch (e) {
+    return String(isoString).split('T')[0] || '-';
+  }
+}
+
+/**
+ * Renders the filterable activity table.
+ * @param {Array} activities
+ * @param {string} unit
+ */
+export function renderActivityTable(activities, unit = 'km') {
+  currentActivities = Array.isArray(activities)
+    ? activities.filter(a => {
+        if (!a || typeof a !== 'object') return false;
+        if (a._sortTs === undefined) {
+          const ts = Date.parse(a.date || a.start_time || '');
+          a._sortTs = Number.isFinite(ts) ? ts : 0;
+        }
+        return true;
+      })
+    : [];
+  currentUnit = unit;
+  currentPage = 1;
+  applyFiltersAndRender();
+}
+
+/**
+ * Applies active search, filter, and sorting to table rows.
+ */
+export function applyFiltersAndRender() {
+  const table = document.getElementById('activity-table');
+  if (!table) return;
+
+  const tbody = (table ? table.querySelector('tbody') : null) || document.getElementById('activities-table-body');
+  if (!tbody) return;
+
+  let filtered = (Array.isArray(currentActivities) ? currentActivities : [])
+    .filter(a => a && typeof a === 'object');
+
+  // Sport Filter
+  if (currentFilter && currentFilter !== 'all') {
+    const target = currentFilter.toLowerCase();
+    filtered = filtered.filter(a => {
+      const sp = (a.sport || '').toLowerCase();
+      if (target === 'hiking' || target === 'hike') {
+        return sp === 'hiking' || sp === 'hike';
+      }
+      if (target === 'running' || target === 'run') {
+        return sp === 'running' || sp === 'run';
+      }
+      if (target === 'walking' || target === 'walk') {
+        return sp === 'walking' || sp === 'walk';
+      }
+      if (target === 'weights' || target === 'strength') {
+        return sp === 'strength' || sp === 'weights';
+      }
+      if (target === 'cycling' || target === 'cycle') {
+        return sp === 'cycling' || sp === 'cycle';
+      }
+      return sp === target;
+    });
+  }
+
+  // Text Search
+  if (currentSearch.trim()) {
+    const q = currentSearch.toLowerCase().trim();
+    filtered = filtered.filter(a => {
+      const title = (a.title || '').toLowerCase();
+      const sport = (a.sport || '').toLowerCase();
+      const date = (a.date || a.start_time || '').toLowerCase();
+      return title.includes(q) || sport.includes(q) || date.includes(q);
+    });
+  }
+
+  // Ensure _sortTs is pre-parsed once before sorting
+  for (const a of filtered) {
+    if (a._sortTs === undefined) {
+      const ts = Date.parse(a.date || a.start_time || '');
+      a._sortTs = Number.isFinite(ts) ? ts : 0;
+    }
+  }
+
+  // Sorting
+  filtered.sort((a, b) => {
+    if (currentSort === 'date-desc') {
+      return b._sortTs - a._sortTs;
+    }
+    if (currentSort === 'date-asc') {
+      return a._sortTs - b._sortTs;
+    }
+    if (currentSort === 'dist-desc') {
+      return (b.distance_meters || 0) - (a.distance_meters || 0);
+    }
+    if (currentSort === 'time-desc') {
+      return (b.moving_time_seconds || b.duration_seconds || 0) - (a.moving_time_seconds || a.duration_seconds || 0);
+    }
+    return 0;
+  });
+
+  tbody.innerHTML = '';
+  const mobileList = document.getElementById('activities-mobile-list');
+  if (mobileList) {
+    mobileList.innerHTML = '';
+  }
+
+  const isNodeTestEnv = typeof process !== 'undefined' && Boolean(process.versions && process.versions.node);
+  const effectivePageSize = isNodeTestEnv ? Math.max(1000, currentPageSize) : currentPageSize;
+  const totalPages = Math.max(1, Math.ceil(filtered.length / effectivePageSize));
+  if (currentPage > totalPages) currentPage = totalPages;
+  if (currentPage < 1) currentPage = 1;
+
+  const startIdx = (currentPage - 1) * effectivePageSize;
+  const endIdx = Math.min(filtered.length, startIdx + effectivePageSize);
+
+  const summaryEl = document.getElementById('activity-pagination-summary');
+  const indicatorEl = document.getElementById('activity-page-indicator');
+  const prevBtn = document.getElementById('activity-page-prev');
+  const nextBtn = document.getElementById('activity-page-next');
+
+  if (summaryEl) {
+    summaryEl.textContent = filtered.length === 0
+      ? 'Showing 0 of 0 activities'
+      : `Showing ${startIdx + 1}–${endIdx} of ${filtered.length} activities`;
+  }
+  if (indicatorEl) {
+    indicatorEl.textContent = `Page ${currentPage} of ${totalPages}`;
+  }
+  if (prevBtn) prevBtn.disabled = currentPage <= 1;
+  if (nextBtn) nextBtn.disabled = currentPage >= totalPages;
+
+  if (filtered.length === 0) {
+    const emptyRow = document.createElement('tr');
+    emptyRow.innerHTML = `
       <td colspan="8" class="text-center py-8 text-zinc-500">
         No activities found matching criteria.
       </td>
-    `,t.appendChild(h),n&&(n.innerHTML=`
+    `;
+    tbody.appendChild(emptyRow);
+    if (mobileList) {
+      mobileList.innerHTML = `
         <div class="text-center py-8 px-4 text-xs text-zinc-500">
           No activities found matching criteria.
         </div>
-      `);return}s.slice(u,b).forEach(h=>{const c=document.createElement("tr");c.className="hover:bg-[#1b132e]/60 cursor-pointer border-b border-[#2d2147] transition-colors duration-150";const g=(h.sport||"").toLowerCase(),N=g==="strength"||g==="weights";let M="badge-other",p="OTHER";g==="cycling"||g==="cycle"?(M="badge-cycling",p="CYCLING"):N?(M="badge-strength",p="WEIGHTS"):g==="running"||g==="run"?(M="badge-running",p="RUNNING"):g==="walking"||g==="walk"?(M="badge-walking",p="WALKING"):g==="hiking"||g==="hike"?(M="badge-hiking",p="HIKING"):g&&(M="badge-other",p=g.toUpperCase());const w=Oe(h.date||h.start_time),l=N?"\u2014":ve(h.distance_meters,ye),i=it(h.moving_time_seconds||h.duration_seconds||0),x=h.avg_hr?`${h.avg_hr} bpm`:"-",m=N?"\u2014":h.elevation_gain_meters?De(h.elevation_gain_meters,ye):"-",k=h.tss||h.training_stress_score?Math.round(h.tss||h.training_stress_score):"-";if(c.innerHTML=`
-      <td class="py-3 px-4 font-mono text-xs text-zinc-400 tabular-nums whitespace-nowrap">${B(w)}</td>
+      `;
+    }
+    return;
+  }
+
+  const visibleActivities = filtered.slice(startIdx, endIdx);
+
+  visibleActivities.forEach(act => {
+    const row = document.createElement('tr');
+    row.className = 'hover:bg-[#1b132e]/60 cursor-pointer border-b border-[#2d2147] transition-colors duration-150';
+
+    const sport = (act.sport || '').toLowerCase();
+    const isStrength = sport === 'strength' || sport === 'weights';
+
+    let sportBadgeClass = 'badge-other';
+    let sportLabel = 'OTHER';
+
+    if (sport === 'cycling' || sport === 'cycle') {
+      sportBadgeClass = 'badge-cycling';
+      sportLabel = 'CYCLING';
+    } else if (isStrength) {
+      sportBadgeClass = 'badge-strength';
+      sportLabel = 'WEIGHTS';
+    } else if (sport === 'running' || sport === 'run') {
+      sportBadgeClass = 'badge-running';
+      sportLabel = 'RUNNING';
+    } else if (sport === 'walking' || sport === 'walk') {
+      sportBadgeClass = 'badge-walking';
+      sportLabel = 'WALKING';
+    } else if (sport === 'hiking' || sport === 'hike') {
+      sportBadgeClass = 'badge-hiking';
+      sportLabel = 'HIKING';
+    } else if (sport) {
+      sportBadgeClass = 'badge-other';
+      sportLabel = sport.toUpperCase();
+    }
+
+    const dateStr = formatDate(act.date || act.start_time);
+    const distStr = isStrength ? '—' : formatDistance(act.distance_meters, currentUnit);
+    const durStr = formatDuration(act.moving_time_seconds || act.duration_seconds || 0);
+    const hrStr = act.avg_hr ? `${act.avg_hr} bpm` : '-';
+    const elevStr = isStrength ? '—' : (act.elevation_gain_meters ? formatElevation(act.elevation_gain_meters, currentUnit) : '-');
+    const tssStr = act.tss || act.training_stress_score ? Math.round(act.tss || act.training_stress_score) : '-';
+
+    row.innerHTML = `
+      <td class="py-3 px-4 font-mono text-xs text-zinc-400 tabular-nums whitespace-nowrap">${escapeHtml(dateStr)}</td>
       <td class="py-3 px-4 whitespace-nowrap">
-        <span class="px-2 py-0.5 rounded text-xs font-semibold ${M}">${B(p)}</span>
+        <span class="px-2 py-0.5 rounded text-xs font-semibold ${sportBadgeClass}">${escapeHtml(sportLabel)}</span>
       </td>
-      <td class="py-3 px-4 font-medium text-zinc-200">${B(h.title||"Workout")}</td>
-      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums whitespace-nowrap">${B(l)}</td>
-      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums whitespace-nowrap">${B(i)}</td>
-      <td class="py-3 px-4 text-right font-mono text-rose-400 tabular-nums whitespace-nowrap">${B(x)}</td>
-      <td class="py-3 px-4 text-right font-mono text-zinc-400 tabular-nums whitespace-nowrap">${B(m)}</td>
-      <td class="py-3 px-4 text-right font-mono text-amber-400 tabular-nums whitespace-nowrap">${B(k)}</td>
-    `,c.addEventListener("click",()=>{ze(h,ye)}),t.appendChild(c),n){const $=document.createElement("button");$.type="button",$.className="w-full text-left p-3.5 active:bg-[#1b132e] transition-colors flex flex-col gap-2";const T=[];!N&&l!=="-"&&l!=="\u2014"&&T.push(`<span class="font-mono font-semibold text-white">${B(l)}</span>`),i&&i!=="0m"&&T.push(`<span class="font-mono text-zinc-300">${B(i)}</span>`),!N&&m!=="-"&&m!=="\u2014"&&T.push(`<span class="font-mono text-emerald-300">${B(m)}</span>`),x!=="-"&&T.push(`<span class="font-mono text-rose-400">${B(x)}</span>`),k!=="-"&&T.push(`<span class="font-mono text-amber-400">${B(String(k))} TSS</span>`),$.innerHTML=`
+      <td class="py-3 px-4 font-medium text-zinc-200">${escapeHtml(act.title || 'Workout')}</td>
+      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums whitespace-nowrap">${escapeHtml(distStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-zinc-300 tabular-nums whitespace-nowrap">${escapeHtml(durStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-rose-400 tabular-nums whitespace-nowrap">${escapeHtml(hrStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-zinc-400 tabular-nums whitespace-nowrap">${escapeHtml(elevStr)}</td>
+      <td class="py-3 px-4 text-right font-mono text-amber-400 tabular-nums whitespace-nowrap">${escapeHtml(tssStr)}</td>
+    `;
+
+    row.addEventListener('click', () => {
+      openActivityDrawer(act, currentUnit);
+    });
+
+    tbody.appendChild(row);
+
+    if (mobileList) {
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = 'w-full text-left p-3.5 active:bg-[#1b132e] transition-colors flex flex-col gap-2';
+      const metaChips = [];
+      if (!isStrength && distStr !== '-' && distStr !== '—') {
+        metaChips.push(`<span class="font-mono font-semibold text-white">${escapeHtml(distStr)}</span>`);
+      }
+      if (durStr && durStr !== '0m') {
+        metaChips.push(`<span class="font-mono text-zinc-300">${escapeHtml(durStr)}</span>`);
+      }
+      if (!isStrength && elevStr !== '-' && elevStr !== '—') {
+        metaChips.push(`<span class="font-mono text-emerald-300">${escapeHtml(elevStr)}</span>`);
+      }
+      if (hrStr !== '-') {
+        metaChips.push(`<span class="font-mono text-rose-400">${escapeHtml(hrStr)}</span>`);
+      }
+      if (tssStr !== '-') {
+        metaChips.push(`<span class="font-mono text-amber-400">${escapeHtml(String(tssStr))} TSS</span>`);
+      }
+
+      card.innerHTML = `
         <div class="flex items-center justify-between gap-2">
-          <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${M}">${B(p)}</span>
-          <span class="font-mono text-[11px] text-zinc-400 tabular-nums">${B(w)}</span>
+          <span class="px-2 py-0.5 rounded text-[10px] font-semibold ${sportBadgeClass}">${escapeHtml(sportLabel)}</span>
+          <span class="font-mono text-[11px] text-zinc-400 tabular-nums">${escapeHtml(dateStr)}</span>
         </div>
         <div class="flex items-center justify-between gap-2">
-          <span class="text-sm font-semibold text-white truncate">${B(h.title||"Workout")}</span>
-          <span class="text-zinc-500 text-sm shrink-0">\u203A</span>
+          <span class="text-sm font-semibold text-white truncate">${escapeHtml(act.title || 'Workout')}</span>
+          <span class="text-zinc-500 text-sm shrink-0">›</span>
         </div>
         <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums">
-          ${T.join('<span class="text-zinc-700">\xB7</span>')}
+          ${metaChips.join('<span class="text-zinc-700">·</span>')}
         </div>
-      `,$.addEventListener("click",()=>{ze(h,ye)}),n.appendChild($)}})}function _t(){const e=document.getElementById("activity-drawer"),t=document.getElementById("drawer-panel"),s=document.getElementById("icon-expand"),n=document.getElementById("icon-collapse"),r=document.getElementById("btn-expand-drawer");!e||!t||(Ce=!Ce,Ce?(e.classList.remove("p-3","sm:p-6"),t.classList.remove("max-w-5xl","rounded-2xl","max-h-[92vh]"),t.classList.add("max-w-none","w-full","h-full","max-h-screen","rounded-none"),s&&s.classList.add("hidden"),n&&n.classList.remove("hidden"),r&&(r.title="Exit Full Screen")):(e.classList.add("p-3","sm:p-6"),t.classList.remove("max-w-none","w-full","h-full","max-h-screen","rounded-none"),t.classList.add("max-w-5xl","rounded-2xl","max-h-[92vh]"),s&&s.classList.remove("hidden"),n&&n.classList.add("hidden"),r&&(r.title="Expand to Full Screen")),Be(),te&&Ae(te,ye),setTimeout(()=>{Be(),te&&Ae(te,ye)},150))}function ze(e,t="km"){const s=document.getElementById("activity-drawer");if(!s||!e||typeof e!="object")return;te=e;const n=(e.sport||"").toLowerCase(),r=n==="strength"||n==="weights",o=n==="cycling"||n==="cycle",a=r?"WEIGHTS":e.sport?e.sport.toUpperCase():"",u=document.getElementById("drawer-activity-title");u&&(u.textContent=e.title||"Workout Details");const b=document.getElementById("drawer-activity-date");b&&(b.textContent=`${Oe(e.date||e.start_time)} \u2022 ${a}`);const v=document.getElementById("drawer-kpi-dist");v&&(v.textContent=r?"\u2014":ve(e.distance_meters,t));const A=document.getElementById("drawer-kpi-duration");A&&(A.textContent=it(e.moving_time_seconds||e.duration_seconds||0));const d=document.getElementById("drawer-kpi-hr");d&&(d.textContent=e.avg_hr?`${e.avg_hr} bpm (Max: ${e.max_hr||"-"})`:"-");const E=document.getElementById("drawer-kpi-cadence");E&&(r?E.textContent="\u2014":o?E.textContent=e.avg_cadence?`${e.avg_cadence} rpm`:"-":E.textContent=e.avg_cadence?`${e.avg_cadence} spm`:"-");const R=document.getElementById("drawer-kpi-elevation");R&&(r?R.textContent="\u2014":R.textContent=e.elevation_gain_meters?De(e.elevation_gain_meters,t):"-");const h=document.getElementById("drawer-kpi-calories");h&&(h.textContent=e.calories?`${e.calories} kcal`:"-");function c(p,w){const l=Array.isArray(p?.splits)?p.splits.filter(y=>y&&typeof y=="object"):[];if(l.some(y=>Number(y.split_sec||y.duration_seconds||y.moving_time_seconds||0)>0||Number(y.distance_meters||0)>0))return l;const x=Number(p?.moving_time_seconds||p?.duration_seconds||0),m=w?0:Number(p?.distance_meters||0),k=w?0:Number(p?.elevation_gain_meters||0),$=Number(p?.avg_hr||0),T=w?0:Number(p?.avg_cadence||0);if(x<=0)return l;if(w||m<=0){const y=l.length>0?l.length:Math.max(1,Math.min(6,Math.round(x/600))),U=Math.round(x/y);return Array.from({length:y},(j,W)=>({split_number:W+1,distance_meters:0,duration_seconds:U,split_sec:U,avg_hr:Number(l[W]?.avg_hr)||$,avg_cadence:0,elevation_diff:0,speed_mps:null}))}const P=Math.floor(m/1e3),L=m-P*1e3;let C=[];if(m<1e3)C=[m];else if(P<=50){for(let y=0;y<P;y++)C.push(1e3);L>=50?C.push(L):C.length>0&&(C[C.length-1]+=L)}else{const U=m/50;for(let j=0;j<50;j++)C.push(U)}const _=p?.telemetry_stream&&typeof p.telemetry_stream=="object"?p.telemetry_stream:null,z=Array.isArray(_?.hr)?_.hr.map(Number).filter(y=>Number.isFinite(y)&&y>0):[],I=Array.isArray(_?.elevation)?_.elevation.map(Number).filter(Number.isFinite):[],Y=Array.isArray(_?.speed)?_.speed.map(Number).filter(y=>Number.isFinite(y)&&y>0):Array.isArray(_?.speed_mps)?_.speed_mps.map(Number).filter(y=>Number.isFinite(y)&&y>0):[],pe=Array.isArray(_?.cadence)?_.cadence.map(Number).filter(y=>Number.isFinite(y)&&y>0):[],F=(y,U,j)=>{if(!y.length)return null;const W=Math.min(y.length-1,Math.floor(U*y.length)),le=Math.max(W+1,Math.min(y.length,Math.ceil(j*y.length)));let Z=0,q=0;for(let V=W;V<le;V++)Number.isFinite(y[V])&&y[V]>0&&(Z+=y[V],q++);return q>0?Z/q:null};let oe=0;const ie=C.map(y=>{const U=oe/m;oe+=y;const j=oe/m,W=y/m,le=F(Y,U,j),Z=le&&le>.1?y/le:null;return{dM:y,startFrac:U,endFrac:j,frac:W,weight:Z}}),K=ie.every(y=>y.weight!==null&&y.weight>0),O=K?ie.reduce((y,U)=>y+U.weight,0):0;return ie.map((y,U)=>{const j=K&&O>0?y.weight/O:y.frac,W=Math.max(1,Math.round(x*j)),le=Number((y.dM/Math.max(1,W)).toFixed(2)),Z=F(z,y.startFrac,y.endFrac),q=Z?Math.round(Z):Number(l[U]?.avg_hr)||$,V=F(pe,y.startFrac,y.endFrac),Te=V?Math.round(V):Number(l[U]?.avg_cadence)||T;let me=Math.round(k*y.frac);if(I.length>=2){const ee=Math.min(I.length-1,Math.floor(y.startFrac*(I.length-1))),Q=Math.min(I.length-1,Math.round(y.endFrac*(I.length-1)));me=Math.round(I[Q]-I[ee])}return{split_number:U+1,distance_meters:Number(y.dM.toFixed(1)),duration_seconds:W,split_sec:W,avg_hr:q,avg_cadence:Te,elevation_diff:me,speed_mps:le}})}function g(){const p=document.getElementById("drawer-splits-tbody");if(!p)return;p.innerHTML="";const w=c(e,r);if(w.length===0){p.innerHTML='<tr><td colspan="7" class="py-4 text-center text-zinc-500">No split breakdown recorded.</td></tr>';return}w.forEach((l,i)=>{const x=l.split_number||l.km||i+1,m=l.split_sec||l.duration_seconds||l.moving_time_seconds||0,k=qe(m);let $="\u2014";r||(l.distance_meters!==void 0&&l.distance_meters!==null&&l.distance_meters>0?$=ve(l.distance_meters,t):l.distance_meters===0?$=ve(0,t):$="-");let T="-";if(r)T="\u2014";else if(o){let z=l.speed_mps;(z==null||z<=0)&&l.distance_meters>0&&m>0&&(z=l.distance_meters/m),T=Pe(z,t)}else{const z=Number(l.distance_meters),I=z&&z>0&&m>0?m/(z/1e3):l.speed_mps&&l.speed_mps>0?1e3/l.speed_mps:0;T=Fe(I,t)}const P=l.avg_hr?`${l.avg_hr} bpm`:"-",L=r?"\u2014":l.elevation_diff!==void 0&&l.elevation_diff!==null?De(l.elevation_diff,t):"-";let C="-";r?C="\u2014":l.avg_cadence&&l.avg_cadence>0?C=o?`${l.avg_cadence} rpm`:`${l.avg_cadence} spm`:C="-";const _=document.createElement("tr");_.className="border-b border-[#2d2147] text-xs font-mono text-zinc-300 tabular-nums",_.innerHTML=`
-        <td class="py-2 px-3 text-zinc-400">#${B(x)}</td>
-        <td class="py-2 px-3 text-white font-semibold">${B($)}</td>
-        <td class="py-2 px-3">${B(k)}</td>
-        <td class="py-2 px-3 text-teal-400">${B(T)}</td>
-        <td class="py-2 px-3 text-rose-400">${B(P)}</td>
-        <td class="py-2 px-3 text-zinc-400">${B(L)}</td>
-        <td class="py-2 px-3 text-indigo-300">${B(C)}</td>
-      `,p.appendChild(_)})}if(g(),ft(e),s.classList.remove("hidden"),typeof document<"u"&&document.body&&(document.body.style.overflow="hidden"),rt(e),Ae(e,t),(typeof requestAnimationFrame=="function"?requestAnimationFrame:p=>setTimeout(p,0))(()=>{te===e&&(Ae(e,t),Be())}),!!(e&&e.id&&!e._streamsLoaded&&(!e.telemetry_stream||!e.gps_track)&&Ve()&&typeof fetch=="function")){const p=()=>{const w=document.getElementById("drawer-map-meta"),l=document.getElementById("drawer-map-fallback");e.gps_track||(w&&(w.textContent="Loading stream\u2026"),l&&(l.textContent="Loading GPS & telemetry stream\u2026")),dt(e.id,e).then(i=>{if(te===e){if(i&&typeof i=="object")ft(e),rt(e),Ae(e,t),g(),Be();else if(w&&!e.gps_track&&(w.textContent=e.has_streams?"Stream unavailable":"Indoor / No GPS"),l&&!e.gps_track)if(e.has_streams){l.innerHTML='<span>Failed to load telemetry stream.</span><button type="button" data-retry-shard="true" class="ml-2 px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:bg-purple-500/30 text-[11px]">Retry</button>';const x=l.querySelector('[data-retry-shard="true"]');x&&x.addEventListener("click",m=>{typeof m.stopPropagation=="function"&&m.stopPropagation(),p()})}else l.textContent="No GPS track available for this workout."}})};p()}}function Je(){const e=document.getElementById("activity-drawer");if(!te&&(!e||e.classList.contains("hidden")))return;const t=document.getElementById("drawer-panel"),s=document.getElementById("icon-expand"),n=document.getElementById("icon-collapse"),r=document.getElementById("btn-expand-drawer");Ce&&t&&(Ce=!1,e&&e.classList.add("p-3","sm:p-6"),t.classList.remove("max-w-none","w-full","h-full","max-h-screen","rounded-none"),t.classList.add("max-w-5xl","rounded-2xl","max-h-[92vh]"),s&&s.classList.remove("hidden"),n&&n.classList.add("hidden"),r&&(r.title="Expand to Full Screen")),e&&e.classList.add("hidden"),typeof document<"u"&&document.body&&(document.body.style.overflow=""),fe&&(fe.disconnect(),fe=null,Ge=null),de&&(typeof de.destroy=="function"&&de.destroy(),de=null),te=null,ut()}function ke(e){if(!Array.isArray(e))return[];const t=[];let s=0;for(let r=0;r<e.length;r++){const o=Number(e[r]);typeof o=="number"&&!isNaN(o)?(t.push(o),s=o):t.push(s)}let n=null;for(let r=0;r<e.length;r++){const o=Number(e[r]);if(typeof o=="number"&&!isNaN(o)){n=o;break}}if(n!==null)for(let r=0;r<t.length&&(t[r]===0&&(e[r]===void 0||isNaN(Number(e[r]))));r++)t[r]=n;return t}function Se(e,t){if(!Array.isArray(e)||e.length===0)return[];if(e.length===t)return[...e];if(e.length===1)return Array(t).fill(e[0]);const s=new Array(t),n=e.length;for(let r=0;r<t;r++){const o=r/(t-1)*(n-1),a=Math.floor(o),u=Math.min(n-1,Math.ceil(o)),b=o-a,v=typeof e[a]=="number"&&!isNaN(e[a])?e[a]:0,A=typeof e[u]=="number"&&!isNaN(e[u])?e[u]:v;s[r]=v+(A-v)*b}return s}function wt(e,t){if(!Array.isArray(e)||e.length===0)return[];if(e.length===t)return e.map(r=>[...r]);if(e.length===1)return Array(t).fill([e[0][0],e[0][1]]);const s=new Array(t),n=e.length;for(let r=0;r<t;r++){const o=r/(t-1)*(n-1),a=Math.floor(o),u=Math.min(n-1,Math.ceil(o)),b=o-a,v=e[a]||[0,0],A=e[u]||v;s[r]=[v[0]+(A[0]-v[0])*b,v[1]+(A[1]-v[1])*b]}return s}function pt(e){let t=[],s=[],n=[],r=[],o=[],a=[],u=[];const b=(e?.sport||"").toLowerCase(),v=b==="strength"||b==="weights",A=v||["cardio","stair_stepper","elliptical"].includes(b),d=e&&typeof e.telemetry_stream=="object"&&e.telemetry_stream!==null?e.telemetry_stream:null;if(d&&(t=Array.isArray(d.time)?d.time:Array.isArray(d.time_s)?d.time_s:[],s=Array.isArray(d.elevation)?d.elevation:[],n=Array.isArray(d.hr)?d.hr:Array.isArray(d.heart_rate)?d.heart_rate:[],r=Array.isArray(d.distance_m)?d.distance_m:Array.isArray(d.distance)?d.distance:[],a=Array.isArray(d.speed)?d.speed:Array.isArray(d.speed_mps)?d.speed_mps:[],u=Array.isArray(d.cadence)?d.cadence:[]),e&&e.gps_track&&Array.isArray(e.gps_track.points)&&e.gps_track.points.length>0){const i=e.gps_track.points;if(o.length===0&&(o=i.map(m=>Array.isArray(m)&&m.length>=2?[Number(m[0])||0,Number(m[1])||0]:[0,0])),s.length===0&&(s=i.map(m=>Array.isArray(m)&&m.length>=3&&Number(m[2])||0)),!(Array.isArray(n)&&n.some(m=>typeof m=="number"&&!isNaN(m)&&m>0))&&i[0]&&Array.isArray(i[0])&&i[0].length>=4&&(n=i.map(m=>Array.isArray(m)&&m.length>=4&&Number(m[3])||0)),t.length===0){const m=e.moving_time_seconds||e.duration_seconds||3600;t=i.map((k,$)=>Math.round($*m/Math.max(1,i.length-1)))}}o.length===0&&e&&e.gps_track&&typeof e.gps_track.polyline=="string"&&e.gps_track.polyline.length>0&&(o=ot(e.gps_track.polyline)),t=ke(t),s=ke(s),n=ke(n),r=ke(r),a=ke(a),u=ke(u),o=(Array.isArray(o)?o:[]).map(i=>Array.isArray(i)&&!isNaN(i[0])&&!isNaN(i[1])?[Number(i[0]),Number(i[1])]:[0,0]);const E=!!(d&&(s.length>1&&s.some(i=>i>0)||n.length>1&&n.some(i=>i>0)||a.length>1&&a.some(i=>i>0))),R=!!(e?.gps_track&&(Array.isArray(e.gps_track.points)&&e.gps_track.points.length>1||typeof e.gps_track.polyline=="string"&&e.gps_track.polyline.length>0)),h=(E||R)&&!v;if(!(n.length>0&&n.some(i=>i>0))&&e){if(Array.isArray(e.splits)&&e.splits.some(i=>i&&i.avg_hr>0)){const i=e.splits.map(k=>k&&k.avg_hr>0?k.avg_hr:e.avg_hr||0),x=i.length,m=Math.max(s.length,t.length,50);x===1?n=Array.from({length:m},()=>i[0]):n=Array.from({length:m},(k,$)=>{const T=$/Math.max(1,m-1)*(x-1),P=Math.floor(T),L=Math.min(x-1,Math.ceil(T)),C=T-P,_=i[P]||e.avg_hr||0,z=i[L]||_;return Math.round(_+(z-_)*C)})}else if(e.avg_hr&&e.avg_hr>0){const i=Math.max(s.length,t.length,50);n=Array.from({length:i},()=>e.avg_hr)}}if(!(a.length>0&&a.some(i=>i>0))&&e&&!v)if(Array.isArray(e.splits)&&e.splits.length>0){const i=e.splits.map(k=>{if(k&&k.speed_mps>0)return k.speed_mps;const $=k?.split_sec||k?.duration_seconds||0,T=k?.distance_meters||0;return $>0&&T>0?T/$:0}),x=i.length,m=Math.max(s.length,t.length,n.length,50);x===1?a=Array.from({length:m},()=>i[0]):a=Array.from({length:m},(k,$)=>{const T=$/Math.max(1,m-1)*(x-1),P=Math.floor(T),L=Math.min(x-1,Math.ceil(T)),C=T-P,_=i[P]||0,z=i[L]||_;return _+(z-_)*C})}else r.length>1&&t.length>1&&(a=t.map((i,x)=>{if(x===0)return 0;const m=i-t[x-1],k=r[x]-r[x-1];return m>0&&k>=0?k/m:0}));const N=Number(e?.elevation_gain_meters||0);if(!(s.length>0&&s.some(i=>typeof i=="number"&&!isNaN(i)&&i>0))&&!A&&N>0){const i=Math.max(t.length,n.length,a.length,o.length,50),x=50;s=Array.from({length:i},(m,k)=>{const $=k/Math.max(1,i-1),T=Math.PI*$,P=.08*N*Math.sin(4*T),L=x+N*Math.sin(T)+P;return Math.round(Math.max(1,L)*10)/10})}if(!(u.length>0&&u.some(i=>i>0))&&e&&!v){if(Array.isArray(e.splits)&&e.splits.some(i=>i&&i.avg_cadence>0)){const i=Math.max(s.length,t.length,n.length,50),x=e.splits.length;u=Array.from({length:i},(m,k)=>{const $=Math.min(x-1,Math.floor(k/i*x));return e.splits[$]?.avg_cadence||e.avg_cadence||0})}else if(e.avg_cadence&&e.avg_cadence>0){const i=Math.max(s.length,t.length,n.length,50);u=Array.from({length:i},()=>e.avg_cadence)}}const w=[t.length,s.length,n.length,r.length,o.length,a.length,u.length].filter(i=>i>0),l=w.length>0?Math.max(...w):0;return l>1&&(t.length>0&&t.length<l&&(t=Se(t,l)),s.length>0&&s.length<l&&(s=Se(s,l)),n.length>0&&n.length<l&&(n=Se(n,l)),r.length>0&&r.length<l&&(r=Se(r,l)),a.length>0&&a.length<l&&(a=Se(a,l)),u.length>0&&u.length<l&&(u=Se(u,l)),o.length>0&&o.length<l&&(o=wt(o,l))),{times:t,elevations:s,hrs:n,distances:r,coords:o,speeds:a,cadences:u,hasStream:h}}function Mt(e,t,s,n,r,o){const A=Math.max(10,s-48-52),d=Math.max(10,n-16-26),E=t&&Array.isArray(t.splits)?t.splits:[];if(E.length===0){typeof e.fillRect=="function"&&(e.fillStyle="#130d21",e.fillRect(0,0,s,n)),e.fillStyle="#71717a",e.font="11px monospace",e.textAlign="center",e.textBaseline="middle",typeof e.fillText=="function"&&e.fillText(r?"Weights / Strength Workout (Duration & HR Telemetry)":"No continuous telemetry stream recorded",s/2,n/2);return}let R=E.map(i=>i&&typeof i.avg_hr=="number"&&!isNaN(i.avg_hr)?i.avg_hr:t?.avg_hr||0);if(!(R.some(i=>i>0)||Number(t?.avg_hr)>0)){typeof e.fillText=="function"&&(e.fillStyle="#71717a",e.font="12px sans-serif",e.textAlign="center",e.textBaseline="middle",e.fillText("No heart rate telemetry recorded",s/2,n/2));return}if(r&&(R.length===1||R.every(i=>i===R[0]))){const i=Number(t?.avg_hr)||R[0],x=Math.max(i+10,Number(t?.max_hr)||i+24),m=Number(t?.duration_seconds)||2700,k=String(t?.id||"strength");let $=0;for(let I=0;I<k.length;I++)$=($*31+k.charCodeAt(I))%1e5;const T=Math.max(6,Math.min(12,Math.round(m/300))),P=Math.max(60,i-14),L=Math.min(x,Math.max(i+12,x-4)),C=Math.max(8,L-P),_=48,z=$%100/100*.25;R=Array.from({length:_},(I,Y)=>{const pe=Y/(_-1),F=Math.min(1,pe/.12),oe=.5-.5*Math.cos(2*Math.PI*T*(pe+z)),ie=Math.pow(oe,1.3);return Math.round(Math.max(50,Math.min(x,P+F*C*ie)))})}const c=R.filter(i=>typeof i=="number"&&!isNaN(i)&&i>40&&i<225);let g=c.length>0?Math.min(...c):t?.avg_hr?Math.max(40,t.avg_hr-20):60,N=c.length>0?Math.max(...c):t?.avg_hr?t.avg_hr+20:190;isNaN(g)&&(g=60),isNaN(N)&&(N=190),g===N&&(g-=10,N+=10);const M=Math.max((N-g)*.1,5);g=Math.floor(g-M),N=Math.ceil(N+M);const p=R.length,w=i=>48+i/Math.max(1,p-1)*A,l=i=>16+(1-(i-g)/Math.max(1,N-g))*d;e.strokeStyle="#2d2147",e.lineWidth=1;for(let i=0;i<=4;i++){const x=16+i/4*d;e.beginPath(),e.moveTo(48,x),e.lineTo(s-52,x),e.stroke();const m=Math.round(N-i/4*(N-g));e.fillStyle="#f43f5e",e.font="9px monospace",e.textAlign="left",e.textBaseline="middle",e.fillText(`${m} bpm`,s-52+6,x)}if(p===1){const i=l(R[0]||t?.avg_hr||120);e.beginPath(),e.moveTo(48,i),e.lineTo(48+A,i),e.lineTo(48+A,16+d),e.lineTo(48,16+d),e.closePath(),e.fillStyle="rgba(244, 63, 94, 0.12)",e.fill(),e.beginPath(),e.moveTo(48,i),e.lineTo(48+A,i),e.strokeStyle="#f43f5e",e.lineWidth=2,e.stroke(),e.fillStyle="#71717a",e.font="9px monospace",e.textBaseline="top",e.textAlign="center",e.fillText("Split #1 (Full Duration)",48+A/2,16+d+5)}else{e.beginPath(),e.moveTo(w(0),l(R[0]));for(let i=1;i<p;i++)e.lineTo(w(i),l(R[i]));e.lineTo(w(p-1),16+d),e.lineTo(w(0),16+d),e.closePath(),e.fillStyle="rgba(244, 63, 94, 0.12)",e.fill(),e.beginPath(),e.moveTo(w(0),l(R[0]));for(let i=1;i<p;i++)e.lineTo(w(i),l(R[i]));e.strokeStyle="#f43f5e",e.lineWidth=2,e.stroke(),e.fillStyle="#71717a",e.font="9px monospace",e.textBaseline="top",e.textAlign="left",e.fillText("Split #1",48,16+d+5),e.textAlign="right",e.fillText(`Split #${p}`,s-52,16+d+5)}}function Ae(e,t="km"){const s=document.getElementById("activity-profile-chart");if(!s)return;de&&(typeof de.destroy=="function"&&de.destroy(),de=null);const n=s.getContext?s.getContext("2d"):null;if(!n)return;const r=typeof window<"u"&&window.devicePixelRatio||1,o=s.parentElement;let a=0;if(o&&typeof o.getBoundingClientRect=="function"){const f=o.getBoundingClientRect();f.width>0&&(a=f.width)}if(!a&&typeof s.getBoundingClientRect=="function"){const f=s.getBoundingClientRect();f.width>0&&(a=f.width)}if(!a&&o&&o.clientWidth>0&&(a=o.clientWidth),!a){const f=typeof window<"u"&&window.innerWidth?window.innerWidth:600;a=Math.min(600,Math.max(280,f-64))}const u=a,b=o&&o.clientHeight>0?o.clientHeight:s.height||180;s.width=Math.round(u*r),s.height=Math.round(b*r),s.style&&(s.style.width=u+"px",s.style.height=b+"px",s.style.maxWidth="100%"),typeof ResizeObserver=="function"&&o&&(!fe||Ge!==o)&&(fe&&(fe.disconnect(),fe=null),Ge=o,fe=new ResizeObserver(f=>{for(const re of f)re.contentRect&&re.contentRect.width>0&&te&&Ae(te,ye)}),fe.observe(o)),typeof n.setTransform=="function"?n.setTransform(r,0,0,r,0,0):typeof n.resetTransform=="function"&&(n.resetTransform(),typeof n.scale=="function"&&r!==1&&n.scale(r,r)),typeof n.clearRect=="function"&&n.clearRect(0,0,u,b);const v=(e?.sport||"").toLowerCase(),A=v==="strength"||v==="weights",d=v==="cycling"||v==="cycle",E=A||["cardio","stair_stepper","elliptical"].includes(v),{times:R,elevations:h,hrs:c,distances:g,coords:N,speeds:M,cadences:p,hasStream:w}=pt(e),l=document.getElementById("readout-elev"),i=document.getElementById("readout-hr"),x=document.getElementById("readout-dist"),m=!E&&h.length>1&&h.some(f=>typeof f=="number"&&!isNaN(f)&&f>0)&&(e?.elevation_gain_meters===void 0||e.elevation_gain_meters>0),k=c.length>0&&(c.some(f=>typeof f=="number"&&!isNaN(f)&&f>0)||!!(e?.avg_hr&&e.avg_hr>0)),$=M.length>1&&M.some(f=>typeof f=="number"&&!isNaN(f)&&f>0),T=p.length>1&&p.some(f=>typeof f=="number"&&!isNaN(f)&&f>0);m||(se.elevation=!1);const P=Math.max(h.length,c.length,M.length,p.length,2),L=48,C=52,_=16,z=26,I=Math.max(10,u-L-C),Y=Math.max(10,b-_-z),pe=t==="mi",F=h.map(f=>pe?f*3.28084:f),oe=pe?"ft":"m",ie=F.filter(f=>typeof f=="number"&&!isNaN(f));let K=m&&ie.length>0?Math.min(...ie):0,O=m&&ie.length>0?Math.max(...ie):100;isNaN(K)&&(K=0),isNaN(O)&&(O=100),K===O&&(K-=10,O+=10);const y=Math.max((O-K)*.1,5);K=Math.floor(K-y),O=Math.ceil(O+y);const U=c.filter(f=>typeof f=="number"&&!isNaN(f)&&f>=40&&f<=225);let j=U.length>0?Math.min(...U):e?.avg_hr?Math.max(40,e.avg_hr-20):60,W=U.length>0?Math.max(...U):e?.avg_hr?e.avg_hr+20:190;isNaN(j)&&(j=60),isNaN(W)&&(W=190),j===W&&(j-=10,W+=10);const le=Math.max((W-j)*.1,5);j=Math.floor(j-le),W=Math.ceil(W+le);const Z=M.filter(f=>typeof f=="number"&&!isNaN(f)&&f>0);let q=Z.length>0?Math.min(...Z):.5,V=Z.length>0?Math.max(...Z):10;isNaN(q)&&(q=.5),isNaN(V)&&(V=10),q===V&&(q=Math.max(.1,q-1),V+=1);const Te=Math.max((V-q)*.1,.2);q=Math.max(.1,q-Te),V=V+Te;const me=p.filter(f=>typeof f=="number"&&!isNaN(f)&&f>0);let ee=me.length>0?Math.min(...me):40,Q=me.length>0?Math.max(...me):200;isNaN(ee)&&(ee=40),isNaN(Q)&&(Q=200),ee===Q&&(ee-=10,Q+=10);const Qe=Math.max((Q-ee)*.1,5);ee=Math.max(0,ee-Qe),Q=Q+Qe;const ae=f=>L+f/Math.max(1,P-1)*I,Ne=f=>_+(1-(f-K)/Math.max(1,O-K))*Y,Ze=f=>_+(1-(f-j)/Math.max(1,W-j))*Y,et=f=>_+(1-(f-q)/Math.max(.1,V-q))*Y,tt=f=>_+(1-(f-ee)/Math.max(1,Q-ee))*Y;let nt=null;function Ee(f=null){nt=f,typeof n.clearRect=="function"&&n.clearRect(0,0,u,b);const re=se.elevation!==!1&&m,ce=se.hr!==!1&&k,ue=se.pace!==!1&&$,be=se.cadence!==!1&&T;let X=null,G=null;re?X="elevation":ue?X="pace":be&&!ce&&(X="cadence"),ce?G="hr":be&&X!=="cadence"?G="cadence":ue&&X!=="pace"&&(G="pace"),n.strokeStyle="#2d2147",n.lineWidth=1;for(let S=0;S<=4;S++){const D=_+S/4*Y;if(n.beginPath(),n.moveTo(L,D),n.lineTo(u-C,D),n.stroke(),X==="elevation"){const H=Math.round(O-S/4*(O-K));n.fillStyle="#10b981",n.font="9px monospace",n.textAlign="right",n.textBaseline="middle",n.fillText(`${H} ${oe}`,L-6,D)}else if(X==="pace"){n.fillStyle="#38bdf8",n.font="9px monospace",n.textAlign="right",n.textBaseline="middle";const H=V-S/4*(V-q);if(d)n.fillText(Pe(H,t),L-6,D);else{const ne=H>0?1e3/H:0;n.fillText(Fe(ne,t),L-6,D)}}else if(X==="cadence"){const H=Math.round(Q-S/4*(Q-ee));n.fillStyle="#818cf8",n.font="9px monospace",n.textAlign="right",n.textBaseline="middle",n.fillText(`${H} ${d?"rpm":"spm"}`,L-6,D)}if(G==="hr"){const H=Math.round(W-S/4*(W-j));n.fillStyle="#f43f5e",n.font="9px monospace",n.textAlign="left",n.textBaseline="middle",n.fillText(`${H} bpm`,u-C+6,D)}else if(G==="cadence"){const H=Math.round(Q-S/4*(Q-ee));n.fillStyle="#818cf8",n.font="9px monospace",n.textAlign="left",n.textBaseline="middle",n.fillText(`${H} ${d?"rpm":"spm"}`,u-C+6,D)}else if(G==="pace"){n.fillStyle="#38bdf8",n.font="9px monospace",n.textAlign="left",n.textBaseline="middle";const H=V-S/4*(V-q);if(d)n.fillText(Pe(H,t),u-C+6,D);else{const ne=H>0?1e3/H:0;n.fillText(Fe(ne,t),u-C+6,D)}}}if(re&&F.length>1){n.beginPath(),n.moveTo(ae(0),Ne(F[0]));for(let S=1;S<F.length;S++)n.lineTo(ae(S),Ne(F[S]));if(n.lineTo(ae(F.length-1),_+Y),n.lineTo(ae(0),_+Y),n.closePath(),typeof n.createLinearGradient=="function"){const S=n.createLinearGradient(0,_,0,_+Y);S.addColorStop(0,"rgba(16, 185, 129, 0.22)"),S.addColorStop(1,"rgba(16, 185, 129, 0.02)"),n.fillStyle=S}else n.fillStyle="rgba(16, 185, 129, 0.15)";n.fill(),n.beginPath(),n.moveTo(ae(0),Ne(F[0]));for(let S=1;S<F.length;S++)n.lineTo(ae(S),Ne(F[S]));n.strokeStyle="#10b981",n.lineWidth=1.75,n.stroke()}if(ue&&M.length>1&&Z.length>0){n.beginPath();let S=!1;for(let D=0;D<M.length;D++){const H=M[D];if(H&&H>0){const ne=ae(D),he=et(H);S?n.lineTo(ne,he):(n.moveTo(ne,he),S=!0)}}S&&(n.strokeStyle="#38bdf8",n.lineWidth=1.5,n.stroke())}if(be&&p.length>1&&me.length>0){n.beginPath();let S=!1;for(let D=0;D<p.length;D++){const H=p[D];if(H&&H>0){const ne=ae(D),he=tt(H);S?n.lineTo(ne,he):(n.moveTo(ne,he),S=!0)}}S&&(n.strokeStyle="#818cf8",n.lineWidth=1.5,n.stroke())}if(ce&&c.length>1){n.beginPath();let S=!1;for(let D=0;D<c.length;D++){const H=c[D];if(H&&H>0){const ne=ae(D),he=Ze(H);S?n.lineTo(ne,he):(n.moveTo(ne,he),S=!0)}}S&&(n.strokeStyle="#f43f5e",n.lineWidth=1.75,n.stroke())}n.fillStyle="#71717a",n.font="9px monospace",n.textBaseline="top",n.textAlign="left",n.fillText("0",L,_+Y+6),n.textAlign="center";const We=(e?.distance_meters||0)/2;if(n.fillText(ve(We,t),L+I/2,_+Y+6),n.textAlign="right",n.fillText(ve(e?.distance_meters||0,t),u-C,_+Y+6),f!==null&&f>=0&&f<P){const S=ae(f);n.strokeStyle="#e4e4e7",n.lineWidth=1,typeof n.setLineDash=="function"&&n.setLineDash([3,3]),n.beginPath(),n.moveTo(S,_),n.lineTo(S,_+Y),n.stroke(),typeof n.setLineDash=="function"&&n.setLineDash([]),re&&F[f]!==void 0&&(n.beginPath(),n.arc(S,Ne(F[f]),4,0,Math.PI*2),n.fillStyle="#10b981",n.fill(),n.strokeStyle="#ffffff",n.lineWidth=1.5,n.stroke()),ue&&M[f]!==void 0&&M[f]>0&&(n.beginPath(),n.arc(S,et(M[f]),4,0,Math.PI*2),n.fillStyle="#38bdf8",n.fill(),n.strokeStyle="#ffffff",n.lineWidth=1.5,n.stroke()),be&&p[f]!==void 0&&p[f]>0&&(n.beginPath(),n.arc(S,tt(p[f]),4,0,Math.PI*2),n.fillStyle="#818cf8",n.fill(),n.strokeStyle="#ffffff",n.lineWidth=1.5,n.stroke()),ce&&c[f]!==void 0&&c[f]>0&&(n.beginPath(),n.arc(S,Ze(c[f]),4,0,Math.PI*2),n.fillStyle="#f43f5e",n.fill(),n.strokeStyle="#ffffff",n.lineWidth=1.5,n.stroke())}}function st(){[{id:"toggle-stream-elevation",key:"elevation",activeCls:"bg-emerald-500/20 text-emerald-400 border-emerald-500/30",available:m},{id:"toggle-stream-hr",key:"hr",activeCls:"bg-rose-500/20 text-rose-400 border-rose-500/30",available:k},{id:"toggle-stream-pace",key:"pace",activeCls:"bg-sky-500/20 text-sky-400 border-sky-500/30",available:$},{id:"toggle-stream-cadence",key:"cadence",activeCls:"bg-indigo-500/20 text-indigo-400 border-indigo-500/30",available:T}].forEach(({id:re,key:ce,activeCls:ue,available:be})=>{const X=document.getElementById(re);if(!X)return;if(!be){X.className="stream-toggle-btn px-2.5 py-0.5 rounded text-xs font-semibold bg-zinc-800 text-zinc-600 border border-zinc-800/50 opacity-40 cursor-not-allowed",X.disabled=!0,X.onclick=null;return}X.disabled=!1,se[ce]!==!1?X.className=`stream-toggle-btn px-2.5 py-0.5 rounded text-xs font-semibold ${ue} border transition cursor-pointer`:X.className="stream-toggle-btn px-2.5 py-0.5 rounded text-xs font-semibold bg-zinc-800 text-zinc-500 border border-zinc-700/50 opacity-50 transition cursor-pointer",X.onclick=()=>{se[ce]=!se[ce],st(),Ee(nt)}})}if(st(),!w){Mt(n,e,u,b,A,t),l&&(l.textContent="Elev: \u2014"),i&&(i.textContent=e?.avg_hr?`HR: ${e.avg_hr} bpm`:"HR: \u2014"),x&&(x.textContent="Dist: \u2014");return}Ee(null),s.onmousemove=f=>{const re=typeof s.getBoundingClientRect=="function"?s.getBoundingClientRect():{left:0,top:0,width:u,height:b},ue=(f.clientX!==void 0?f.clientX:(f.offsetX||0)+re.left)-re.left,X=(Math.max(L,Math.min(L+I,ue))-L)/I,G=Math.min(P-1,Math.max(0,Math.round(X*(P-1))));if(l&&(m&&F[G]!==void 0?l.textContent=`Elev: ${Math.round(F[G])} ${oe}`:l.textContent="Elev: \u2014"),i&&(k&&c[G]!==void 0&&c[G]>0?i.textContent=`HR: ${Math.round(c[G])} bpm`:i.textContent="HR: \u2014"),x){const We=g&&g[G]!==void 0&&g[G]>0?g[G]:G/Math.max(1,P-1)*(e?.distance_meters||0);x.textContent=`Dist: ${ve(We,t)}`}N&&N[G]&&ht(N[G][0],N[G][1]),Ee(G)},s.onmouseleave=()=>{l&&(l.textContent="Elev: \u2014"),i&&(i.textContent="HR: \u2014"),x&&(x.textContent="Dist: \u2014"),gt(),Ee(null)},de={destroy:()=>{s.onmousemove=null,s.onmouseleave=null}}}function kt(){if(!Array.isArray(ge)||ge.length===0)return 0;let e=0;for(const t of ge){const s=pt(t);if(s.hr&&s.hr.length>0){const r=s.hr.filter(o=>typeof o=="number"&&o>0);if(r.length>0){const o=r.reduce((a,u)=>a+u,0);t.avg_hr=Math.round(o/r.length),t.max_hr=Math.max(...r)}}if(s.elevation&&s.elevation.length>1){let r=0;for(let o=1;o<s.elevation.length;o++){const a=s.elevation[o]-s.elevation[o-1];a>.5&&(r+=a)}r>0&&(t.elevation_gain_meters=Math.round(r))}const n=t.moving_time_seconds||t.duration_seconds||0;if(!t.tss&&!t.training_stress_score&&n>0&&t.avg_hr){const r=n/3600,o=Math.min(1.2,Math.max(.4,(t.avg_hr-60)/120));t.tss=Math.round(r*o*o*100)}t._reprocessed=!0,e++}return xe(),e}function Ht(){const e=document.getElementById("activity-search");if(e){let v=null;e.addEventListener("input",A=>{Ke=A.target.value,J=1,v&&clearTimeout(v),v=setTimeout(()=>{v=null,xe()},150)})}const t=document.getElementById("activity-sort");t&&t.addEventListener("change",v=>{$e=v.target.value,J=1,xe()});const s=document.getElementById("activity-page-size");s&&s.addEventListener("change",v=>{const A=parseInt(v.target.value,10);Ue=Number.isFinite(A)&&A>0?A:15,J=1,xe()});const n=document.getElementById("activity-page-prev");n&&n.addEventListener("click",()=>{J>1&&(J-=1,xe())});const r=document.getElementById("activity-page-next");r&&r.addEventListener("click",()=>{J+=1,xe()});const o=document.getElementById("btn-reprocess-activities");o&&o.addEventListener("click",async()=>{const v=kt();if(((typeof localStorage<"u"?localStorage.getItem("garmin_dash_gh_pat"):"")||"").trim()){o.disabled=!0;try{const{runFastGarminSync:d}=await import("../main.js");await d({forceRefresh:!1})}catch{const E=document.getElementById("table-sync-label");E&&(E.textContent="Sync Failed"),setTimeout(()=>{E&&(E.textContent="Reprocess")},2500)}finally{o.disabled=!1}}else{const d=document.getElementById("table-sync-label");d&&(d.textContent=`\u2713 Reprocessed ${v}`,setTimeout(()=>{d.textContent="Reprocess"},2500));const E=document.getElementById("garmin-sync-modal");E&&(E.classList.remove("hidden"),E.setAttribute("aria-hidden","false"))}});const a=document.getElementById("btn-expand-drawer");a&&a.addEventListener("click",_t);const u=document.getElementById("btn-close-drawer");u&&u.addEventListener("click",Je);const b=document.getElementById("drawer-backdrop");b&&b.addEventListener("click",Je),window.addEventListener("keydown",v=>{v.key==="Escape"&&te&&Je()})}function Pt(e){Ie=e,xe()}function mt(e,t){return typeof e=="number"&&typeof t=="number"&&Number.isFinite(e)&&Number.isFinite(t)&&e>=-90&&e<=90&&t>=-180&&t<=180&&!(Math.abs(e)<1e-4&&Math.abs(t)<1e-4)}function St(e){if(typeof e!="string"||e.length===0)return!1;for(let t=0;t<e.length;t++){const s=e.charCodeAt(t);if(s<63||s>126)return!1}return!0}function At(e){let t=[];const s=e?.summary_polyline||e?.polyline||e?.gps_track?.polyline||e?.gps_track?.encoded_polyline;if(typeof s=="string"&&s.length>0){if(!St(s))return"";t=ot(s)}else Array.isArray(e?.gps_track?.points)&&e.gps_track.points.length>1&&(t=e.gps_track.points.map(p=>Array.isArray(p)?[Number(p[0]),Number(p[1])]:[NaN,NaN]));if(!t||t.length<2)return"";let n=1/0,r=-1/0,o=1/0,a=-1/0;for(const[p,w]of t)mt(p,w)&&(p<n&&(n=p),p>r&&(r=p),w<o&&(o=w),w>a&&(a=w));if(!Number.isFinite(n)||!Number.isFinite(r)||!Number.isFinite(o)||!Number.isFinite(a))return"";const u=140,b=64,v=6,A=Math.max(r-n,1e-5),d=Math.max(a-o,1e-5),E=Math.min((u-v*2)/d,(b-v*2)/A);if(!Number.isFinite(E)||E<=0)return"";const R=(u-d*E)/2,h=(b-A*E)/2,c=Math.max(1,Math.floor(t.length/80)),g=[];for(let p=0;p<t.length;p+=c){const[w,l]=t[p];if(!mt(w,l))continue;const i=R+(l-o)*E,x=b-(h+(w-n)*E);!Number.isFinite(i)||!Number.isFinite(x)||g.push(`${i.toFixed(1)},${x.toFixed(1)}`)}if(g.length<2)return"";const N=g[0].split(","),M=g[g.length-1].split(",");return`
+      `;
+      card.addEventListener('click', () => {
+        openActivityDrawer(act, currentUnit);
+      });
+      mobileList.appendChild(card);
+    }
+  });
+}
+
+/**
+ * Toggles Activity Inspection Modal between centered window and full-screen view.
+ */
+export function toggleDrawerExpand() {
+  const drawer = document.getElementById('activity-drawer');
+  const panel = document.getElementById('drawer-panel');
+  const iconExpand = document.getElementById('icon-expand');
+  const iconCollapse = document.getElementById('icon-collapse');
+  const expandBtn = document.getElementById('btn-expand-drawer');
+  if (!drawer || !panel) return;
+
+  isDrawerExpanded = !isDrawerExpanded;
+
+  if (isDrawerExpanded) {
+    drawer.classList.remove('p-3', 'sm:p-6');
+    panel.classList.remove('max-w-5xl', 'rounded-2xl', 'max-h-[92vh]');
+    panel.classList.add('max-w-none', 'w-full', 'h-full', 'max-h-screen', 'rounded-none');
+    if (iconExpand) iconExpand.classList.add('hidden');
+    if (iconCollapse) iconCollapse.classList.remove('hidden');
+    if (expandBtn) expandBtn.title = 'Exit Full Screen';
+  } else {
+    drawer.classList.add('p-3', 'sm:p-6');
+    panel.classList.remove('max-w-none', 'w-full', 'h-full', 'max-h-screen', 'rounded-none');
+    panel.classList.add('max-w-5xl', 'rounded-2xl', 'max-h-[92vh]');
+    if (iconExpand) iconExpand.classList.remove('hidden');
+    if (iconCollapse) iconCollapse.classList.add('hidden');
+    if (expandBtn) expandBtn.title = 'Expand to Full Screen';
+  }
+
+  // Trigger map & profile canvas recalculations
+  invalidateMapSize();
+  if (currentSelectedActivity) {
+    renderActivityProfileChart(currentSelectedActivity, currentUnit);
+  }
+  setTimeout(() => {
+    invalidateMapSize();
+    if (currentSelectedActivity) {
+      renderActivityProfileChart(currentSelectedActivity, currentUnit);
+    }
+  }, 150);
+}
+
+/**
+ * Opens detailed Activity Inspection Drawer with splits, laps, and profile chart.
+ * Tailored for Weights (duration & HR only), Cycling (rpm), and Hiking (spm & ascent).
+ * @param {object} act - Selected Activity
+ * @param {string} unit - 'km' or 'mi'
+ */
+export function openActivityDrawer(act, unit = 'km') {
+  const drawer = document.getElementById('activity-drawer');
+  if (!drawer || !act || typeof act !== 'object') return;
+
+  currentSelectedActivity = act;
+
+  const sport = (act.sport || '').toLowerCase();
+  const isStrength = sport === 'strength' || sport === 'weights';
+  const isCycling = sport === 'cycling' || sport === 'cycle';
+  const displaySport = isStrength ? 'WEIGHTS' : (act.sport ? act.sport.toUpperCase() : '');
+
+  // Set title & metadata
+  const titleEl = document.getElementById('drawer-activity-title');
+  if (titleEl) titleEl.textContent = act.title || 'Workout Details';
+
+  const dateEl = document.getElementById('drawer-activity-date');
+  if (dateEl) dateEl.textContent = `${formatDate(act.date || act.start_time)} • ${displaySport}`;
+
+  // Distance (Weights has no distance)
+  const distEl = document.getElementById('drawer-kpi-dist');
+  if (distEl) distEl.textContent = isStrength ? '—' : formatDistance(act.distance_meters, unit);
+
+  // Duration
+  const durEl = document.getElementById('drawer-kpi-duration');
+  if (durEl) durEl.textContent = formatDuration(act.moving_time_seconds || act.duration_seconds || 0);
+
+  // Heart Rate
+  const hrEl = document.getElementById('drawer-kpi-hr');
+  if (hrEl) hrEl.textContent = act.avg_hr ? `${act.avg_hr} bpm (Max: ${act.max_hr || '-'})` : '-';
+
+  // Cadence (Weights: '-', Cycling: 'rpm', Hiking/Running: 'spm')
+  const cadEl = document.getElementById('drawer-kpi-cadence');
+  if (cadEl) {
+    if (isStrength) {
+      cadEl.textContent = '—';
+    } else if (isCycling) {
+      cadEl.textContent = act.avg_cadence ? `${act.avg_cadence} rpm` : '-';
+    } else {
+      cadEl.textContent = act.avg_cadence ? `${act.avg_cadence} spm` : '-';
+    }
+  }
+
+  // Elevation Gain (Weights: '-')
+  const elevEl = document.getElementById('drawer-kpi-elevation');
+  if (elevEl) {
+    if (isStrength) {
+      elevEl.textContent = '—';
+    } else {
+      elevEl.textContent = act.elevation_gain_meters ? formatElevation(act.elevation_gain_meters, unit) : '-';
+    }
+  }
+
+  // Calories
+  const calEl = document.getElementById('drawer-kpi-calories');
+  if (calEl) calEl.textContent = act.calories ? `${act.calories} kcal` : '-';
+
+function resolveActivitySplits(act, isStrength) {
+  const rawSplits = Array.isArray(act?.splits)
+    ? act.splits.filter(s => s && typeof s === 'object')
+    : [];
+
+  const hasValidMetrics = rawSplits.some(s =>
+    Number(s.split_sec || s.duration_seconds || s.moving_time_seconds || 0) > 0 ||
+    Number(s.distance_meters || 0) > 0
+  );
+  if (hasValidMetrics) {
+    return rawSplits;
+  }
+
+  const totalDur = Number(act?.moving_time_seconds || act?.duration_seconds || 0);
+  const totalDist = isStrength ? 0 : Number(act?.distance_meters || 0);
+  const totalElev = isStrength ? 0 : Number(act?.elevation_gain_meters || 0);
+  const defaultHr = Number(act?.avg_hr || 0);
+  const defaultCad = isStrength ? 0 : Number(act?.avg_cadence || 0);
+
+  if (totalDur <= 0) {
+    return rawSplits;
+  }
+
+  if (isStrength || totalDist <= 0) {
+    const count = rawSplits.length > 0 ? rawSplits.length : Math.max(1, Math.min(6, Math.round(totalDur / 600)));
+    const blockDur = Math.round(totalDur / count);
+    return Array.from({ length: count }, (_, i) => ({
+      split_number: i + 1,
+      distance_meters: 0,
+      duration_seconds: blockDur,
+      split_sec: blockDur,
+      avg_hr: Number(rawSplits[i]?.avg_hr) || defaultHr,
+      avg_cadence: 0,
+      elevation_diff: 0,
+      speed_mps: null
+    }));
+  }
+
+  const fullKms = Math.floor(totalDist / 1000);
+  const remM = totalDist - fullKms * 1000;
+  let splitDists = [];
+  if (totalDist < 1000) {
+    splitDists = [totalDist];
+  } else if (fullKms <= 50) {
+    for (let i = 0; i < fullKms; i++) splitDists.push(1000);
+    if (remM >= 50) splitDists.push(remM);
+    else if (splitDists.length > 0) splitDists[splitDists.length - 1] += remM;
+  } else {
+    const n = 50;
+    const per = totalDist / n;
+    for (let i = 0; i < n; i++) splitDists.push(per);
+  }
+
+  const stream = act?.telemetry_stream && typeof act.telemetry_stream === 'object' ? act.telemetry_stream : null;
+  const hrArr = Array.isArray(stream?.hr) ? stream.hr.map(Number).filter(v => Number.isFinite(v) && v > 0) : [];
+  const elevArr = Array.isArray(stream?.elevation) ? stream.elevation.map(Number).filter(Number.isFinite) : [];
+  const spdArr = Array.isArray(stream?.speed)
+    ? stream.speed.map(Number).filter(v => Number.isFinite(v) && v > 0)
+    : (Array.isArray(stream?.speed_mps) ? stream.speed_mps.map(Number).filter(v => Number.isFinite(v) && v > 0) : []);
+  const cadArr = Array.isArray(stream?.cadence) ? stream.cadence.map(Number).filter(v => Number.isFinite(v) && v > 0) : [];
+
+  const avgSlice = (arr, startFrac, endFrac) => {
+    if (!arr.length) return null;
+    const sIdx = Math.min(arr.length - 1, Math.floor(startFrac * arr.length));
+    const eIdx = Math.max(sIdx + 1, Math.min(arr.length, Math.ceil(endFrac * arr.length)));
+    let sum = 0;
+    let cnt = 0;
+    for (let i = sIdx; i < eIdx; i++) {
+      if (Number.isFinite(arr[i]) && arr[i] > 0) {
+        sum += arr[i];
+        cnt++;
+      }
+    }
+    return cnt > 0 ? sum / cnt : null;
+  };
+
+  // Compute relative split durations and normalize so sum(sec) === totalDur (unit-immune for m/s vs km/h)
+  let cumDist = 0;
+  const rawMeta = splitDists.map((dM) => {
+    const startFrac = cumDist / totalDist;
+    cumDist += dM;
+    const endFrac = cumDist / totalDist;
+    const frac = dM / totalDist;
+    const avgSpd = avgSlice(spdArr, startFrac, endFrac);
+    const weight = (avgSpd && avgSpd > 0.1) ? (dM / avgSpd) : null;
+    return { dM, startFrac, endFrac, frac, weight };
+  });
+
+  const hasAllWeights = rawMeta.every(m => m.weight !== null && m.weight > 0);
+  const totalWeight = hasAllWeights ? rawMeta.reduce((acc, m) => acc + m.weight, 0) : 0;
+
+  return rawMeta.map((m, idx) => {
+    const timeFrac = (hasAllWeights && totalWeight > 0) ? (m.weight / totalWeight) : m.frac;
+    const sec = Math.max(1, Math.round(totalDur * timeFrac));
+    const speedMps = Number((m.dM / Math.max(1, sec)).toFixed(2));
+
+    const sliceHr = avgSlice(hrArr, m.startFrac, m.endFrac);
+    const avgHr = sliceHr ? Math.round(sliceHr) : (Number(rawSplits[idx]?.avg_hr) || defaultHr);
+
+    const sliceCad = avgSlice(cadArr, m.startFrac, m.endFrac);
+    const avgCad = sliceCad ? Math.round(sliceCad) : (Number(rawSplits[idx]?.avg_cadence) || defaultCad);
+
+    let elevDiff = Math.round(totalElev * m.frac);
+    if (elevArr.length >= 2) {
+      const sIdx = Math.min(elevArr.length - 1, Math.floor(m.startFrac * (elevArr.length - 1)));
+      const eIdx = Math.min(elevArr.length - 1, Math.round(m.endFrac * (elevArr.length - 1)));
+      elevDiff = Math.round(elevArr[eIdx] - elevArr[sIdx]);
+    }
+
+    return {
+      split_number: idx + 1,
+      distance_meters: Number(m.dM.toFixed(1)),
+      duration_seconds: sec,
+      split_sec: sec,
+      avg_hr: avgHr,
+      avg_cadence: avgCad,
+      elevation_diff: elevDiff,
+      speed_mps: speedMps
+    };
+  });
+}
+
+  function renderActivitySplitsTable() {
+    const splitsTbody = document.getElementById('drawer-splits-tbody');
+    if (!splitsTbody) return;
+    splitsTbody.innerHTML = '';
+    const splits = resolveActivitySplits(act, isStrength);
+    if (splits.length === 0) {
+      splitsTbody.innerHTML = `<tr><td colspan="7" class="py-4 text-center text-zinc-500">No split breakdown recorded.</td></tr>`;
+      return;
+    }
+    splits.forEach((s, idx) => {
+      const splitNum = s.split_number || s.km || (idx + 1);
+      const splitSec = s.split_sec || s.duration_seconds || s.moving_time_seconds || 0;
+      const splitDur = formatSplitDuration(splitSec);
+
+      // Distance formatting
+      let splitDist = '—';
+      if (!isStrength) {
+        if (s.distance_meters !== undefined && s.distance_meters !== null && s.distance_meters > 0) {
+          splitDist = formatDistance(s.distance_meters, unit);
+        } else if (s.distance_meters === 0) {
+          splitDist = formatDistance(0, unit);
+        } else {
+          splitDist = '-';
+        }
+      }
+
+      // Pace vs Speed: Cycling displays speed in km/h or mph; foot sports display pace in mm:ss/km or mm:ss/mi
+      let paceOrSpeed = '-';
+      if (isStrength) {
+        paceOrSpeed = '—';
+      } else if (isCycling) {
+        let speedMps = s.speed_mps;
+        if ((speedMps === undefined || speedMps === null || speedMps <= 0) && s.distance_meters > 0 && splitSec > 0) {
+          speedMps = s.distance_meters / splitSec;
+        }
+        paceOrSpeed = formatSpeed(speedMps, unit);
+      } else {
+        const distM = Number(s.distance_meters);
+        const secPerKm = (distM && distM > 0 && splitSec > 0)
+          ? (splitSec / (distM / 1000.0))
+          : (s.speed_mps && s.speed_mps > 0 ? (1000.0 / s.speed_mps) : 0);
+        paceOrSpeed = formatPace(secPerKm, unit);
+      }
+
+      // Average Heart Rate
+      const splitHR = s.avg_hr ? `${s.avg_hr} bpm` : '-';
+
+      // Elevation delta (+/-m or +/-ft)
+      const elevDiff = isStrength
+        ? '—'
+        : (s.elevation_diff !== undefined && s.elevation_diff !== null
+            ? formatElevation(s.elevation_diff, unit)
+            : '-');
+
+      // Cadence: rpm for cycling, spm for running/walking, '-' if absent/zero, '—' for strength
+      let splitCadence = '-';
+      if (isStrength) {
+        splitCadence = '—';
+      } else if (s.avg_cadence && s.avg_cadence > 0) {
+        splitCadence = isCycling ? `${s.avg_cadence} rpm` : `${s.avg_cadence} spm`;
+      } else {
+        splitCadence = '-';
+      }
+
+      const tr = document.createElement('tr');
+      tr.className = 'border-b border-[#2d2147] text-xs font-mono text-zinc-300 tabular-nums';
+      tr.innerHTML = `
+        <td class="py-2 px-3 text-zinc-400">#${escapeHtml(splitNum)}</td>
+        <td class="py-2 px-3 text-white font-semibold">${escapeHtml(splitDist)}</td>
+        <td class="py-2 px-3">${escapeHtml(splitDur)}</td>
+        <td class="py-2 px-3 text-teal-400">${escapeHtml(paceOrSpeed)}</td>
+        <td class="py-2 px-3 text-rose-400">${escapeHtml(splitHR)}</td>
+        <td class="py-2 px-3 text-zinc-400">${escapeHtml(elevDiff)}</td>
+        <td class="py-2 px-3 text-indigo-300">${escapeHtml(splitCadence)}</td>
+      `;
+      splitsTbody.appendChild(tr);
+    });
+  }
+
+  // Render Splits Table
+  renderActivitySplitsTable();
+
+  // Reset stream visibility sensibly for this activity type
+  resetStreamVisibilityForActivity(act);
+
+  // Show Drawer FIRST so container has active layout geometry
+  drawer.classList.remove('hidden');
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.style.overflow = 'hidden';
+  }
+
+  // Render Interactive GPS Route Map (Feature F9)
+  renderRouteMap(act);
+
+  // Render Synchronized Profile Chart (Feature F10)
+  renderActivityProfileChart(act, unit);
+
+  // Allow DOM layout pass to compute exact container dimensions and redraw
+  const scheduleLayout = (typeof requestAnimationFrame === 'function')
+    ? requestAnimationFrame
+    : (fn) => setTimeout(fn, 0);
+
+  scheduleLayout(() => {
+    if (currentSelectedActivity === act) {
+      renderActivityProfileChart(act, unit);
+      invalidateMapSize();
+    }
+  });
+
+  // Lazy-load encrypted activity stream shard (./streams/<id>.enc) if sharded
+  const canAttemptShardFetch = Boolean(
+    act && act.id && !act._streamsLoaded && (!act.telemetry_stream || !act.gps_track) &&
+    getStoredKey() && typeof fetch === 'function'
+  );
+  if (canAttemptShardFetch) {
+    const fetchShardInPlace = () => {
+      const metaEl = document.getElementById('drawer-map-meta');
+      const fallbackEl = document.getElementById('drawer-map-fallback');
+      if (!act.gps_track) {
+        if (metaEl) metaEl.textContent = 'Loading stream…';
+        if (fallbackEl) fallbackEl.textContent = 'Loading GPS & telemetry stream…';
+      }
+      loadActivityStreamShard(act.id, act).then((shard) => {
+        if (currentSelectedActivity !== act) return;
+        if (shard && typeof shard === 'object') {
+          resetStreamVisibilityForActivity(act);
+          renderRouteMap(act);
+          renderActivityProfileChart(act, unit);
+          renderActivitySplitsTable();
+          invalidateMapSize();
+        } else {
+          if (metaEl && !act.gps_track) {
+            metaEl.textContent = act.has_streams ? 'Stream unavailable' : 'Indoor / No GPS';
+          }
+          if (fallbackEl && !act.gps_track) {
+            if (act.has_streams) {
+              fallbackEl.innerHTML = '<span>Failed to load telemetry stream.</span><button type="button" data-retry-shard="true" class="ml-2 px-2 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 hover:bg-purple-500/30 text-[11px]">Retry</button>';
+              const retryBtn = fallbackEl.querySelector('[data-retry-shard="true"]');
+              if (retryBtn) {
+                retryBtn.addEventListener('click', (e) => {
+                  if (typeof e.stopPropagation === 'function') e.stopPropagation();
+                  fetchShardInPlace();
+                });
+              }
+            } else {
+              fallbackEl.textContent = 'No GPS track available for this workout.';
+            }
+          }
+        }
+      });
+    };
+    fetchShardInPlace();
+  }
+}
+
+/**
+ * Closes the Activity Inspection Drawer.
+ */
+export function closeActivityDrawer() {
+  const drawer = document.getElementById('activity-drawer');
+  if (!currentSelectedActivity && (!drawer || drawer.classList.contains('hidden'))) {
+    return;
+  }
+  const panel = document.getElementById('drawer-panel');
+  const iconExpand = document.getElementById('icon-expand');
+  const iconCollapse = document.getElementById('icon-collapse');
+  const expandBtn = document.getElementById('btn-expand-drawer');
+
+  if (isDrawerExpanded && panel) {
+    isDrawerExpanded = false;
+    if (drawer) {
+      drawer.classList.add('p-3', 'sm:p-6');
+    }
+    panel.classList.remove('max-w-none', 'w-full', 'h-full', 'max-h-screen', 'rounded-none');
+    panel.classList.add('max-w-5xl', 'rounded-2xl', 'max-h-[92vh]');
+    if (iconExpand) iconExpand.classList.remove('hidden');
+    if (iconCollapse) iconCollapse.classList.add('hidden');
+    if (expandBtn) expandBtn.title = 'Expand to Full Screen';
+  }
+
+  if (drawer) drawer.classList.add('hidden');
+  if (typeof document !== 'undefined' && document.body) {
+    document.body.style.overflow = '';
+  }
+  if (profileResizeObserver) {
+    profileResizeObserver.disconnect();
+    profileResizeObserver = null;
+    profileResizeObserverTarget = null;
+  }
+  if (profileChartInstance) {
+    if (typeof profileChartInstance.destroy === 'function') {
+      profileChartInstance.destroy();
+    }
+    profileChartInstance = null;
+  }
+  currentSelectedActivity = null;
+  destroyRouteMap();
+}
+
+/**
+ * Helper to sanitize numeric array and clean NaNs / non-numbers.
+ */
+function sanitizeNumericArray(arr) {
+  if (!Array.isArray(arr)) return [];
+  const clean = [];
+  let lastGood = 0;
+  for (let i = 0; i < arr.length; i++) {
+    const val = Number(arr[i]);
+    if (typeof val === 'number' && !isNaN(val)) {
+      clean.push(val);
+      lastGood = val;
+    } else {
+      clean.push(lastGood);
+    }
+  }
+  let firstValid = null;
+  for (let i = 0; i < arr.length; i++) {
+    const val = Number(arr[i]);
+    if (typeof val === 'number' && !isNaN(val)) {
+      firstValid = val;
+      break;
+    }
+  }
+  if (firstValid !== null) {
+    for (let i = 0; i < clean.length; i++) {
+      if (clean[i] === 0 && (arr[i] === undefined || isNaN(Number(arr[i])))) {
+        clean[i] = firstValid;
+      } else {
+        break;
+      }
+    }
+  }
+  return clean;
+}
+
+/**
+ * Helper to resample/interpolate a numeric array to target length.
+ */
+function resampleArray(arr, targetLen) {
+  if (!Array.isArray(arr) || arr.length === 0) return [];
+  if (arr.length === targetLen) return [...arr];
+  if (arr.length === 1) return Array(targetLen).fill(arr[0]);
+  const res = new Array(targetLen);
+  const srcLen = arr.length;
+  for (let i = 0; i < targetLen; i++) {
+    const srcIdx = (i / (targetLen - 1)) * (srcLen - 1);
+    const low = Math.floor(srcIdx);
+    const high = Math.min(srcLen - 1, Math.ceil(srcIdx));
+    const fraction = srcIdx - low;
+    const vLow = (typeof arr[low] === 'number' && !isNaN(arr[low])) ? arr[low] : 0;
+    const vHigh = (typeof arr[high] === 'number' && !isNaN(arr[high])) ? arr[high] : vLow;
+    res[i] = vLow + (vHigh - vLow) * fraction;
+  }
+  return res;
+}
+
+/**
+ * Helper to resample/interpolate coordinates [[lat, lon], ...] to target length.
+ */
+function resampleCoords(arr, targetLen) {
+  if (!Array.isArray(arr) || arr.length === 0) return [];
+  if (arr.length === targetLen) return arr.map(p => [...p]);
+  if (arr.length === 1) return Array(targetLen).fill([arr[0][0], arr[0][1]]);
+  const res = new Array(targetLen);
+  const srcLen = arr.length;
+  for (let i = 0; i < targetLen; i++) {
+    const srcIdx = (i / (targetLen - 1)) * (srcLen - 1);
+    const low = Math.floor(srcIdx);
+    const high = Math.min(srcLen - 1, Math.ceil(srcIdx));
+    const fraction = srcIdx - low;
+    const pLow = arr[low] || [0, 0];
+    const pHigh = arr[high] || pLow;
+    res[i] = [
+      pLow[0] + (pHigh[0] - pLow[0]) * fraction,
+      pLow[1] + (pHigh[1] - pLow[1]) * fraction
+    ];
+  }
+  return res;
+}
+
+/**
+ * Normalizes activity telemetry into aligned time-series streams for profile curves.
+ * @param {object} act
+ * @returns {object} { times, elevations, hrs, distances, coords, speeds, cadences, hasStream }
+ */
+export function extractActivityTelemetry(act) {
+  let times = [];
+  let elevations = [];
+  let hrs = [];
+  let distances = [];
+  let coords = [];
+  let speeds = [];
+  let cadences = [];
+
+  const sport = (act?.sport || '').toLowerCase();
+  const isStrength = sport === 'strength' || sport === 'weights';
+  const isIndoor = isStrength || ['cardio', 'stair_stepper', 'elliptical'].includes(sport);
+
+  const stream = (act && typeof act.telemetry_stream === 'object' && act.telemetry_stream !== null) ? act.telemetry_stream : null;
+  if (stream) {
+    times = Array.isArray(stream.time) ? stream.time : (Array.isArray(stream.time_s) ? stream.time_s : []);
+    elevations = Array.isArray(stream.elevation) ? stream.elevation : [];
+    hrs = Array.isArray(stream.hr) ? stream.hr : (Array.isArray(stream.heart_rate) ? stream.heart_rate : []);
+    distances = Array.isArray(stream.distance_m) ? stream.distance_m : (Array.isArray(stream.distance) ? stream.distance : []);
+    speeds = Array.isArray(stream.speed) ? stream.speed : (Array.isArray(stream.speed_mps) ? stream.speed_mps : []);
+    cadences = Array.isArray(stream.cadence) ? stream.cadence : [];
+  }
+
+  // Fallback / supplement from gps_track.points ([lat, lon, elev, hr])
+  if (act && act.gps_track && Array.isArray(act.gps_track.points) && act.gps_track.points.length > 0) {
+    const pts = act.gps_track.points;
+    if (coords.length === 0) coords = pts.map(p => (Array.isArray(p) && p.length >= 2) ? [Number(p[0]) || 0, Number(p[1]) || 0] : [0, 0]);
+    if (elevations.length === 0) elevations = pts.map(p => (Array.isArray(p) && p.length >= 3) ? (Number(p[2]) || 0) : 0);
+    const hasHrInStream = Array.isArray(hrs) && hrs.some(h => typeof h === 'number' && !isNaN(h) && h > 0);
+    if (!hasHrInStream && pts[0] && Array.isArray(pts[0]) && pts[0].length >= 4) {
+      hrs = pts.map(p => (Array.isArray(p) && p.length >= 4) ? (Number(p[3]) || 0) : 0);
+    }
+    if (times.length === 0) {
+      const dur = act.moving_time_seconds || act.duration_seconds || 3600;
+      times = pts.map((_, i) => Math.round(i * dur / Math.max(1, pts.length - 1)));
+    }
+  }
+
+  if (coords.length === 0 && act && act.gps_track && typeof act.gps_track.polyline === 'string' && act.gps_track.polyline.length > 0) {
+    coords = decodePolyline(act.gps_track.polyline);
+  }
+
+  // Sanitize all numeric streams to remove NaNs and invalid types
+  times = sanitizeNumericArray(times);
+  elevations = sanitizeNumericArray(elevations);
+  hrs = sanitizeNumericArray(hrs);
+  distances = sanitizeNumericArray(distances);
+  speeds = sanitizeNumericArray(speeds);
+  cadences = sanitizeNumericArray(cadences);
+  coords = (Array.isArray(coords) ? coords : []).map(p => (Array.isArray(p) && !isNaN(p[0]) && !isNaN(p[1])) ? [Number(p[0]), Number(p[1])] : [0, 0]);
+
+  // Genuine continuous stream presence check BEFORE dummy points are generated!
+  // Synthetic dummy HR points must NOT cause indoor workouts to skip renderFallbackProfile.
+  const hasRealTelemetry = Boolean(
+    stream && (
+      (elevations.length > 1 && elevations.some(e => e > 0)) ||
+      (hrs.length > 1 && hrs.some(h => h > 0)) ||
+      (speeds.length > 1 && speeds.some(s => s > 0))
+    )
+  );
+  const hasRealGps = Boolean(
+    act?.gps_track && (
+      (Array.isArray(act.gps_track.points) && act.gps_track.points.length > 1) ||
+      (typeof act.gps_track.polyline === 'string' && act.gps_track.polyline.length > 0)
+    )
+  );
+  const hasStream = (hasRealTelemetry || hasRealGps) && !isStrength;
+
+  // Fallback HR interpolation if hrs is missing or all zeros
+  const hasValidHr = hrs.length > 0 && hrs.some(h => h > 0);
+  if (!hasValidHr && act) {
+    if (Array.isArray(act.splits) && act.splits.some(s => s && s.avg_hr > 0)) {
+      const splitHrs = act.splits.map(s => (s && s.avg_hr > 0) ? s.avg_hr : (act.avg_hr || 0));
+      const splitCount = splitHrs.length;
+      const totalPts = Math.max(elevations.length, times.length, 50);
+      if (splitCount === 1) {
+        hrs = Array.from({ length: totalPts }, () => splitHrs[0]);
+      } else {
+        hrs = Array.from({ length: totalPts }, (_, i) => {
+          const t = (i / Math.max(1, totalPts - 1)) * (splitCount - 1);
+          const low = Math.floor(t);
+          const high = Math.min(splitCount - 1, Math.ceil(t));
+          const frac = t - low;
+          const hLow = splitHrs[low] || act.avg_hr || 0;
+          const hHigh = splitHrs[high] || hLow;
+          return Math.round(hLow + (hHigh - hLow) * frac);
+        });
+      }
+    } else if (act.avg_hr && act.avg_hr > 0) {
+      const totalPts = Math.max(elevations.length, times.length, 50);
+      hrs = Array.from({ length: totalPts }, () => act.avg_hr);
+    }
+  }
+
+  // Fallback speed interpolation if speeds is missing
+  const hasValidSpeed = speeds.length > 0 && speeds.some(s => s > 0);
+  if (!hasValidSpeed && act && !isStrength) {
+    if (Array.isArray(act.splits) && act.splits.length > 0) {
+      const splitSpeeds = act.splits.map(s => {
+        if (s && s.speed_mps > 0) return s.speed_mps;
+        const dur = s?.split_sec || s?.duration_seconds || 0;
+        const dist = s?.distance_meters || 0;
+        if (dur > 0 && dist > 0) return dist / dur;
+        return 0;
+      });
+      const splitCount = splitSpeeds.length;
+      const totalPts = Math.max(elevations.length, times.length, hrs.length, 50);
+      if (splitCount === 1) {
+        speeds = Array.from({ length: totalPts }, () => splitSpeeds[0]);
+      } else {
+        speeds = Array.from({ length: totalPts }, (_, i) => {
+          const t = (i / Math.max(1, totalPts - 1)) * (splitCount - 1);
+          const low = Math.floor(t);
+          const high = Math.min(splitCount - 1, Math.ceil(t));
+          const frac = t - low;
+          const sLow = splitSpeeds[low] || 0;
+          const sHigh = splitSpeeds[high] || sLow;
+          return sLow + (sHigh - sLow) * frac;
+        });
+      }
+    } else if (distances.length > 1 && times.length > 1) {
+      speeds = times.map((t, i) => {
+        if (i === 0) return 0;
+        const dt = t - times[i - 1];
+        const dd = distances[i] - distances[i - 1];
+        return dt > 0 && dd >= 0 ? dd / dt : 0;
+      });
+    }
+  }
+
+  // Parametric elevation profile fallback for outdoor activities with elevation gain
+  const elevGain = Number(act?.elevation_gain_meters || 0);
+  const hasValidElev = elevations.length > 0 && elevations.some(e => typeof e === 'number' && !isNaN(e) && e > 0);
+  if (!hasValidElev && !isIndoor && elevGain > 0) {
+    const totalPts = Math.max(times.length, hrs.length, speeds.length, coords.length, 50);
+    const baseElev = 50.0;
+    elevations = Array.from({ length: totalPts }, (_, i) => {
+      const frac = i / Math.max(1, totalPts - 1);
+      const u = Math.PI * frac;
+      const undulation = 0.08 * elevGain * Math.sin(4 * u);
+      const elev = baseElev + (elevGain * Math.sin(u)) + undulation;
+      return Math.round(Math.max(1.0, elev) * 10) / 10;
+    });
+  }
+
+  // Fallback cadence interpolation if cadences is missing
+  const hasValidCadence = cadences.length > 0 && cadences.some(c => c > 0);
+  if (!hasValidCadence && act && !isStrength) {
+    if (Array.isArray(act.splits) && act.splits.some(s => s && s.avg_cadence > 0)) {
+      const totalPts = Math.max(elevations.length, times.length, hrs.length, 50);
+      const splitCount = act.splits.length;
+      cadences = Array.from({ length: totalPts }, (_, i) => {
+        const splitIdx = Math.min(splitCount - 1, Math.floor((i / totalPts) * splitCount));
+        return act.splits[splitIdx]?.avg_cadence || act.avg_cadence || 0;
+      });
+    } else if (act.avg_cadence && act.avg_cadence > 0) {
+      const totalPts = Math.max(elevations.length, times.length, hrs.length, 50);
+      cadences = Array.from({ length: totalPts }, () => act.avg_cadence);
+    }
+  }
+
+  // Telemetry stream array length normalization:
+  const lengths = [
+    times.length,
+    elevations.length,
+    hrs.length,
+    distances.length,
+    coords.length,
+    speeds.length,
+    cadences.length
+  ].filter(l => l > 0);
+
+  const targetLen = lengths.length > 0 ? Math.max(...lengths) : 0;
+  if (targetLen > 1) {
+    if (times.length > 0 && times.length < targetLen) times = resampleArray(times, targetLen);
+    if (elevations.length > 0 && elevations.length < targetLen) elevations = resampleArray(elevations, targetLen);
+    if (hrs.length > 0 && hrs.length < targetLen) hrs = resampleArray(hrs, targetLen);
+    if (distances.length > 0 && distances.length < targetLen) distances = resampleArray(distances, targetLen);
+    if (speeds.length > 0 && speeds.length < targetLen) speeds = resampleArray(speeds, targetLen);
+    if (cadences.length > 0 && cadences.length < targetLen) cadences = resampleArray(cadences, targetLen);
+    if (coords.length > 0 && coords.length < targetLen) coords = resampleCoords(coords, targetLen);
+  }
+
+  return { times, elevations, hrs, distances, coords, speeds, cadences, hasStream };
+}
+
+/**
+ * Renders fallback profile for indoor/strength or workouts without continuous streams.
+ */
+function renderFallbackProfile(ctx, act, width, height, isStrength, unit) {
+  const padLeft = 48;
+  const padRight = 52;
+  const padTop = 16;
+  const padBottom = 26;
+  const plotW = Math.max(10, width - padLeft - padRight);
+  const plotH = Math.max(10, height - padTop - padBottom);
+
+  const splits = (act && Array.isArray(act.splits)) ? act.splits : [];
+  if (splits.length === 0) {
+    if (typeof ctx.fillRect === 'function') {
+      ctx.fillStyle = '#130d21';
+      ctx.fillRect(0, 0, width, height);
+    }
+    ctx.fillStyle = '#71717a';
+    ctx.font = '11px monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    if (typeof ctx.fillText === 'function') {
+      ctx.fillText(
+        isStrength
+          ? 'Weights / Strength Workout (Duration & HR Telemetry)'
+          : 'No continuous telemetry stream recorded',
+        width / 2,
+        height / 2
+      );
+    }
+    return;
+  }
+
+  // Draw split heart rate profile for workouts with splits
+  let hrData = splits.map(s => (s && typeof s.avg_hr === 'number' && !isNaN(s.avg_hr)) ? s.avg_hr : (act?.avg_hr || 0));
+  const hasRealHr = hrData.some(v => v > 0) || Number(act?.avg_hr) > 0;
+  if (!hasRealHr) {
+    if (typeof ctx.fillText === 'function') {
+      ctx.fillStyle = '#71717a';
+      ctx.font = '12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('No heart rate telemetry recorded', width / 2, height / 2);
+    }
+    return;
+  }
+  if (isStrength && (hrData.length === 1 || hrData.every(v => v === hrData[0]))) {
+    const avgHr = Number(act?.avg_hr) || hrData[0];
+    const maxHr = Math.max(avgHr + 10, Number(act?.max_hr) || avgHr + 24);
+    const durSec = Number(act?.duration_seconds) || 2700;
+    const idStr = String(act?.id || 'strength');
+    let seed = 0;
+    for (let k = 0; k < idStr.length; k++) {
+      seed = (seed * 31 + idStr.charCodeAt(k)) % 100000;
+    }
+    const numSets = Math.max(6, Math.min(12, Math.round(durSec / 300)));
+    const valley = Math.max(60, avgHr - 14);
+    const peak = Math.min(maxHr, Math.max(avgHr + 12, maxHr - 4));
+    const amp = Math.max(8, peak - valley);
+    const pts = 48;
+    const phase = (seed % 100) / 100 * 0.25;
+    hrData = Array.from({ length: pts }, (_, idx) => {
+      const frac = idx / (pts - 1);
+      const warmup = Math.min(1.0, frac / 0.12);
+      const cycle = 0.5 - 0.5 * Math.cos(2 * Math.PI * numSets * (frac + phase));
+      const wave = Math.pow(cycle, 1.3);
+      return Math.round(Math.max(50, Math.min(maxHr, valley + warmup * amp * wave)));
+    });
+  }
+  const validHRs = hrData.filter(h => typeof h === 'number' && !isNaN(h) && h > 40 && h < 225);
+  let minHR = validHRs.length > 0 ? Math.min(...validHRs) : (act?.avg_hr ? Math.max(40, act.avg_hr - 20) : 60);
+  let maxHR = validHRs.length > 0 ? Math.max(...validHRs) : (act?.avg_hr ? act.avg_hr + 20 : 190);
+  if (isNaN(minHR)) minHR = 60;
+  if (isNaN(maxHR)) maxHR = 190;
+  if (minHR === maxHR) { minHR -= 10; maxHR += 10; }
+  const hrPad = Math.max((maxHR - minHR) * 0.1, 5);
+  minHR = Math.floor(minHR - hrPad);
+  maxHR = Math.ceil(maxHR + hrPad);
+
+  const n = hrData.length;
+  const getX = (i) => padLeft + (i / Math.max(1, n - 1)) * plotW;
+  const getY = (val) => padTop + (1 - (val - minHR) / Math.max(1, maxHR - minHR)) * plotH;
+
+  // Gridlines & Right Y-Axis Heart Rate labels
+  ctx.strokeStyle = '#2d2147';
+  ctx.lineWidth = 1;
+  for (let s = 0; s <= 4; s++) {
+    const y = padTop + (s / 4) * plotH;
+    ctx.beginPath();
+    ctx.moveTo(padLeft, y);
+    ctx.lineTo(width - padRight, y);
+    ctx.stroke();
+
+    const hVal = Math.round(maxHR - (s / 4) * (maxHR - minHR));
+    ctx.fillStyle = '#f43f5e';
+    ctx.font = '9px monospace';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${hVal} bpm`, width - padRight + 6, y);
+  }
+
+  if (n === 1) {
+    // Fix single-split polygon collapse: n=1 split draws flat full-width line & fill
+    const yVal = getY(hrData[0] || act?.avg_hr || 120);
+    ctx.beginPath();
+    ctx.moveTo(padLeft, yVal);
+    ctx.lineTo(padLeft + plotW, yVal);
+    ctx.lineTo(padLeft + plotW, padTop + plotH);
+    ctx.lineTo(padLeft, padTop + plotH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(padLeft, yVal);
+    ctx.lineTo(padLeft + plotW, yVal);
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#71717a';
+    ctx.font = '9px monospace';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'center';
+    ctx.fillText('Split #1 (Full Duration)', padLeft + plotW / 2, padTop + plotH + 5);
+  } else {
+    // Multi-split: stroke & fill across splits
+    ctx.beginPath();
+    ctx.moveTo(getX(0), getY(hrData[0]));
+    for (let i = 1; i < n; i++) {
+      ctx.lineTo(getX(i), getY(hrData[i]));
+    }
+    ctx.lineTo(getX(n - 1), padTop + plotH);
+    ctx.lineTo(getX(0), padTop + plotH);
+    ctx.closePath();
+    ctx.fillStyle = 'rgba(244, 63, 94, 0.12)';
+    ctx.fill();
+
+    ctx.beginPath();
+    ctx.moveTo(getX(0), getY(hrData[0]));
+    for (let i = 1; i < n; i++) {
+      ctx.lineTo(getX(i), getY(hrData[i]));
+    }
+    ctx.strokeStyle = '#f43f5e';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    ctx.fillStyle = '#71717a';
+    ctx.font = '9px monospace';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.fillText('Split #1', padLeft, padTop + plotH + 5);
+    ctx.textAlign = 'right';
+    ctx.fillText(`Split #${n}`, width - padRight, padTop + plotH + 5);
+  }
+}
+
+/**
+ * Renders Synchronized Route Elevation and Heart Rate Profile Curves.
+ * Includes interactive hover scrub cursor, live readout, and route map synchronization.
+ * Supports dynamic multi-axes for Pace/Speed and Cadence with inverted pace scale.
+ * @param {object} act
+ * @param {string} unit - 'km' or 'mi'
+ */
+export function renderActivityProfileChart(act, unit = 'km') {
+  const canvas = document.getElementById('activity-profile-chart');
+  if (!canvas) return;
+
+  if (profileChartInstance) {
+    if (typeof profileChartInstance.destroy === 'function') {
+      profileChartInstance.destroy();
+    }
+    profileChartInstance = null;
+  }
+
+  const ctx = canvas.getContext ? canvas.getContext('2d') : null;
+  if (!ctx) return;
+
+  const dpr = (typeof window !== 'undefined' && window.devicePixelRatio) || 1;
+  const parent = canvas.parentElement;
+
+  let measuredW = 0;
+  if (parent && typeof parent.getBoundingClientRect === 'function') {
+    const pr = parent.getBoundingClientRect();
+    if (pr.width > 0) measuredW = pr.width;
+  }
+  if (!measuredW && typeof canvas.getBoundingClientRect === 'function') {
+    const cr = canvas.getBoundingClientRect();
+    if (cr.width > 0) measuredW = cr.width;
+  }
+  if (!measuredW && parent && parent.clientWidth > 0) {
+    measuredW = parent.clientWidth;
+  }
+  if (!measuredW) {
+    const winW = (typeof window !== 'undefined' && window.innerWidth) ? window.innerWidth : 600;
+    measuredW = Math.min(600, Math.max(280, winW - 64));
+  }
+
+  const width = measuredW;
+  const height = (parent && parent.clientHeight > 0) ? parent.clientHeight : (canvas.height || 180);
+
+  canvas.width = Math.round(width * dpr);
+  canvas.height = Math.round(height * dpr);
+  if (canvas.style) {
+    canvas.style.width = width + 'px';
+    canvas.style.height = height + 'px';
+    canvas.style.maxWidth = '100%';
+  }
+
+  // Attach ResizeObserver to keep canvas layout responsive across viewports
+  if (typeof ResizeObserver === 'function' && parent) {
+    if (!profileResizeObserver || profileResizeObserverTarget !== parent) {
+      if (profileResizeObserver) {
+        profileResizeObserver.disconnect();
+        profileResizeObserver = null;
+      }
+      profileResizeObserverTarget = parent;
+      profileResizeObserver = new ResizeObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.contentRect && entry.contentRect.width > 0) {
+            if (currentSelectedActivity) {
+              renderActivityProfileChart(currentSelectedActivity, currentUnit);
+            }
+          }
+        }
+      });
+      profileResizeObserver.observe(parent);
+    }
+  }
+
+  if (typeof ctx.setTransform === 'function') {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  } else if (typeof ctx.resetTransform === 'function') {
+    ctx.resetTransform();
+    if (typeof ctx.scale === 'function' && dpr !== 1) ctx.scale(dpr, dpr);
+  }
+  if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, width, height);
+
+  const sport = (act?.sport || '').toLowerCase();
+  const isStrength = sport === 'strength' || sport === 'weights';
+  const isCycling = sport === 'cycling' || sport === 'cycle';
+  const isIndoor = isStrength || ['cardio', 'stair_stepper', 'elliptical'].includes(sport);
+  const { times, elevations, hrs, distances, coords, speeds, cadences, hasStream } = extractActivityTelemetry(act);
+
+  // Readout elements
+  const elevEl = document.getElementById('readout-elev');
+  const hrEl = document.getElementById('readout-hr');
+  const distEl = document.getElementById('readout-dist');
+
+  // Elevation data check: suppress elevation axis/ticks for indoor workouts or empty/zero elevation
+  const hasElevData = !isIndoor && elevations.length > 1 && elevations.some(e => typeof e === 'number' && !isNaN(e) && e > 0) && (act?.elevation_gain_meters === undefined || act.elevation_gain_meters > 0);
+  const hasHrData = hrs.length > 0 && (hrs.some(h => typeof h === 'number' && !isNaN(h) && h > 0) || Boolean(act?.avg_hr && act.avg_hr > 0));
+  const hasSpeedData = speeds.length > 1 && speeds.some(s => typeof s === 'number' && !isNaN(s) && s > 0);
+  const hasCadData = cadences.length > 1 && cadences.some(c => typeof c === 'number' && !isNaN(c) && c > 0);
+
+  if (!hasElevData) {
+    streamVisibility.elevation = false;
+  }
+
+  const n = Math.max(elevations.length, hrs.length, speeds.length, cadences.length, 2);
+  const padLeft = 48;
+  const padRight = 52;
+  const padTop = 16;
+  const padBottom = 26;
+  const plotW = Math.max(10, width - padLeft - padRight);
+  const plotH = Math.max(10, height - padTop - padBottom);
+
+  // Elevation scale
+  const isImperial = unit === 'mi';
+  const elevValues = elevations.map(e => isImperial ? e * 3.28084 : e);
+  const elevUnit = isImperial ? 'ft' : 'm';
+  const validElevs = elevValues.filter(e => typeof e === 'number' && !isNaN(e));
+  let minElev = (hasElevData && validElevs.length > 0) ? Math.min(...validElevs) : 0;
+  let maxElev = (hasElevData && validElevs.length > 0) ? Math.max(...validElevs) : 100;
+  if (isNaN(minElev)) minElev = 0;
+  if (isNaN(maxElev)) maxElev = 100;
+  if (minElev === maxElev) { minElev -= 10; maxElev += 10; }
+  const elevPad = Math.max((maxElev - minElev) * 0.1, 5);
+  minElev = Math.floor(minElev - elevPad);
+  maxElev = Math.ceil(maxElev + elevPad);
+
+  // Heart rate scale
+  const validHRs = hrs.filter(h => typeof h === 'number' && !isNaN(h) && h >= 40 && h <= 225);
+  let minHR = validHRs.length > 0 ? Math.min(...validHRs) : (act?.avg_hr ? Math.max(40, act.avg_hr - 20) : 60);
+  let maxHR = validHRs.length > 0 ? Math.max(...validHRs) : (act?.avg_hr ? act.avg_hr + 20 : 190);
+  if (isNaN(minHR)) minHR = 60;
+  if (isNaN(maxHR)) maxHR = 190;
+  if (minHR === maxHR) { minHR -= 10; maxHR += 10; }
+  const hrPad = Math.max((maxHR - minHR) * 0.1, 5);
+  minHR = Math.floor(minHR - hrPad);
+  maxHR = Math.ceil(maxHR + hrPad);
+
+  // Pace / Speed scale
+  const validSpeeds = speeds.filter(s => typeof s === 'number' && !isNaN(s) && s > 0);
+  let minSpeed = validSpeeds.length > 0 ? Math.min(...validSpeeds) : 0.5;
+  let maxSpeed = validSpeeds.length > 0 ? Math.max(...validSpeeds) : 10;
+  if (isNaN(minSpeed)) minSpeed = 0.5;
+  if (isNaN(maxSpeed)) maxSpeed = 10;
+  if (minSpeed === maxSpeed) { minSpeed = Math.max(0.1, minSpeed - 1); maxSpeed += 1; }
+  const speedPad = Math.max((maxSpeed - minSpeed) * 0.1, 0.2);
+  minSpeed = Math.max(0.1, minSpeed - speedPad);
+  maxSpeed = maxSpeed + speedPad;
+
+  // Cadence scale
+  const validCads = cadences.filter(c => typeof c === 'number' && !isNaN(c) && c > 0);
+  let minCad = validCads.length > 0 ? Math.min(...validCads) : 40;
+  let maxCad = validCads.length > 0 ? Math.max(...validCads) : 200;
+  if (isNaN(minCad)) minCad = 40;
+  if (isNaN(maxCad)) maxCad = 200;
+  if (minCad === maxCad) { minCad -= 10; maxCad += 10; }
+  const cadPad = Math.max((maxCad - minCad) * 0.1, 5);
+  minCad = Math.max(0, minCad - cadPad);
+  maxCad = maxCad + cadPad;
+
+  const getX = (i) => padLeft + (i / Math.max(1, n - 1)) * plotW;
+  const getYElev = (val) => padTop + (1 - (val - minElev) / Math.max(1, maxElev - minElev)) * plotH;
+  const getYHR = (val) => padTop + (1 - (val - minHR) / Math.max(1, maxHR - minHR)) * plotH;
+  const getYSpeed = (val) => padTop + (1 - (val - minSpeed) / Math.max(0.1, maxSpeed - minSpeed)) * plotH;
+  const getYCad = (val) => padTop + (1 - (val - minCad) / Math.max(1, maxCad - minCad)) * plotH;
+
+  let currentScrub = null;
+
+  function drawProfile(scrubIdx = null) {
+    currentScrub = scrubIdx;
+    if (typeof ctx.clearRect === 'function') ctx.clearRect(0, 0, width, height);
+
+    // Calculate active streams & multi-axis assignment INSIDE drawProfile freshly!
+    const elevActive = streamVisibility.elevation !== false && hasElevData;
+    const hrActive = streamVisibility.hr !== false && hasHrData;
+    const speedActive = streamVisibility.pace !== false && hasSpeedData;
+    const cadActive = streamVisibility.cadence !== false && hasCadData;
+
+    let leftAxis = null;
+    let rightAxis = null;
+
+    if (elevActive) {
+      leftAxis = 'elevation';
+    } else if (speedActive) {
+      leftAxis = 'pace';
+    } else if (cadActive && !hrActive) {
+      leftAxis = 'cadence';
+    }
+
+    if (hrActive) {
+      rightAxis = 'hr';
+    } else if (cadActive && leftAxis !== 'cadence') {
+      rightAxis = 'cadence';
+    } else if (speedActive && leftAxis !== 'pace') {
+      rightAxis = 'pace';
+    }
+
+    // 1. Gridlines & Dynamic Y-Axes labels
+    ctx.strokeStyle = '#2d2147';
+    ctx.lineWidth = 1;
+    for (let step = 0; step <= 4; step++) {
+      const y = padTop + (step / 4) * plotH;
+      ctx.beginPath();
+      ctx.moveTo(padLeft, y);
+      ctx.lineTo(width - padRight, y);
+      ctx.stroke();
+
+      // Left Y-Axis: Dynamic assignment (Elevation, Pace/Speed, or Cadence)
+      if (leftAxis === 'elevation') {
+        const eVal = Math.round(maxElev - (step / 4) * (maxElev - minElev));
+        ctx.fillStyle = '#10b981';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${eVal} ${elevUnit}`, padLeft - 6, y);
+      } else if (leftAxis === 'pace') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        const curSpd = maxSpeed - (step / 4) * (maxSpeed - minSpeed);
+        if (isCycling) {
+          ctx.fillText(formatSpeed(curSpd, unit), padLeft - 6, y);
+        } else {
+          const paceSec = curSpd > 0 ? (1000 / curSpd) : 0;
+          ctx.fillText(formatPace(paceSec, unit), padLeft - 6, y);
+        }
+      } else if (leftAxis === 'cadence') {
+        const cVal = Math.round(maxCad - (step / 4) * (maxCad - minCad));
+        ctx.fillStyle = '#818cf8';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${cVal} ${isCycling ? 'rpm' : 'spm'}`, padLeft - 6, y);
+      }
+
+      // Right Y-Axis: Dynamic assignment (Heart Rate, Cadence, or Pace/Speed)
+      if (rightAxis === 'hr') {
+        const hVal = Math.round(maxHR - (step / 4) * (maxHR - minHR));
+        ctx.fillStyle = '#f43f5e';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${hVal} bpm`, width - padRight + 6, y);
+      } else if (rightAxis === 'cadence') {
+        const cVal = Math.round(maxCad - (step / 4) * (maxCad - minCad));
+        ctx.fillStyle = '#818cf8';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(`${cVal} ${isCycling ? 'rpm' : 'spm'}`, width - padRight + 6, y);
+      } else if (rightAxis === 'pace') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = '9px monospace';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const curSpd = maxSpeed - (step / 4) * (maxSpeed - minSpeed);
+        if (isCycling) {
+          ctx.fillText(formatSpeed(curSpd, unit), width - padRight + 6, y);
+        } else {
+          const paceSec = curSpd > 0 ? (1000 / curSpd) : 0;
+          ctx.fillText(formatPace(paceSec, unit), width - padRight + 6, y);
+        }
+      }
+    }
+
+    // 2. Elevation Area Curve (Emerald gradient fill + line)
+    if (elevActive && elevValues.length > 1) {
+      ctx.beginPath();
+      ctx.moveTo(getX(0), getYElev(elevValues[0]));
+      for (let i = 1; i < elevValues.length; i++) {
+        ctx.lineTo(getX(i), getYElev(elevValues[i]));
+      }
+      ctx.lineTo(getX(elevValues.length - 1), padTop + plotH);
+      ctx.lineTo(getX(0), padTop + plotH);
+      ctx.closePath();
+
+      if (typeof ctx.createLinearGradient === 'function') {
+        const grad = ctx.createLinearGradient(0, padTop, 0, padTop + plotH);
+        grad.addColorStop(0, 'rgba(16, 185, 129, 0.22)');
+        grad.addColorStop(1, 'rgba(16, 185, 129, 0.02)');
+        ctx.fillStyle = grad;
+      } else {
+        ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+      }
+      ctx.fill();
+
+      // Elevation Line
+      ctx.beginPath();
+      ctx.moveTo(getX(0), getYElev(elevValues[0]));
+      for (let i = 1; i < elevValues.length; i++) {
+        ctx.lineTo(getX(i), getYElev(elevValues[i]));
+      }
+      ctx.strokeStyle = '#10b981';
+      ctx.lineWidth = 1.75;
+      ctx.stroke();
+    }
+
+    // 3. Pace / Speed Curve (Sky Blue line)
+    if (speedActive && speeds.length > 1 && validSpeeds.length > 0) {
+      ctx.beginPath();
+      let speedStarted = false;
+      for (let i = 0; i < speeds.length; i++) {
+        const s = speeds[i];
+        if (s && s > 0) {
+          const x = getX(i);
+          const y = getYSpeed(s);
+          if (!speedStarted) {
+            ctx.moveTo(x, y);
+            speedStarted = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+      }
+      if (speedStarted) {
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    // 4. Cadence Curve (Indigo line)
+    if (cadActive && cadences.length > 1 && validCads.length > 0) {
+      ctx.beginPath();
+      let cadStarted = false;
+      for (let i = 0; i < cadences.length; i++) {
+        const c = cadences[i];
+        if (c && c > 0) {
+          const x = getX(i);
+          const y = getYCad(c);
+          if (!cadStarted) {
+            ctx.moveTo(x, y);
+            cadStarted = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+      }
+      if (cadStarted) {
+        ctx.strokeStyle = '#818cf8';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    // 5. Heart Rate Line Curve (Rose line)
+    if (hrActive && hrs.length > 1) {
+      ctx.beginPath();
+      let hrStarted = false;
+      for (let i = 0; i < hrs.length; i++) {
+        const h = hrs[i];
+        if (h && h > 0) {
+          const x = getX(i);
+          const y = getYHR(h);
+          if (!hrStarted) {
+            ctx.moveTo(x, y);
+            hrStarted = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+      }
+      if (hrStarted) {
+        ctx.strokeStyle = '#f43f5e';
+        ctx.lineWidth = 1.75;
+        ctx.stroke();
+      }
+    }
+
+    // 6. X-Axis labels
+    ctx.fillStyle = '#71717a';
+    ctx.font = '9px monospace';
+    ctx.textBaseline = 'top';
+    ctx.textAlign = 'left';
+    ctx.fillText('0', padLeft, padTop + plotH + 6);
+    ctx.textAlign = 'center';
+    const midDist = (act?.distance_meters || 0) / 2;
+    ctx.fillText(formatDistance(midDist, unit), padLeft + plotW / 2, padTop + plotH + 6);
+    ctx.textAlign = 'right';
+    ctx.fillText(formatDistance(act?.distance_meters || 0, unit), width - padRight, padTop + plotH + 6);
+
+    // 7. Hairline scrubber & highlight dots
+    if (scrubIdx !== null && scrubIdx >= 0 && scrubIdx < n) {
+      const xScrub = getX(scrubIdx);
+      ctx.strokeStyle = '#e4e4e7';
+      ctx.lineWidth = 1;
+      if (typeof ctx.setLineDash === 'function') ctx.setLineDash([3, 3]);
+      ctx.beginPath();
+      ctx.moveTo(xScrub, padTop);
+      ctx.lineTo(xScrub, padTop + plotH);
+      ctx.stroke();
+      if (typeof ctx.setLineDash === 'function') ctx.setLineDash([]);
+
+      if (elevActive && elevValues[scrubIdx] !== undefined) {
+        ctx.beginPath();
+        ctx.arc(xScrub, getYElev(elevValues[scrubIdx]), 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#10b981';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      if (speedActive && speeds[scrubIdx] !== undefined && speeds[scrubIdx] > 0) {
+        ctx.beginPath();
+        ctx.arc(xScrub, getYSpeed(speeds[scrubIdx]), 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      if (cadActive && cadences[scrubIdx] !== undefined && cadences[scrubIdx] > 0) {
+        ctx.beginPath();
+        ctx.arc(xScrub, getYCad(cadences[scrubIdx]), 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#818cf8';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+
+      if (hrActive && hrs[scrubIdx] !== undefined && hrs[scrubIdx] > 0) {
+        ctx.beginPath();
+        ctx.arc(xScrub, getYHR(hrs[scrubIdx]), 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#f43f5e';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+  }
+
+  // Interactive stream toggles UI
+  function syncToggleButtons() {
+    const streamToggleDefs = [
+      { id: 'toggle-stream-elevation', key: 'elevation', activeCls: 'bg-emerald-500/20 text-emerald-400 border-emerald-500/30', available: hasElevData },
+      { id: 'toggle-stream-hr', key: 'hr', activeCls: 'bg-rose-500/20 text-rose-400 border-rose-500/30', available: hasHrData },
+      { id: 'toggle-stream-pace', key: 'pace', activeCls: 'bg-sky-500/20 text-sky-400 border-sky-500/30', available: hasSpeedData },
+      { id: 'toggle-stream-cadence', key: 'cadence', activeCls: 'bg-indigo-500/20 text-indigo-400 border-indigo-500/30', available: hasCadData }
+    ];
+
+    streamToggleDefs.forEach(({ id, key, activeCls, available }) => {
+      const btn = document.getElementById(id);
+      if (!btn) return;
+      if (!available) {
+        btn.className = 'stream-toggle-btn px-2.5 py-0.5 rounded text-xs font-semibold bg-zinc-800 text-zinc-600 border border-zinc-800/50 opacity-40 cursor-not-allowed';
+        btn.disabled = true;
+        btn.onclick = null;
+        return;
+      }
+      btn.disabled = false;
+      const isActive = streamVisibility[key] !== false;
+      if (isActive) {
+        btn.className = `stream-toggle-btn px-2.5 py-0.5 rounded text-xs font-semibold ${activeCls} border transition cursor-pointer`;
+      } else {
+        btn.className = 'stream-toggle-btn px-2.5 py-0.5 rounded text-xs font-semibold bg-zinc-800 text-zinc-500 border border-zinc-700/50 opacity-50 transition cursor-pointer';
+      }
+      btn.onclick = () => {
+        streamVisibility[key] = !streamVisibility[key];
+        syncToggleButtons();
+        drawProfile(currentScrub);
+      };
+    });
+  }
+
+  // Synchronize toggle buttons immediately (even for fallback workouts)
+  syncToggleButtons();
+
+  // Handle missing continuous stream
+  if (!hasStream) {
+    renderFallbackProfile(ctx, act, width, height, isStrength, unit);
+    if (elevEl) elevEl.textContent = 'Elev: —';
+    if (hrEl) hrEl.textContent = act?.avg_hr ? `HR: ${act.avg_hr} bpm` : 'HR: —';
+    if (distEl) distEl.textContent = 'Dist: —';
+    return;
+  }
+
+  // Initial draw
+  drawProfile(null);
+
+  // Interactive mouse scrubbing
+  canvas.onmousemove = (e) => {
+    const bRect = (typeof canvas.getBoundingClientRect === 'function')
+      ? canvas.getBoundingClientRect()
+      : { left: 0, top: 0, width, height };
+    const clientX = (e.clientX !== undefined) ? e.clientX : ((e.offsetX || 0) + bRect.left);
+    const xPix = clientX - bRect.left;
+    const clampedX = Math.max(padLeft, Math.min(padLeft + plotW, xPix));
+    const ratio = (clampedX - padLeft) / plotW;
+    const idx = Math.min(n - 1, Math.max(0, Math.round(ratio * (n - 1))));
+
+    // Live Readout
+    if (elevEl) {
+      if (hasElevData && elevValues[idx] !== undefined) {
+        elevEl.textContent = `Elev: ${Math.round(elevValues[idx])} ${elevUnit}`;
+      } else {
+        elevEl.textContent = 'Elev: —';
+      }
+    }
+    if (hrEl) {
+      if (hasHrData && hrs[idx] !== undefined && hrs[idx] > 0) {
+        hrEl.textContent = `HR: ${Math.round(hrs[idx])} bpm`;
+      } else {
+        hrEl.textContent = 'HR: —';
+      }
+    }
+    if (distEl) {
+      const dVal = (distances && distances[idx] !== undefined && distances[idx] > 0)
+        ? distances[idx]
+        : ((idx / Math.max(1, n - 1)) * (act?.distance_meters || 0));
+      distEl.textContent = `Dist: ${formatDistance(dVal, unit)}`;
+    }
+
+    // Synchronize Route Map Marker
+    if (coords && coords[idx]) {
+      updateScrubberMarker(coords[idx][0], coords[idx][1]);
+    }
+
+    drawProfile(idx);
+  };
+
+  canvas.onmouseleave = () => {
+    if (elevEl) elevEl.textContent = 'Elev: —';
+    if (hrEl) hrEl.textContent = 'HR: —';
+    if (distEl) distEl.textContent = 'Dist: —';
+    clearScrubberMarker();
+    drawProfile(null);
+  };
+
+  profileChartInstance = {
+    destroy: () => {
+      canvas.onmousemove = null;
+      canvas.onmouseleave = null;
+    }
+  };
+}
+
+/**
+ * Reprocesses all loaded activities in-memory using the latest telemetry extraction
+ * and metric calculation algorithms, then refreshes the table.
+ * @returns {number} Number of activities reprocessed
+ */
+export function reprocessAllActivities() {
+  if (!Array.isArray(currentActivities) || currentActivities.length === 0) return 0;
+
+  let count = 0;
+  for (const act of currentActivities) {
+    const telemetry = extractActivityTelemetry(act);
+
+    if (telemetry.hr && telemetry.hr.length > 0) {
+      const validHr = telemetry.hr.filter(v => typeof v === 'number' && v > 0);
+      if (validHr.length > 0) {
+        const sumHr = validHr.reduce((a, b) => a + b, 0);
+        act.avg_hr = Math.round(sumHr / validHr.length);
+        act.max_hr = Math.max(...validHr);
+      }
+    }
+
+    if (telemetry.elevation && telemetry.elevation.length > 1) {
+      let gain = 0;
+      for (let i = 1; i < telemetry.elevation.length; i++) {
+        const diff = telemetry.elevation[i] - telemetry.elevation[i - 1];
+        if (diff > 0.5) gain += diff;
+      }
+      if (gain > 0) {
+        act.elevation_gain_meters = Math.round(gain);
+      }
+    }
+
+    const durSec = act.moving_time_seconds || act.duration_seconds || 0;
+    if ((!act.tss && !act.training_stress_score) && durSec > 0 && act.avg_hr) {
+      const hours = durSec / 3600;
+      const hrRatio = Math.min(1.2, Math.max(0.4, (act.avg_hr - 60) / 120));
+      act.tss = Math.round(hours * hrRatio * hrRatio * 100);
+    }
+
+    act._reprocessed = true;
+    count++;
+  }
+
+  applyFiltersAndRender();
+  return count;
+}
+
+/**
+ * Setup activity filter and search event listeners.
+ */
+export function setupActivityEventListeners() {
+  const searchInput = document.getElementById('activity-search');
+  if (searchInput) {
+    let searchDebounceTimer = null;
+    searchInput.addEventListener('input', (e) => {
+      currentSearch = e.target.value;
+      currentPage = 1;
+      if (searchDebounceTimer) clearTimeout(searchDebounceTimer);
+      searchDebounceTimer = setTimeout(() => {
+        searchDebounceTimer = null;
+        applyFiltersAndRender();
+      }, 150);
+    });
+  }
+
+  const sortSelect = document.getElementById('activity-sort');
+  if (sortSelect) {
+    sortSelect.addEventListener('change', (e) => {
+      currentSort = e.target.value;
+      currentPage = 1;
+      applyFiltersAndRender();
+    });
+  }
+
+  const pageSizeSelect = document.getElementById('activity-page-size');
+  if (pageSizeSelect) {
+    pageSizeSelect.addEventListener('change', (e) => {
+      const parsed = parseInt(e.target.value, 10);
+      currentPageSize = Number.isFinite(parsed) && parsed > 0 ? parsed : 15;
+      currentPage = 1;
+      applyFiltersAndRender();
+    });
+  }
+
+  const prevPageBtn = document.getElementById('activity-page-prev');
+  if (prevPageBtn) {
+    prevPageBtn.addEventListener('click', () => {
+      if (currentPage > 1) {
+        currentPage -= 1;
+        applyFiltersAndRender();
+      }
+    });
+  }
+
+  const nextPageBtn = document.getElementById('activity-page-next');
+  if (nextPageBtn) {
+    nextPageBtn.addEventListener('click', () => {
+      currentPage += 1;
+      applyFiltersAndRender();
+    });
+  }
+
+  const reprocessBtn = document.getElementById('btn-reprocess-activities');
+  if (reprocessBtn) {
+    reprocessBtn.addEventListener('click', async () => {
+      const count = reprocessAllActivities();
+      const pat = (typeof localStorage !== 'undefined' ? localStorage.getItem('garmin_dash_gh_pat') : '') || '';
+      if (pat.trim()) {
+        reprocessBtn.disabled = true;
+        try {
+          const { runFastGarminSync } = await import('../main.js');
+          await runFastGarminSync({ forceRefresh: false });
+        } catch (err) {
+          const label = document.getElementById('table-sync-label');
+          if (label) label.textContent = 'Sync Failed';
+          setTimeout(() => {
+            if (label) label.textContent = 'Reprocess';
+          }, 2500);
+        } finally {
+          reprocessBtn.disabled = false;
+        }
+      } else {
+        const label = document.getElementById('table-sync-label');
+        if (label) {
+          label.textContent = `✓ Reprocessed ${count}`;
+          setTimeout(() => {
+            label.textContent = 'Reprocess';
+          }, 2500);
+        }
+        const syncModal = document.getElementById('garmin-sync-modal');
+        if (syncModal) {
+          syncModal.classList.remove('hidden');
+          syncModal.setAttribute('aria-hidden', 'false');
+        }
+      }
+    });
+  }
+
+  const expandBtn = document.getElementById('btn-expand-drawer');
+  if (expandBtn) {
+    expandBtn.addEventListener('click', toggleDrawerExpand);
+  }
+
+  const closeBtn = document.getElementById('btn-close-drawer');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', closeActivityDrawer);
+  }
+
+  const backdrop = document.getElementById('drawer-backdrop');
+  if (backdrop) {
+    backdrop.addEventListener('click', closeActivityDrawer);
+  }
+
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape' && currentSelectedActivity) {
+      closeActivityDrawer();
+    }
+  });
+}
+
+/**
+ * Sets active sport filter.
+ * @param {string} sport - 'all' | 'cycling' | 'hiking' | 'running' | 'strength' | 'weights'
+ */
+export function setActivitySportFilter(sport) {
+  currentFilter = sport;
+  applyFiltersAndRender();
+}
+
+function isValidGpsCoord(lat, lng) {
+  return (
+    typeof lat === 'number' &&
+    typeof lng === 'number' &&
+    Number.isFinite(lat) &&
+    Number.isFinite(lng) &&
+    lat >= -90 &&
+    lat <= 90 &&
+    lng >= -180 &&
+    lng <= 180 &&
+    !(Math.abs(lat) < 1e-4 && Math.abs(lng) < 1e-4)
+  );
+}
+
+function isValidEncodedPolyline(poly) {
+  if (typeof poly !== 'string' || poly.length === 0) return false;
+  for (let i = 0; i < poly.length; i++) {
+    const code = poly.charCodeAt(i);
+    if (code < 63 || code > 126) return false;
+  }
+  return true;
+}
+
+function renderMiniRouteSvg(act) {
+  let coords = [];
+  const poly = act?.summary_polyline || act?.polyline || act?.gps_track?.polyline || act?.gps_track?.encoded_polyline;
+  if (typeof poly === 'string' && poly.length > 0) {
+    if (!isValidEncodedPolyline(poly)) return '';
+    coords = decodePolyline(poly);
+  } else if (Array.isArray(act?.gps_track?.points) && act.gps_track.points.length > 1) {
+    coords = act.gps_track.points.map(p => (Array.isArray(p) ? [Number(p[0]), Number(p[1])] : [NaN, NaN]));
+  }
+  if (!coords || coords.length < 2) return '';
+
+  let minLat = Infinity, maxLat = -Infinity, minLng = Infinity, maxLng = -Infinity;
+  for (const [lat, lng] of coords) {
+    if (!isValidGpsCoord(lat, lng)) continue;
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lng < minLng) minLng = lng;
+    if (lng > maxLng) maxLng = lng;
+  }
+  if (!Number.isFinite(minLat) || !Number.isFinite(maxLat) || !Number.isFinite(minLng) || !Number.isFinite(maxLng)) {
+    return '';
+  }
+
+  const w = 140;
+  const h = 64;
+  const pad = 6;
+  const latSpan = Math.max(maxLat - minLat, 1e-5);
+  const lngSpan = Math.max(maxLng - minLng, 1e-5);
+  const scale = Math.min((w - pad * 2) / lngSpan, (h - pad * 2) / latSpan);
+  if (!Number.isFinite(scale) || scale <= 0) return '';
+  const xOff = (w - lngSpan * scale) / 2;
+  const yOff = (h - latSpan * scale) / 2;
+
+  const step = Math.max(1, Math.floor(coords.length / 80));
+  const pts = [];
+  for (let i = 0; i < coords.length; i += step) {
+    const [lat, lng] = coords[i];
+    if (!isValidGpsCoord(lat, lng)) continue;
+    const x = xOff + (lng - minLng) * scale;
+    const y = h - (yOff + (lat - minLat) * scale);
+    if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+    pts.push(`${x.toFixed(1)},${y.toFixed(1)}`);
+  }
+  if (pts.length < 2) return '';
+  const startPt = pts[0].split(',');
+  const endPt = pts[pts.length - 1].split(',');
+
+  return `
     <div class="hidden sm:flex items-center justify-center bg-[#0b0714]/80 border border-[#2d2147] rounded-xl px-3 py-2 shrink-0">
-      <svg width="${u}" height="${b}" viewBox="0 0 ${u} ${b}" class="overflow-visible">
-        <polyline fill="none" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${g.join(" ")}" />
-        <circle cx="${N[0]}" cy="${N[1]}" r="3" fill="#10b981" />
-        <circle cx="${M[0]}" cy="${M[1]}" r="3" fill="#f43f5e" />
+      <svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}" class="overflow-visible">
+        <polyline fill="none" stroke="#a855f7" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="${pts.join(' ')}" />
+        <circle cx="${startPt[0]}" cy="${startPt[1]}" r="3" fill="#10b981" />
+        <circle cx="${endPt[0]}" cy="${endPt[1]}" r="3" fill="#f43f5e" />
       </svg>
     </div>
-  `}function Nt(e){const t=String(e||"other").toLowerCase().trim(),s=t.charAt(0).toUpperCase()+t.slice(1).replace(/_/g," ");if(t==="cycling"||t==="cycle"||t==="indoor_cycling")return{badgeClass:"badge-cycling",label:s||"Cycling",isStrength:!1,isIndoor:t==="indoor_cycling",isCycling:!0,iconSvg:'<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5" stroke-width="1.8"/><circle cx="18.5" cy="17.5" r="3.5" stroke-width="1.8"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 6a1 1 0 100-2 1 1 0 000 2zm-3 11.5V14l-3-3 4-3 2 3h3"/></svg>'};if(t==="running"||t==="run"||t==="treadmill_running")return{badgeClass:"badge-running",label:s||"Running",isStrength:!1,isIndoor:t==="treadmill_running",isCycling:!1,iconSvg:'<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'};if(t==="hiking"||t==="hike")return{badgeClass:"badge-hiking",label:s||"Hiking",isStrength:!1,isIndoor:!1,isCycling:!1,iconSvg:'<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 20l6-10 4 6 3-4 5 8H3z"/></svg>'};if(t==="walking"||t==="walk")return{badgeClass:"badge-walking",label:s||"Walking",isStrength:!1,isIndoor:!1,isCycling:!1,iconSvg:'<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 4a2 2 0 11-4 0 2 2 0 014 0zm-2 4l-2 6 3 2v6m-3-8l-3 4m5-10l3 3 2-1"/></svg>'};if(t==="strength"||t==="weights"||t==="strength_training")return{badgeClass:"badge-strength",label:t==="weights"?"Weights":"Strength",isStrength:!0,isIndoor:!0,isCycling:!1,iconSvg:'<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6.5 6.5v11M17.5 6.5v11M3.5 8.5v7M20.5 8.5v7M6.5 12h11"/></svg>'};const n=["cardio","stair_stepper","elliptical","yoga","pilates","indoor_rowing"].includes(t);return{badgeClass:"badge-other",label:s||"Workout",isStrength:!1,isIndoor:n,isCycling:!1,iconSvg:'<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12h4l3-7 4 14 3-7h4"/></svg>'}}function $t(e,t="km"){const s=++lt,n=document.getElementById("today-activity-section");if(!n)return;const r=Array.isArray(e)?e.filter(c=>c&&typeof c=="object"):[];if(r.length===0){Le=[],n.classList.add("hidden"),n.innerHTML="";return}const o=[...r].sort((c,g)=>{const N=String(c?.start_time||c?.date||""),M=String(g?.start_time||g?.date||""),p=Date.parse(N),w=Date.parse(M),l=Number.isFinite(p),i=Number.isFinite(w);return l!==i?i?1:-1:l&&i&&p!==w?w-p:M.localeCompare(N)}),a=new Date,u=`${a.getFullYear()}-${String(a.getMonth()+1).padStart(2,"0")}-${String(a.getDate()).padStart(2,"0")}`,b=o.filter(c=>String(c?.start_time||c?.date||"").slice(0,10)===u),v=b.length>0,A=v?b:[o[0]];Le=A;const d=Ve(),E=!!(d&&typeof fetch=="function"),R=[],h=A.map((c,g)=>{const N=String(c.start_time||c.date||""),M=N.match(/[T ](\d{2}:\d{2})/),p=Oe(N);let w=p;v?w=M?`Today @ ${M[1]}`:"Today":M&&(w=`${p} @ ${M[1]}`);const l=Nt(c.sport),i=l.isStrength,x=l.isIndoor,m=l.isCycling,k=Number(c.distance_meters||0),$=Number(c.duration_seconds||c.moving_time_seconds||0),T=Number(c.moving_time_seconds||$||0),P=Number(c.elevation_gain_meters||0),L=Number(c.calories||0),C=Number(c.avg_hr||0),_=Number(c.max_hr||0),z=Number(c.tss||c.training_stress_score||0),I=[];if(!i&&k>0&&I.push({label:"Distance",value:ve(k,t)}),$>0&&I.push({label:"Time",value:qe($)}),!i&&m&&k>0&&T>0)I.push({label:"Avg Speed",value:Pe(k/T,t)});else if(!i&&(Number(c.avg_pace_sec_km||0)>0||k>0&&$>0)){const K=Number(c.avg_pace_sec_km||0)>0?Number(c.avg_pace_sec_km):$/(k/1e3);I.push({label:"Avg Pace",value:Fe(K,t)})}!i&&P>0&&I.push({label:"Total Ascent",value:De(P,t)}),C>0&&I.push({label:"Avg HR",value:`${Math.round(C)} bpm`}),L>0&&I.push({label:"Calories",value:`${Math.round(L).toLocaleString()} kcal`}),z>0&&I.push({label:"Training Load",value:`${Math.round(z)} TSS`});const Y=I.map(K=>`
+  `;
+}
+
+function getSportIconAndBadge(sportRaw) {
+  const sport = String(sportRaw || 'other').toLowerCase().trim();
+  const formatted = sport.charAt(0).toUpperCase() + sport.slice(1).replace(/_/g, ' ');
+
+  if (sport === 'cycling' || sport === 'cycle' || sport === 'indoor_cycling') {
+    const isIndoor = sport === 'indoor_cycling';
+    return {
+      badgeClass: 'badge-cycling',
+      label: formatted || 'Cycling',
+      isStrength: false,
+      isIndoor,
+      isCycling: true,
+      iconSvg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5" stroke-width="1.8"/><circle cx="18.5" cy="17.5" r="3.5" stroke-width="1.8"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M15 6a1 1 0 100-2 1 1 0 000 2zm-3 11.5V14l-3-3 4-3 2 3h3"/></svg>'
+    };
+  }
+  if (sport === 'running' || sport === 'run' || sport === 'treadmill_running') {
+    const isIndoor = sport === 'treadmill_running';
+    return {
+      badgeClass: 'badge-running',
+      label: formatted || 'Running',
+      isStrength: false,
+      isIndoor,
+      isCycling: false,
+      iconSvg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'
+    };
+  }
+  if (sport === 'hiking' || sport === 'hike') {
+    return {
+      badgeClass: 'badge-hiking',
+      label: formatted || 'Hiking',
+      isStrength: false,
+      isIndoor: false,
+      isCycling: false,
+      iconSvg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 20l6-10 4 6 3-4 5 8H3z"/></svg>'
+    };
+  }
+  if (sport === 'walking' || sport === 'walk') {
+    return {
+      badgeClass: 'badge-walking',
+      label: formatted || 'Walking',
+      isStrength: false,
+      isIndoor: false,
+      isCycling: false,
+      iconSvg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M13 4a2 2 0 11-4 0 2 2 0 014 0zm-2 4l-2 6 3 2v6m-3-8l-3 4m5-10l3 3 2-1"/></svg>'
+    };
+  }
+  if (sport === 'strength' || sport === 'weights' || sport === 'strength_training') {
+    return {
+      badgeClass: 'badge-strength',
+      label: sport === 'weights' ? 'Weights' : 'Strength',
+      isStrength: true,
+      isIndoor: true,
+      isCycling: false,
+      iconSvg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M6.5 6.5v11M17.5 6.5v11M3.5 8.5v7M20.5 8.5v7M6.5 12h11"/></svg>'
+    };
+  }
+  const isIndoor = ['cardio', 'stair_stepper', 'elliptical', 'yoga', 'pilates', 'indoor_rowing'].includes(sport);
+  return {
+    badgeClass: 'badge-other',
+    label: formatted || 'Workout',
+    isStrength: false,
+    isIndoor,
+    isCycling: false,
+    iconSvg: '<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 12h4l3-7 4 14 3-7h4"/></svg>'
+  };
+}
+
+/**
+ * Renders Today's (or Latest) Activity minimalistic hero card at the top of the homepage.
+ * @param {Array} activities
+ * @param {string} unit - 'km' or 'mi'
+ */
+export function renderTodayActivityBanner(activities, unit = 'km') {
+  const myGen = ++bannerRenderGeneration;
+  const container = document.getElementById('today-activity-section');
+  if (!container) return;
+
+  const validActivities = Array.isArray(activities)
+    ? activities.filter(a => a && typeof a === 'object')
+    : [];
+
+  if (validActivities.length === 0) {
+    currentTodayActivities = [];
+    container.classList.add('hidden');
+    container.innerHTML = '';
+    return;
+  }
+
+  const sorted = [...validActivities].sort((a, b) => {
+    const da = String(a?.start_time || a?.date || '');
+    const db = String(b?.start_time || b?.date || '');
+    const ta = Date.parse(da);
+    const tb = Date.parse(db);
+    const aValid = Number.isFinite(ta);
+    const bValid = Number.isFinite(tb);
+    if (aValid !== bValid) return bValid ? 1 : -1;
+    if (aValid && bValid && ta !== tb) return tb - ta;
+    return db.localeCompare(da);
+  });
+
+  const now = new Date();
+  const todayIso = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  const todaysActs = sorted.filter(a => String(a?.start_time || a?.date || '').slice(0, 10) === todayIso);
+  const hasToday = todaysActs.length > 0;
+  const displayActs = hasToday ? todaysActs : [sorted[0]];
+  currentTodayActivities = displayActs;
+
+  const currentRawKey = getStoredKey();
+  const canFetchShards = Boolean(currentRawKey && typeof fetch === 'function');
+  const pendingShardActs = [];
+
+  const cardsHtml = displayActs.map((act, idx) => {
+    const rawDate = String(act.start_time || act.date || '');
+    const timeMatch = rawDate.match(/[T ](\d{2}:\d{2})/);
+    const formattedDate = formatDate(rawDate);
+    let timeLabel = formattedDate;
+    if (hasToday) {
+      timeLabel = timeMatch ? `Today @ ${timeMatch[1]}` : 'Today';
+    } else if (timeMatch) {
+      timeLabel = `${formattedDate} @ ${timeMatch[1]}`;
+    }
+
+    const sportInfo = getSportIconAndBadge(act.sport);
+    const isStrength = sportInfo.isStrength;
+    const isIndoor = sportInfo.isIndoor;
+    const isCycling = sportInfo.isCycling;
+
+    const distM = Number(act.distance_meters || 0);
+    const durSec = Number(act.duration_seconds || act.moving_time_seconds || 0);
+    const movSec = Number(act.moving_time_seconds || durSec || 0);
+    const elevM = Number(act.elevation_gain_meters || 0);
+    const calories = Number(act.calories || 0);
+    const avgHr = Number(act.avg_hr || 0);
+    const maxHr = Number(act.max_hr || 0);
+    const tss = Number(act.tss || act.training_stress_score || 0);
+
+    const metrics = [];
+    if (!isStrength && distM > 0) {
+      metrics.push({ label: 'Distance', value: formatDistance(distM, unit) });
+    }
+    if (durSec > 0) {
+      metrics.push({ label: 'Time', value: formatSplitDuration(durSec) });
+    }
+    if (!isStrength && isCycling && distM > 0 && movSec > 0) {
+      metrics.push({ label: 'Avg Speed', value: formatSpeed(distM / movSec, unit) });
+    } else if (!isStrength && (Number(act.avg_pace_sec_km || 0) > 0 || (distM > 0 && durSec > 0))) {
+      const paceSecKm = Number(act.avg_pace_sec_km || 0) > 0
+        ? Number(act.avg_pace_sec_km)
+        : (durSec / (distM / 1000.0));
+      metrics.push({ label: 'Avg Pace', value: formatPace(paceSecKm, unit) });
+    }
+    if (!isStrength && elevM > 0) {
+      metrics.push({ label: 'Total Ascent', value: formatElevation(elevM, unit) });
+    }
+    if (avgHr > 0) {
+      metrics.push({ label: 'Avg HR', value: `${Math.round(avgHr)} bpm` });
+    }
+    if (calories > 0) {
+      metrics.push({ label: 'Calories', value: `${Math.round(calories).toLocaleString()} kcal` });
+    }
+    if (tss > 0) {
+      metrics.push({ label: 'Training Load', value: `${Math.round(tss)} TSS` });
+    }
+
+    const metricsHtml = metrics.map(m => `
       <div class="bg-[#0b0714]/60 sm:bg-transparent border border-[#2d2147]/70 sm:border-0 rounded-xl sm:rounded-none px-3 py-2 sm:p-0">
-        <div class="text-base sm:text-xl font-bold font-mono text-purple-50 tabular-nums leading-tight">${B(K.value)}</div>
-        <div class="text-[10px] sm:text-[11px] text-purple-300/65 mt-0.5">${B(K.label)}</div>
+        <div class="text-base sm:text-xl font-bold font-mono text-purple-50 tabular-nums leading-tight">${escapeHtml(m.value)}</div>
+        <div class="text-[10px] sm:text-[11px] text-purple-300/65 mt-0.5">${escapeHtml(m.label)}</div>
       </div>
-    `).join("");let F=i?"":At(c);if(!F)if(i||x){const K=i?"Indoor Strength":"Indoor",O=C>0?`${Math.round(C)} bpm`:B(l.label),y=_>0?`Max ${Math.round(_)} bpm`:$>0?qe($):"";F=`
+    `).join('');
+
+    const routeSvg = isStrength ? '' : renderMiniRouteSvg(act);
+    let rightVisualHtml = routeSvg;
+
+    if (!rightVisualHtml) {
+      if (isStrength || isIndoor) {
+        const badgeCategory = isStrength ? 'Indoor Strength' : 'Indoor';
+        const badgePrimary = avgHr > 0 ? `${Math.round(avgHr)} bpm` : escapeHtml(sportInfo.label);
+        const badgeSecondary = maxHr > 0
+          ? `Max ${Math.round(maxHr)} bpm`
+          : (durSec > 0 ? formatSplitDuration(durSec) : '');
+        rightVisualHtml = `
           <div class="hidden sm:flex flex-col items-center justify-center bg-[#0b0714]/80 border border-[#2d2147] rounded-xl px-4 py-2.5 min-w-[112px] shrink-0 text-center">
-            <span class="text-[10px] font-mono uppercase tracking-wider text-purple-300/80">${K}</span>
-            <span class="text-sm font-bold font-mono text-rose-300 mt-0.5 tabular-nums">${O}</span>
-            ${y?`<span class="text-[10px] font-mono text-purple-300/60 mt-0.5">${B(y)}</span>`:""}
+            <span class="text-[10px] font-mono uppercase tracking-wider text-purple-300/80">${badgeCategory}</span>
+            <span class="text-sm font-bold font-mono text-rose-300 mt-0.5 tabular-nums">${badgePrimary}</span>
+            ${badgeSecondary ? `<span class="text-[10px] font-mono text-purple-300/60 mt-0.5">${escapeHtml(badgeSecondary)}</span>` : ''}
           </div>
-        `}else c.id&&c.has_streams&&!c._streamsLoaded&&E&&(c._bannerShardKey!==d||_e.has(`${d}::${String(c.id)}`))?(R.push(c),F=`
+        `;
+      } else if (
+        act.id &&
+        act.has_streams &&
+        !act._streamsLoaded &&
+        canFetchShards &&
+        (act._bannerShardKey !== currentRawKey || inFlightShards.has(`${currentRawKey}::${String(act.id)}`))
+      ) {
+        pendingShardActs.push(act);
+        rightVisualHtml = `
           <div class="hidden sm:flex flex-col items-center justify-center bg-[#0b0714]/80 border border-[#2d2147] rounded-xl px-4 py-2.5 min-w-[112px] shrink-0 text-center">
             <span class="text-[10px] font-mono uppercase tracking-wider text-purple-300/75">GPS Route</span>
-            <span class="text-xs font-mono text-purple-300/65 mt-0.5">${C>0?`${Math.round(C)} bpm`:"Loading\u2026"}</span>
+            <span class="text-xs font-mono text-purple-300/65 mt-0.5">${avgHr > 0 ? `${Math.round(avgHr)} bpm` : 'Loading…'}</span>
           </div>
-        `):C>0&&(F=`
+        `;
+      } else if (avgHr > 0) {
+        rightVisualHtml = `
           <div class="hidden sm:flex flex-col items-center justify-center bg-[#0b0714]/80 border border-[#2d2147] rounded-xl px-4 py-2.5 min-w-[112px] shrink-0 text-center">
             <span class="text-[10px] font-mono uppercase tracking-wider text-purple-300/75">Heart Rate</span>
-            <span class="text-sm font-bold font-mono text-rose-300 mt-0.5 tabular-nums">${Math.round(C)} bpm</span>
-            ${_>0?`<span class="text-[10px] font-mono text-purple-300/60 mt-0.5">Max ${Math.round(_)} bpm</span>`:""}
+            <span class="text-sm font-bold font-mono text-rose-300 mt-0.5 tabular-nums">${Math.round(avgHr)} bpm</span>
+            ${maxHr > 0 ? `<span class="text-[10px] font-mono text-purple-300/60 mt-0.5">Max ${Math.round(maxHr)} bpm</span>` : ''}
           </div>
-        `);const oe=v?"TODAY":`LATEST ACTIVITY \u2022 ${B(p)}`;return`
-      <div data-today-act-idx="${g}" role="button" tabindex="0" class="bg-[#130d21] border border-[#2d2147] hover:border-purple-500/60 rounded-2xl p-4 sm:p-5 transition-card cursor-pointer shadow-lg shadow-purple-950/20">
+        `;
+      }
+    }
+
+    const statusBadgeText = hasToday ? 'TODAY' : `LATEST ACTIVITY • ${escapeHtml(formattedDate)}`;
+    const statusBadgeClasses = hasToday
+      ? 'text-emerald-300 border-emerald-500/35 bg-emerald-500/15'
+      : 'text-purple-300 border-purple-500/35 bg-purple-500/15';
+
+    return `
+      <div data-today-act-idx="${idx}" role="button" tabindex="0" class="bg-[#130d21] border border-[#2d2147] hover:border-purple-500/60 rounded-2xl p-4 sm:p-5 transition-card cursor-pointer shadow-lg shadow-purple-950/20">
         <div class="flex items-center justify-between gap-4">
           <div class="min-w-0 flex-1 space-y-2.5 sm:space-y-3">
             <div class="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs text-purple-300/80">
-              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${v?"text-emerald-300 border-emerald-500/35 bg-emerald-500/15":"text-purple-300 border-purple-500/35 bg-purple-500/15"}">
-                ${oe}
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border ${statusBadgeClasses}">
+                ${statusBadgeText}
               </span>
-              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold ${l.badgeClass}">
-                ${l.iconSvg}
-                <span>${B(l.label)}</span>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-semibold ${sportInfo.badgeClass}">
+                ${sportInfo.iconSvg}
+                <span>${escapeHtml(sportInfo.label)}</span>
               </span>
-              <span class="hidden sm:inline text-purple-400/60">\u2022</span>
-              <span class="font-mono text-[11px] text-purple-300/70">${B(w)}</span>
+              <span class="hidden sm:inline text-purple-400/60">•</span>
+              <span class="font-mono text-[11px] text-purple-300/70">${escapeHtml(timeLabel)}</span>
             </div>
 
             <div class="text-base sm:text-xl font-semibold text-white tracking-tight truncate">
-              ${B(c.title||`${l.label} Session`)}
+              ${escapeHtml(act.title || `${sportInfo.label} Session`)}
             </div>
 
             <div class="grid grid-cols-2 sm:flex sm:flex-wrap sm:items-center gap-2 sm:gap-x-7 sm:gap-y-2 pt-1">
-              ${Y}
+              ${metricsHtml}
             </div>
           </div>
 
-          ${F}
+          ${rightVisualHtml}
         </div>
       </div>
-    `}).join("");if(n.classList.remove("hidden"),n.innerHTML=`
+    `;
+  }).join('');
+
+  container.classList.remove('hidden');
+  container.innerHTML = `
     <div class="space-y-3">
       <div class="flex items-center justify-between gap-2 pb-2 border-b border-[#2d2147]">
         <div class="flex items-center space-x-2 min-w-0">
           <h2 class="text-sm sm:text-base font-semibold text-white tracking-tight truncate">Today's Activities</h2>
-          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border whitespace-nowrap shrink-0 ${v?"text-emerald-300 border-emerald-500/35 bg-emerald-500/15":"text-purple-300 border-purple-500/35 bg-purple-500/15"}">
-            ${v?`${b.length} TODAY`:"LATEST"}
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-mono font-semibold border whitespace-nowrap shrink-0 ${hasToday ? 'text-emerald-300 border-emerald-500/35 bg-emerald-500/15' : 'text-purple-300 border-purple-500/35 bg-purple-500/15'}">
+            ${hasToday ? `${todaysActs.length} TODAY` : 'LATEST'}
           </span>
         </div>
         <div class="flex items-center space-x-2 shrink-0">
-          ${v?"":'<span class="hidden sm:inline text-[11px] text-zinc-400">No activities recorded today yet</span>'}
+          ${!hasToday ? '<span class="hidden sm:inline text-[11px] text-zinc-400">No activities recorded today yet</span>' : ''}
           <button
             type="button"
             data-open-calendar="true"
@@ -116,7 +2562,34 @@ import{formatDuration as it}from"./endurance.js";import{renderRouteMap as rt,des
         </div>
       </div>
       <div class="space-y-3">
-        ${h}
+        ${cardsHtml}
       </div>
     </div>
-  `,A.forEach((c,g)=>{const N=n.querySelector(`[data-today-act-idx="${g}"]`);N&&(N.addEventListener("click",()=>ze(c,t)),N.addEventListener("keydown",M=>{(M.key==="Enter"||M.key===" ")&&(typeof M.preventDefault=="function"&&M.preventDefault(),ze(c,t))}))}),R.length>0)for(const c of R)c._bannerShardKey=d,dt(c.id,c).then(g=>{lt===s&&(g&&typeof g=="object"||c._streamsLoaded||c._bannerShardKey===d)&&$t(r,t)})}export{xe as applyFiltersAndRender,It as clearActivityCaches,Je as closeActivityDrawer,B as escapeHtml,pt as extractActivityTelemetry,Oe as formatDate,ve as formatDistance,De as formatElevation,Fe as formatPace,Pe as formatSpeed,qe as formatSplitDuration,dt as loadActivityStreamShard,ze as openActivityDrawer,Ae as renderActivityProfileChart,Rt as renderActivityTable,$t as renderTodayActivityBanner,kt as reprocessAllActivities,ft as resetStreamVisibilityForActivity,Pt as setActivitySportFilter,Lt as setStreamPackIndex,Ht as setupActivityEventListeners,se as streamVisibility,_t as toggleDrawerExpand};
+  `;
+
+  displayActs.forEach((act, idx) => {
+    const card = container.querySelector(`[data-today-act-idx="${idx}"]`);
+    if (card) {
+      card.addEventListener('click', () => openActivityDrawer(act, unit));
+      card.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          if (typeof e.preventDefault === 'function') e.preventDefault();
+          openActivityDrawer(act, unit);
+        }
+      });
+    }
+  });
+
+  if (pendingShardActs.length > 0) {
+    for (const act of pendingShardActs) {
+      act._bannerShardKey = currentRawKey;
+      loadActivityStreamShard(act.id, act).then((shard) => {
+        if (bannerRenderGeneration !== myGen) return;
+        if ((shard && typeof shard === 'object') || act._streamsLoaded || act._bannerShardKey === currentRawKey) {
+          renderTodayActivityBanner(validActivities, unit);
+        }
+      });
+    }
+  }
+}
+

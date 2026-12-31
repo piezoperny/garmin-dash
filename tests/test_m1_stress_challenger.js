@@ -541,14 +541,14 @@ async function runAdversarialStressSuite() {
   // ===========================================================================
   console.log('\n--- Section 4: Multi-Chart Concurrent Resizing & Power Oscillation ---');
 
-  const cardPaceZone = new MockElement('div', 'card-pace-zone');
-  const paceContainer = new MockElement('div', 'pace-container');
-  paceContainer.setRect(280, 260);
-  const paceCanvas = new MockCanvas('pace-zone-chart', 280, 260);
-  cardPaceZone.appendChild(paceContainer);
-  paceContainer.appendChild(paceCanvas);
-  elements.set('card-pace-zone', cardPaceZone);
-  elements.set('pace-zone-chart', paceCanvas);
+  const cardPowerCurve = new MockElement('div', 'card-power-curve');
+  const powerCurveContainer = new MockElement('div', 'power-curve-container');
+  powerCurveContainer.setRect(280, 260);
+  const powerCurveCanvas = new MockCanvas('power-curve-chart', 280, 260);
+  cardPowerCurve.appendChild(powerCurveContainer);
+  powerCurveContainer.appendChild(powerCurveCanvas);
+  elements.set('card-power-curve', cardPowerCurve);
+  elements.set('power-curve-chart', powerCurveCanvas);
 
   const cardTrends = new MockElement('div', 'card-threshold-trends');
   const trendsContainer = new MockElement('div', 'trends-container');
@@ -572,12 +572,27 @@ async function runAdversarialStressSuite() {
         { zone: 'Z1', seconds: 1200 },
         { zone: 'Z2', seconds: 3600 }
       ],
-      pace_zones: [
-        { zone: 'Recovery', short_label: 'Rec', seconds: 3600 },
-        { zone: 'Endurance', short_label: 'End', seconds: 7200 }
-      ],
+      power_curve: {
+        durations: [5, 60, 300, 1200],
+        labels: ['5s', '1m', '5m', '20m'],
+        has_data: true,
+        windows: {
+          all_time: [
+            { duration_sec: 5, label: '5s', watts: 850, date: '2026-09-01', activity_title: 'Ride' },
+            { duration_sec: 60, label: '1m', watts: 450, date: '2026-09-01', activity_title: 'Ride' },
+            { duration_sec: 300, label: '5m', watts: 340, date: '2026-09-01', activity_title: 'Ride' },
+            { duration_sec: 1200, label: '20m', watts: 295, date: '2026-09-01', activity_title: 'Ride' }
+          ],
+          '90d': [
+            { duration_sec: 5, label: '5s', watts: 820, date: '2026-09-01', activity_title: 'Ride' },
+            { duration_sec: 60, label: '1m', watts: 430, date: '2026-09-01', activity_title: 'Ride' },
+            { duration_sec: 300, label: '5m', watts: 330, date: '2026-09-01', activity_title: 'Ride' },
+            { duration_sec: 1200, label: '20m', watts: 290, date: '2026-09-01', activity_title: 'Ride' }
+          ]
+        }
+      },
       threshold_trends: [
-        { date: '2026-09-01', vo2max: 52, cycling_ftp: 280, lthr: 168 }
+        { date: '2026-09-01', vo2max: 52, vo2max_running: 52, vo2max_cycling: 50, cycling_ftp: 280, lthr: 168 }
       ]
     }
   };
@@ -598,13 +613,13 @@ async function runAdversarialStressSuite() {
       const [vw, vh] = viewports[cycle % viewports.length];
       hrContainer.setRect(vw, vh);
       powerCanvasContainer.setRect(vw, vh);
-      paceContainer.setRect(vw, vh);
+      powerCurveContainer.setRect(vw, vh);
       trendsContainer.setRect(vw, vh);
 
       // Render all 4 charts
       physiologicalModule.renderHeartRateZoneChart(currentRollup);
       physiologicalModule.renderPowerZoneChart(currentRollup);
-      physiologicalModule.renderPaceZoneChart(currentRollup);
+      physiologicalModule.renderPowerCurveChart(currentRollup);
       physiologicalModule.renderThresholdTrendsChart(currentRollup);
 
       // Verify HR Chart dimensions and circularity
@@ -616,9 +631,9 @@ async function runAdversarialStressSuite() {
       // Verify Power Card direct children invariant (never ballooning!)
       assert.strictEqual(cardPowerZone.children.length, 2);
 
-      // Verify Pace Chart dimensions
-      assert.strictEqual(paceCanvas.style.width, `${vw}px`);
-      assert.strictEqual(paceCanvas.style.height, `${vh}px`);
+      // Verify Power Curve Chart dimensions
+      assert.strictEqual(powerCurveCanvas.style.width, `${vw}px`);
+      assert.strictEqual(powerCurveCanvas.style.height, `${vh}px`);
 
       // Verify Trends Chart dimensions
       assert.strictEqual(trendsCanvas.style.width, `${vw}px`);

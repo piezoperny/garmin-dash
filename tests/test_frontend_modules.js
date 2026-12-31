@@ -119,7 +119,7 @@ async function runFrontendModuleTests() {
       'kpi-status',
       'hr-zone-chart',
       'power-zone-chart',
-      'pace-zone-chart',
+      'power-curve-chart',
       'threshold-trends-chart',
       'activity-table',
       'btn-lock-dashboard',

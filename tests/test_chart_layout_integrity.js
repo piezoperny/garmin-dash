@@ -150,18 +150,44 @@ async function runChartIntegrityTests() {
         { zone: 'Z6 Anaerobic', seconds: 1800 },
         { zone: 'Z7 Neuromuscular', seconds: 600 }
       ],
-      pace_zones: [
-        { zone: 'Recovery', short_label: 'Rec', seconds: 18000 },
-        { zone: 'Aerobic', short_label: 'Aer', seconds: 64000 },
-        { zone: 'Tempo', short_label: 'Tempo', seconds: 24000 },
-        { zone: 'Threshold', short_label: 'Thr', seconds: 14000 },
-        { zone: 'Interval', short_label: 'Int', seconds: 4000 }
-      ],
+      power_curve: {
+        durations: [5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200],
+        labels: ['5s', '15s', '30s', '1m', '2m', '5m', '10m', '20m', '30m', '1h', '2h'],
+        has_data: true,
+        windows: {
+          all_time: [
+            { duration_sec: 5, label: '5s', watts: 850, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 15, label: '15s', watts: 720, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 30, label: '30s', watts: 580, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 60, label: '1m', watts: 450, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 120, label: '2m', watts: 380, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 300, label: '5m', watts: 340, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 600, label: '10m', watts: 315, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 1200, label: '20m', watts: 295, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 1800, label: '30m', watts: 280, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 3600, label: '1h', watts: 260, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 7200, label: '2h', watts: 235, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' }
+          ],
+          '90d': [
+            { duration_sec: 5, label: '5s', watts: 820, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 15, label: '15s', watts: 700, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 30, label: '30s', watts: 560, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 60, label: '1m', watts: 440, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 120, label: '2m', watts: 370, date: '2026-10-10', activity_id: 'c1', activity_title: 'Sprint Ride' },
+            { duration_sec: 300, label: '5m', watts: 335, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 600, label: '10m', watts: 310, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 1200, label: '20m', watts: 290, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 1800, label: '30m', watts: 275, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 3600, label: '1h', watts: 255, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' },
+            { duration_sec: 7200, label: '2h', watts: 230, date: '2026-10-12', activity_id: 'c2', activity_title: 'Climb Ride' }
+          ]
+        }
+      },
       threshold_trends: [
-        { date: '2026-09-01', vo2max: 51, ftp: 268, lthr: 165 },
-        { date: '2026-09-15', vo2max: 52, ftp: 272, lthr: 166 },
-        { date: '2026-10-01', vo2max: 53, ftp: 276, lthr: 167 },
-        { date: '2026-10-15', vo2max: 54, ftp: 280, lthr: 168 }
+        { date: '2026-09-01', vo2max: 51, vo2max_running: 51, vo2max_cycling: 49, ftp: 268, lthr: 165 },
+        { date: '2026-09-15', vo2max: 52, vo2max_running: 52, vo2max_cycling: 50, ftp: 272, lthr: 166 },
+        { date: '2026-10-01', vo2max: 53, vo2max_running: 53, vo2max_cycling: 51, ftp: 276, lthr: 167 },
+        { date: '2026-10-15', vo2max: 54, vo2max_running: 54, vo2max_cycling: 52, ftp: 280, lthr: 168 }
       ]
     }
   };
@@ -191,10 +217,10 @@ async function runChartIntegrityTests() {
     physiologicalModule.renderPowerZoneChart(sampleRollup);
     verifyCartesianIntegrity(powerCanvas, vp.width, 'power-zone-chart');
 
-    // 5. Pace Zones Bar Chart
-    const paceCanvas = dom.registerCanvas('pace-zone-chart', vp.width, vp.height);
-    physiologicalModule.renderPaceZoneChart(sampleRollup);
-    verifyCartesianIntegrity(paceCanvas, vp.width, 'pace-zone-chart');
+    // 5. Cycling Power Curve Chart
+    const powerCurveCanvas = dom.registerCanvas('power-curve-chart', vp.width, vp.height);
+    physiologicalModule.renderPowerCurveChart(sampleRollup);
+    verifyCartesianIntegrity(powerCurveCanvas, vp.width, 'power-curve-chart');
 
     // 6. Threshold Trends Chart
     const trendsCanvas = dom.registerCanvas('threshold-trends-chart', vp.width, vp.height);

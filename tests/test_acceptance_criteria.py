@@ -25,7 +25,7 @@ class TestFinalAcceptanceCriteria(unittest.TestCase):
             "training-load-chart",
             "hr-zone-chart",
             "power-zone-chart",
-            "pace-zone-chart",
+            "power-curve-chart",
             "threshold-trends-chart",
             "activities-table-body",
             "activity-drawer",

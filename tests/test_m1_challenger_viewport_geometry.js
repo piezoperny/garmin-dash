@@ -171,7 +171,7 @@ async function runEmpiricalChallenge() {
       { name: 'Wide (1440px)', width: 1440, height: 900, dpr: 1, mobile: false }
     ];
 
-    const cardIds = ['card-hr-zone', 'card-power-zone', 'card-pace-zone', 'card-threshold-trends'];
+    const cardIds = ['card-hr-zone', 'card-power-zone', 'card-power-curve', 'card-threshold-trends'];
 
     for (const vp of viewports) {
       await cdp.send('Emulation.setDeviceMetricsOverride', {
@@ -184,7 +184,7 @@ async function runEmpiricalChallenge() {
 
       const metrics = await cdp.eval(`
         (() => {
-          const ids = ['card-hr-zone', 'card-power-zone', 'card-pace-zone', 'card-threshold-trends'];
+          const ids = ['card-hr-zone', 'card-power-zone', 'card-power-curve', 'card-threshold-trends'];
           const out = {};
           for (const id of ids) {
             const el = document.getElementById(id);

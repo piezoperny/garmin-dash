@@ -7,10 +7,13 @@ and canonical rollup compiler.
 from __future__ import annotations
 
 import argparse
+import itertools
 import json
 import math
+import operator
 import os
 import random
+import statistics
 import struct
 import time
 from dataclasses import dataclass, field
@@ -626,6 +629,24 @@ class SyntheticDatasetGenerator:
                     hr_val = int(round(valley_hr + warmup * amp * wave))
                     hrs.append(max(50, min(max_hr, hr_val)))
                 telemetry_stream = {"time": times, "hr": hrs}
+            elif sport in ("cycling", "cycle") and isinstance(telemetry_stream, dict) and avg_power and avg_power > 0:
+                t_arr = telemetry_stream.get("time") or []
+                if len(t_arr) > 1:
+                    p_rng = random.Random(self.seed * 20000 + act_id_counter)
+                    p_vals = []
+                    n_pts = len(t_arr)
+                    sprint_idx = p_rng.randint(max(1, n_pts // 5), max(2, (4 * n_pts) // 5))
+                    climb_start = n_pts // 3
+                    climb_end = min(n_pts - 1, climb_start + max(3, n_pts // 4))
+                    for idx_p in range(n_pts):
+                        base = float(avg_power) * (0.92 + 0.16 * math.sin(2.0 * math.pi * idx_p / max(1, n_pts)))
+                        if climb_start <= idx_p <= climb_end:
+                            base *= 1.15
+                        if abs(idx_p - sprint_idx) <= 1:
+                            base *= 2.15
+                        val_p = max(0.0, round(base + p_rng.uniform(-18.0, 18.0), 1))
+                        p_vals.append(val_p)
+                    telemetry_stream["power"] = p_vals
 
             act_record = {
                 "id": act_id,
@@ -1415,6 +1436,400 @@ def generate_wellness_dataset(
 
 
 # ---------------------------------------------------------------------------
+# Power Curve (Mean Maximal Power) & Rolling Threshold Trends
+# ---------------------------------------------------------------------------
+
+POWER_CURVE_DURATIONS: List[Tuple[int, str]] = [
+    (5, "5s"),
+    (15, "15s"),
+    (30, "30s"),
+    (60, "1m"),
+    (120, "2m"),
+    (300, "5m"),
+    (600, "10m"),
+    (1200, "20m"),
+    (1800, "30m"),
+    (3600, "1h"),
+    (7200, "2h"),
+]
+
+
+def _parse_iso_date_str(val: Any) -> Optional[str]:
+    if not val:
+        return None
+    s = str(val).strip()
+    if len(s) >= 10 and s[4] == "-" and s[7] == "-":
+        return s[:10]
+    try:
+        dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
+        return dt.strftime("%Y-%m-%d")
+    except Exception:
+        return None
+
+
+def _build_1s_prefix_sum(
+    values: List[Any],
+    time_stream: Optional[List[Any]] = None,
+    dur_sec: int = 0,
+    max_span_sec: int = 86400,
+) -> Tuple[List[float], int]:
+    """
+    Integrates a telemetry stream (power or HR) onto a 1-second grid and returns
+    (prefix_sum, total_seconds). Handles variable sampling rates accurately and
+    treats recording pauses (> max(15s, 3 * median_dt)) as 0.0.
+    """
+    if not values:
+        return [0.0], 0
+    vals = [max(0.0, float(v or 0.0)) for v in values]
+    n = len(vals)
+
+    if time_stream and len(time_stream) == n and n >= 2:
+        times = [float(t or 0.0) for t in time_stream]
+        t0 = times[0]
+        raw_span = times[-1] - t0
+        if raw_span <= 0:
+            return [0.0], 0
+        total_sec = min(max_span_sec, int(math.floor(raw_span)))
+        if total_sec <= 0:
+            return [0.0], 0
+
+        pos_dts = [times[i + 1] - times[i] for i in range(n - 1) if times[i + 1] > times[i]]
+        median_dt = statistics.median(pos_dts) if pos_dts else 1.0
+        gap_threshold = max(15.0, median_dt * 3.0)
+
+        grid = [0.0] * total_sec
+        for i in range(n - 1):
+            dt = times[i + 1] - times[i]
+            if dt <= 0 or dt > gap_threshold:
+                continue
+            s0 = max(0, min(total_sec, int(math.floor(times[i] - t0))))
+            s1 = max(0, min(total_sec, int(math.floor(times[i + 1] - t0))))
+            if s1 > s0:
+                v_fill = vals[i]
+                if v_fill > 0.0:
+                    grid[s0:s1] = [v_fill] * (s1 - s0)
+        prefix = [0.0] + list(itertools.accumulate(grid))
+        return prefix, total_sec
+
+    # Fallback: uniform spacing across dur_sec
+    total_sec = min(max_span_sec, int(dur_sec or 0))
+    if total_sec <= 0 or n <= 0:
+        return [0.0], 0
+    grid = [0.0] * total_sec
+    for s in range(total_sec):
+        idx = min(n - 1, int(s * n / total_sec))
+        grid[s] = vals[idx]
+    prefix = [0.0] + list(itertools.accumulate(grid))
+    return prefix, total_sec
+
+
+def _compute_mmp_for_activity(
+    power_stream: List[Any],
+    time_stream: Optional[List[Any]] = None,
+    dur_sec: int = 0,
+    durations: Optional[List[int]] = None,
+) -> Dict[int, float]:
+    """Computes Mean Maximal Power (watts) for each requested duration <= ride length."""
+    if not power_stream or not any(float(p or 0.0) > 0.0 for p in power_stream):
+        return {}
+    prefix, total_sec = _build_1s_prefix_sum(power_stream, time_stream=time_stream, dur_sec=dur_sec)
+    if total_sec <= 0:
+        return {}
+    target_durs = durations if durations is not None else [d for d, _ in POWER_CURVE_DURATIONS]
+    out: Dict[int, float] = {}
+    for d in target_durs:
+        if d <= 0 or d > total_sec:
+            continue
+        best_sum = max(map(operator.sub, prefix[d:], prefix))
+        if best_sum > 0.0:
+            out[d] = best_sum / float(d)
+    return out
+
+
+def _compute_best_sustained_value(
+    stream: List[Any],
+    window_sec: int = 1200,
+    time_stream: Optional[List[Any]] = None,
+    dur_sec: int = 0,
+) -> Optional[float]:
+    """Computes peak rolling average over `window_sec` seconds from a telemetry stream."""
+    if not stream or not any(float(v or 0.0) > 0.0 for v in stream):
+        return None
+    prefix, total_sec = _build_1s_prefix_sum(stream, time_stream=time_stream, dur_sec=dur_sec)
+    if total_sec < window_sec:
+        return None
+    best_sum = max(map(operator.sub, prefix[window_sec:], prefix))
+    return (best_sum / float(window_sec)) if best_sum > 0.0 else None
+
+
+def compute_power_curve(activities: List[Dict[str, Any]]) -> Dict[str, Any]:
+    """
+    Computes cycling Mean Maximal Power (Power vs Time) curves strictly from
+    cycling activities that have real `telemetry_stream.power` streams.
+    Precomputes all_time, 30d, 90d, and 1y windows.
+    """
+    durations = [d for d, _ in POWER_CURVE_DURATIONS]
+    labels = [lbl for _, lbl in POWER_CURVE_DURATIONS]
+
+    # Determine anchor date from latest activity date (fallback to today UTC)
+    parsed_dates: List[datetime] = []
+    for act in activities:
+        if not isinstance(act, dict):
+            continue
+        d_str = _parse_iso_date_str(act.get("date") or act.get("start_time"))
+        if d_str:
+            try:
+                parsed_dates.append(datetime.strptime(d_str, "%Y-%m-%d"))
+            except Exception:
+                pass
+    anchor_dt = max(parsed_dates) if parsed_dates else datetime.now(timezone.utc).replace(tzinfo=None)
+
+    window_cutoffs: Dict[str, Optional[datetime]] = {
+        "all_time": None,
+        "30d": anchor_dt - timedelta(days=30),
+        "90d": anchor_dt - timedelta(days=90),
+        "1y": anchor_dt - timedelta(days=365),
+    }
+
+    best_by_window: Dict[str, Dict[int, Dict[str, Any]]] = {w: {} for w in window_cutoffs}
+    any_data = False
+
+    for act in activities:
+        if not isinstance(act, dict):
+            continue
+        sport = str(act.get("sport") or "").lower()
+        if sport not in ("cycling", "cycle"):
+            continue
+        tel = act.get("telemetry_stream")
+        if not isinstance(tel, dict):
+            continue
+        p_stream = tel.get("power")
+        if not isinstance(p_stream, list) or len(p_stream) == 0:
+            continue
+        if not any(float(p or 0.0) > 0.0 for p in p_stream):
+            continue
+
+        d_str = _parse_iso_date_str(act.get("date") or act.get("start_time"))
+        act_dt: Optional[datetime] = None
+        if d_str:
+            try:
+                act_dt = datetime.strptime(d_str, "%Y-%m-%d")
+            except Exception:
+                act_dt = None
+
+        dur_sec = int(act.get("duration_seconds") or act.get("moving_time_seconds") or 0)
+        mmp = _compute_mmp_for_activity(
+            p_stream,
+            time_stream=tel.get("time"),
+            dur_sec=dur_sec,
+            durations=durations,
+        )
+        if not mmp:
+            continue
+
+        any_data = True
+        act_id = str(act.get("id") or "")
+        act_title = str(act.get("title") or act.get("name") or "Cycling Ride")
+
+        for w_key, cutoff in window_cutoffs.items():
+            if cutoff is not None and (act_dt is None or act_dt < cutoff):
+                continue
+            w_best = best_by_window[w_key]
+            for d_sec, watts in mmp.items():
+                prev = w_best.get(d_sec)
+                if prev is None or watts > prev["watts_raw"]:
+                    w_best[d_sec] = {
+                        "watts_raw": watts,
+                        "watts": int(round(watts)),
+                        "date": d_str,
+                        "activity_id": act_id,
+                        "activity_title": act_title,
+                    }
+
+    windows_out: Dict[str, List[Dict[str, Any]]] = {}
+    for w_key in window_cutoffs:
+        w_best = best_by_window[w_key]
+        points: List[Dict[str, Any]] = []
+        for d_sec, lbl in POWER_CURVE_DURATIONS:
+            entry = w_best.get(d_sec)
+            if entry is not None:
+                points.append({
+                    "duration_sec": d_sec,
+                    "label": lbl,
+                    "watts": entry["watts"],
+                    "date": entry["date"],
+                    "activity_id": entry["activity_id"],
+                    "activity_title": entry["activity_title"],
+                })
+            else:
+                points.append({
+                    "duration_sec": d_sec,
+                    "label": lbl,
+                    "watts": None,
+                    "date": None,
+                    "activity_id": None,
+                    "activity_title": None,
+                })
+        windows_out[w_key] = points
+
+    return {
+        "durations": durations,
+        "labels": labels,
+        "has_data": any_data,
+        "windows": windows_out,
+    }
+
+
+def compute_threshold_trends(
+    activities: List[Dict[str, Any]],
+    wellness: Optional[Dict[str, Any]] = None,
+    athlete_profile: Optional[Dict[str, Any]] = None,
+) -> List[Dict[str, Any]]:
+    """
+    Computes weekly Threshold Performance Trends across full available history:
+      - vo2max_running & vo2max_cycling: tracked separately from daily wellness
+      - cycling_ftp / ftp: 90-day rolling best 20-min cycling power * 0.95
+      - lthr: unified 90-day rolling best 20-min sustained HR * 0.95 across running & cycling
+    """
+    cycling_efforts: List[Tuple[datetime, float]] = []
+    hr_efforts: List[Tuple[datetime, float]] = []
+
+    for act in activities:
+        if not isinstance(act, dict):
+            continue
+        d_str = _parse_iso_date_str(act.get("date") or act.get("start_time"))
+        if not d_str:
+            continue
+        try:
+            act_dt = datetime.strptime(d_str, "%Y-%m-%d")
+        except Exception:
+            continue
+
+        sport = str(act.get("sport") or "").lower()
+        dur_sec = int(act.get("duration_seconds") or act.get("moving_time_seconds") or 0)
+        tel = act.get("telemetry_stream") if isinstance(act.get("telemetry_stream"), dict) else None
+
+        # Cycling 20-min power effort
+        if sport in ("cycling", "cycle"):
+            p20: Optional[float] = None
+            if tel and isinstance(tel.get("power"), list) and tel["power"]:
+                p20 = _compute_best_sustained_value(tel["power"], 1200, tel.get("time"), dur_sec)
+            if p20 is None and dur_sec >= 1200:
+                raw_avg_p = act.get("avg_power") if act.get("avg_power") is not None else act.get("avg_power_watts")
+                if raw_avg_p is not None and float(raw_avg_p) > 0:
+                    p20 = float(raw_avg_p)
+            if p20 is not None and p20 > 0:
+                cycling_efforts.append((act_dt, p20))
+
+        # Running & Cycling 20-min sustained HR effort
+        if sport in ("running", "run", "cycling", "cycle"):
+            hr20: Optional[float] = None
+            if tel and isinstance(tel.get("hr"), list) and tel["hr"]:
+                hr20 = _compute_best_sustained_value(tel["hr"], 1200, tel.get("time"), dur_sec)
+            if hr20 is None and dur_sec >= 1200:
+                raw_avg_hr = act.get("avg_hr")
+                if raw_avg_hr is not None and float(raw_avg_hr) > 0:
+                    hr20 = float(raw_avg_hr)
+            if hr20 is not None and hr20 > 0:
+                hr_efforts.append((act_dt, hr20))
+
+    vo2_run_entries: List[Tuple[datetime, float]] = []
+    vo2_cyc_entries: List[Tuple[datetime, float]] = []
+    if wellness is not None and isinstance(wellness, dict):
+        daily_wellness = wellness.get("daily") if isinstance(wellness.get("daily"), list) else []
+        for w in daily_wellness:
+            if not isinstance(w, dict) or not w.get("date"):
+                continue
+            d_str = _parse_iso_date_str(w.get("date"))
+            if not d_str:
+                continue
+            try:
+                w_dt = datetime.strptime(d_str, "%Y-%m-%d")
+            except Exception:
+                continue
+            if w.get("vo2max_running") is not None and float(w["vo2max_running"]) > 0:
+                vo2_run_entries.append((w_dt, round(float(w["vo2max_running"]), 1)))
+            if w.get("vo2max_cycling") is not None and float(w["vo2max_cycling"]) > 0:
+                vo2_cyc_entries.append((w_dt, round(float(w["vo2max_cycling"]), 1)))
+
+    vo2_run_entries.sort(key=lambda x: x[0])
+    vo2_cyc_entries.sort(key=lambda x: x[0])
+
+    all_dates: List[datetime] = (
+        [d for d, _ in cycling_efforts]
+        + [d for d, _ in hr_efforts]
+        + [d for d, _ in vo2_run_entries]
+        + [d for d, _ in vo2_cyc_entries]
+    )
+
+    if not all_dates:
+        if wellness is None:
+            return [
+                {"date": "2025-11-01", "vo2max": 48.0, "vo2max_running": 48.0, "vo2max_cycling": 46.5, "cycling_ftp": 252, "ftp": 252, "lthr": 162},
+                {"date": "2025-12-15", "vo2max": 49.0, "vo2max_running": 49.0, "vo2max_cycling": 47.5, "cycling_ftp": 258, "ftp": 258, "lthr": 163},
+                {"date": "2026-02-01", "vo2max": 50.0, "vo2max_running": 50.0, "vo2max_cycling": 48.5, "cycling_ftp": 262, "ftp": 262, "lthr": 164},
+                {"date": "2026-04-15", "vo2max": 50.0, "vo2max_running": 50.0, "vo2max_cycling": 49.0, "cycling_ftp": 265, "ftp": 265, "lthr": 164},
+                {"date": "2026-06-01", "vo2max": 51.0, "vo2max_running": 51.0, "vo2max_cycling": 49.5, "cycling_ftp": 268, "ftp": 268, "lthr": 165},
+                {"date": "2026-07-15", "vo2max": 51.0, "vo2max_running": 51.0, "vo2max_cycling": 50.0, "cycling_ftp": 270, "ftp": 270, "lthr": 165},
+                {"date": "2026-09-01", "vo2max": 51.0, "vo2max_running": 51.0, "vo2max_cycling": 50.5, "cycling_ftp": 268, "ftp": 268, "lthr": 165},
+                {"date": "2026-09-15", "vo2max": 52.0, "vo2max_running": 52.0, "vo2max_cycling": 51.0, "cycling_ftp": 272, "ftp": 272, "lthr": 166},
+                {"date": "2026-10-01", "vo2max": 53.0, "vo2max_running": 53.0, "vo2max_cycling": 52.0, "cycling_ftp": 276, "ftp": 276, "lthr": 167},
+                {"date": "2026-10-15", "vo2max": 54.0, "vo2max_running": 54.0, "vo2max_cycling": 53.0, "cycling_ftp": 280, "ftp": 280, "lthr": 168},
+            ]
+        return []
+
+    min_dt = min(all_dates)
+    max_dt = max(all_dates)
+
+    # Build weekly anchor dates ending on max_dt
+    weekly_dates: List[datetime] = []
+    cur = max_dt
+    while cur >= min_dt:
+        weekly_dates.append(cur)
+        cur -= timedelta(days=7)
+    weekly_dates.reverse()
+
+    def _latest_within(entries: List[Tuple[datetime, float]], target_dt: datetime, lookback_days: int = 90) -> Optional[float]:
+        cutoff = target_dt - timedelta(days=lookback_days)
+        val: Optional[float] = None
+        for dt, v in entries:
+            if dt > target_dt:
+                break
+            if dt >= cutoff:
+                val = v
+        return val
+
+    trends: List[Dict[str, Any]] = []
+    for anchor in weekly_dates:
+        win_start = anchor - timedelta(days=90)
+
+        p_vals = [p for dt, p in cycling_efforts if win_start <= dt <= anchor]
+        ftp_val: Optional[int] = int(round(max(p_vals) * 0.95)) if p_vals else None
+
+        hr_vals = [h for dt, h in hr_efforts if win_start <= dt <= anchor]
+        lthr_val: Optional[int] = int(round(max(hr_vals) * 0.95)) if hr_vals else None
+
+        v_run = _latest_within(vo2_run_entries, anchor, 90)
+        v_cyc = _latest_within(vo2_cyc_entries, anchor, 90)
+        v_primary = v_run if v_run is not None else v_cyc
+
+        if v_run is None and v_cyc is None and ftp_val is None and lthr_val is None:
+            continue
+
+        trends.append({
+            "date": anchor.strftime("%Y-%m-%d"),
+            "vo2max": v_primary,
+            "vo2max_running": v_run,
+            "vo2max_cycling": v_cyc,
+            "cycling_ftp": ftp_val,
+            "ftp": ftp_val,
+            "lthr": lthr_val,
+        })
+
+    return trends
+
+
+# ---------------------------------------------------------------------------
 # Canonical Rollup Compiler
 # ---------------------------------------------------------------------------
 
@@ -1489,22 +1904,8 @@ def compile_rollup(
     # Total physiological zone seconds
     hr_zone_seconds = {"Z1": 0, "Z2": 0, "Z3": 0, "Z4": 0, "Z5": 0}
     power_zone_seconds = {"Z1": 0.0, "Z2": 0.0, "Z3": 0.0, "Z4": 0.0, "Z5": 0.0, "Z6": 0.0, "Z7": 0.0}
-    pace_zone_seconds = {"Recovery": 0.0, "Aerobic": 0.0, "Tempo": 0.0, "Threshold": 0.0, "Interval": 0.0}
     used_power_stream = False
     used_power_fallback = False
-    used_pace_stream = False
-    used_pace_fallback = False
-
-    def _classify_pace_zone(pace_sec_km: float) -> str:
-        if pace_sec_km >= 600.0:
-            return "Recovery"
-        if pace_sec_km >= 500.0:
-            return "Aerobic"
-        if pace_sec_km >= 420.0:
-            return "Tempo"
-        if pace_sec_km >= 360.0:
-            return "Threshold"
-        return "Interval"
 
     for act in sorted_acts:
         date_str = act.get("start_time") or act.get("date") or "2026-10-24T00:00:00Z"
@@ -1653,42 +2054,6 @@ def compile_rollup(
                 power_zone_seconds["Z6"] += int(dur_sec * 0.015)
                 power_zone_seconds["Z7"] += int(dur_sec * 0.005)
 
-        # Pace zones (for hiking / running with actual speed/splits/distance data only)
-        if sport in ("hiking", "running", "run", "hike"):
-            tel_dict = act.get("telemetry_stream") if isinstance(act.get("telemetry_stream"), dict) else None
-            speed_stream = tel_dict.get("speed") if tel_dict else None
-            act_splits = act.get("splits") if isinstance(act.get("splits"), list) else None
-            if isinstance(speed_stream, list) and len(speed_stream) > 0 and any(float(s or 0) > 0 for s in speed_stream):
-                used_pace_stream = True
-                ratio = dur_sec / max(1, len(speed_stream))
-                for s_raw in speed_stream:
-                    s_val = float(s_raw or 0.0)
-                    if s_val > 0.2:
-                        pace_zone_seconds[_classify_pace_zone(1000.0 / s_val)] += ratio
-                    else:
-                        pace_zone_seconds["Recovery"] += ratio
-            elif act_splits and any((float(sp.get("duration_seconds") or sp.get("split_sec") or 0) > 0) for sp in act_splits if isinstance(sp, dict)):
-                used_pace_stream = True
-                for sp in act_splits:
-                    if not isinstance(sp, dict):
-                        continue
-                    sp_dur = float(sp.get("duration_seconds") or sp.get("split_sec") or 0.0)
-                    if sp_dur <= 0:
-                        continue
-                    sp_speed = float(sp.get("speed_mps") or 0.0)
-                    if sp_speed <= 0:
-                        sp_dist = float(sp.get("distance_meters") or 0.0)
-                        if sp_dist > 0:
-                            sp_speed = sp_dist / sp_dur
-                    if sp_speed > 0.2:
-                        pace_zone_seconds[_classify_pace_zone(1000.0 / sp_speed)] += sp_dur
-                    else:
-                        pace_zone_seconds["Recovery"] += sp_dur
-            elif dist_km > 0 and dur_sec > 0:
-                used_pace_fallback = True
-                avg_pace_s = dur_sec / dist_km
-                pace_zone_seconds[_classify_pace_zone(avg_pace_s)] += dur_sec
-
     # Format canonical physiological blocks with percentage and dynamic boundaries
     total_hr_sec = sum(hr_zone_seconds.values())
     hr_specs = [
@@ -1749,46 +2114,12 @@ def compile_rollup(
             "percentage": pct,
         })
 
-    pace_zones_list = [
-        {"zone": "Recovery", "short_label": "Rec", "min_sec_km": 600, "max_sec_km": 720, "seconds": int(round(pace_zone_seconds["Recovery"]))},
-        {"zone": "Aerobic", "short_label": "Aer", "min_sec_km": 500, "max_sec_km": 599, "seconds": int(round(pace_zone_seconds["Aerobic"]))},
-        {"zone": "Tempo", "short_label": "Tempo", "min_sec_km": 420, "max_sec_km": 499, "seconds": int(round(pace_zone_seconds["Tempo"]))},
-        {"zone": "Threshold", "short_label": "Thr", "min_sec_km": 360, "max_sec_km": 419, "seconds": int(round(pace_zone_seconds["Threshold"]))},
-        {"zone": "Interval", "short_label": "Int", "min_sec_km": 280, "max_sec_km": 359, "seconds": int(round(pace_zone_seconds["Interval"]))},
-    ]
-
-    if wellness is not None and isinstance(wellness, dict):
-        threshold_trends = []
-        daily_wellness = wellness.get("daily") if isinstance(wellness.get("daily"), list) else []
-        explicit_lthr = athlete_profile.get("lthr")
-        real_lthr = int(explicit_lthr) if explicit_lthr is not None else (int(lthr) if any(int(a.get("avg_hr") or 0) > 0 for a in sorted_acts) else None)
-        real_ftp = int(ftp) if has_cycling_power else None
-        for w in daily_wellness:
-            if not isinstance(w, dict) or not w.get("date"):
-                continue
-            vo2_val = w.get("vo2max_running") if w.get("vo2max_running") is not None else w.get("vo2max_cycling")
-            if vo2_val is None:
-                continue
-            threshold_trends.append({
-                "date": str(w["date"])[:10],
-                "vo2max": round(float(vo2_val), 1),
-                "cycling_ftp": real_ftp,
-                "ftp": real_ftp,
-                "lthr": real_lthr,
-            })
-    else:
-        threshold_trends = [
-            {"date": "2025-11-01", "vo2max": 48, "cycling_ftp": 252, "ftp": 252, "lthr": 162},
-            {"date": "2025-12-15", "vo2max": 49, "cycling_ftp": 258, "ftp": 258, "lthr": 163},
-            {"date": "2026-02-01", "vo2max": 50, "cycling_ftp": 262, "ftp": 262, "lthr": 164},
-            {"date": "2026-04-15", "vo2max": 50, "cycling_ftp": 265, "ftp": 265, "lthr": 164},
-            {"date": "2026-06-01", "vo2max": 51, "cycling_ftp": 268, "ftp": 268, "lthr": 165},
-            {"date": "2026-07-15", "vo2max": 51, "cycling_ftp": 270, "ftp": 270, "lthr": 165},
-            {"date": "2026-09-01", "vo2max": 51, "cycling_ftp": 268, "ftp": 268, "lthr": 165},
-            {"date": "2026-09-15", "vo2max": 52, "cycling_ftp": 272, "ftp": 272, "lthr": 166},
-            {"date": "2026-10-01", "vo2max": 53, "cycling_ftp": 276, "ftp": 276, "lthr": 167},
-            {"date": "2026-10-15", "vo2max": 54, "cycling_ftp": 280, "ftp": 280, "lthr": 168},
-        ]
+    power_curve = compute_power_curve(sorted_acts)
+    threshold_trends = compute_threshold_trends(
+        sorted_acts,
+        wellness=wellness,
+        athlete_profile=athlete_profile,
+    )
 
     # Clean activity representation conforming to PROJECT.md § Interface Contracts 1
     canonical_activities = []
@@ -1990,9 +2321,8 @@ def compile_rollup(
             "ftp": int(out_ftp) if out_ftp is not None else None,
             "heart_rate_zones": heart_rate_zones_list,
             "power_zones": power_zones_list,
-            "pace_zones": pace_zones_list,
             "power_zones_estimated": bool(used_power_fallback and not used_power_stream),
-            "pace_zones_estimated": bool(used_pace_fallback and not used_pace_stream),
+            "power_curve": power_curve,
             "threshold_trends": threshold_trends,
         },
         "activities": canonical_activities,

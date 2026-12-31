@@ -123,7 +123,8 @@ class TestBackendPerformanceFormulas(unittest.TestCase):
         self.assertIsNone(rollup["athlete"]["max_hr"])
         self.assertEqual(sum(z["seconds"] for z in rollup["physiological"]["heart_rate_zones"]), 0)
         self.assertEqual(sum(z["seconds"] for z in rollup["physiological"]["power_zones"]), 0)
-        self.assertEqual(sum(z["seconds"] for z in rollup["physiological"]["pace_zones"]), 0)
+        self.assertNotIn("pace_zones", rollup["physiological"])
+        self.assertFalse(rollup["physiological"]["power_curve"]["has_data"])
 
 
 if __name__ == "__main__":

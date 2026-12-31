@@ -30,7 +30,7 @@ import {
   renderHeartRateZoneChart,
   renderPowerZoneChart,
   renderThresholdTrendsChart,
-  renderPaceZoneChart
+  renderPowerCurveChart
 } from './charts/physiological.js';
 import {
   renderActivityTable,
@@ -186,7 +186,7 @@ function applyCardVisibility() {
     'card-training-load',
     'card-hr-zone',
     'card-power-zone',
-    'card-pace-zone',
+    'card-power-curve',
     'card-threshold-trends',
     'card-backup-vault'
   ];
@@ -391,7 +391,7 @@ function renderDashboard(rollup) {
     renderHeartRateZoneChart(rollup, activeCustomization.thresholds);
     renderPowerZoneChart(rollup, activeCustomization.thresholds);
     renderThresholdTrendsChart(rollup, activeCustomization.thresholds);
-    renderPaceZoneChart(rollup);
+    renderPowerCurveChart(rollup);
   });
 
   // 4. Activity Drill-Down
@@ -641,7 +641,7 @@ export function setMobileTab(tab) {
         renderHeartRateZoneChart(activeRollup, activeCustomization.thresholds);
         renderPowerZoneChart(activeRollup, activeCustomization.thresholds);
         renderThresholdTrendsChart(activeRollup, activeCustomization.thresholds);
-        renderPaceZoneChart(activeRollup);
+        renderPowerCurveChart(activeRollup);
       });
     };
     if (typeof requestAnimationFrame === 'function') {

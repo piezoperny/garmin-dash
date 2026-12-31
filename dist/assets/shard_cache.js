@@ -1,1 +1,200 @@
-const x="garmin-dash-pack-cache",c="chunks",g=100,D=26214400;function _(e,t,n,r){return`${e}:${t}:${n}:${r}`}function E(e){if(e==null)return 0;if(e instanceof ArrayBuffer||ArrayBuffer.isView(e))return e.byteLength;if(typeof e=="string")return e.length*2;try{return JSON.stringify(e).length}catch{return 0}}function y(){return typeof indexedDB>"u"||!indexedDB||typeof indexedDB.open!="function"?Promise.resolve(null):new Promise(e=>{try{const t=indexedDB.open(x,1);t.onupgradeneeded=n=>{const r=n?.target?.result||t.result;if(r&&!r.objectStoreNames.contains(c)){const o=r.createObjectStore(c,{keyPath:"key"});typeof o.createIndex=="function"&&o.createIndex("lastAccessed","lastAccessed",{unique:!1})}},t.onsuccess=()=>e(t.result||null),t.onerror=()=>e(null),t.onblocked=()=>e(null)}catch{e(null)}})}function b(e){return new Promise((t,n)=>{e.onsuccess=()=>t(e.result),e.onerror=()=>n(e.error||new Error("IndexedDB request failed"))})}function u(e){return new Promise((t,n)=>{if(!e){t();return}e.oncomplete=()=>t(),e.onerror=()=>n(e.error||new Error("IndexedDB transaction failed")),e.onabort=()=>n(e.error||new Error("IndexedDB transaction aborted"))})}async function m(e){if(!e)return null;const t=await y();if(!t)return null;try{const n=t.transaction(c,"readwrite"),r=n.objectStore(c),o=await b(r.get(e));return o?(o.lastAccessed=Date.now(),r.put(o),await u(n),o.data??null):(await u(n),null)}catch{return null}finally{try{typeof t.close=="function"&&t.close()}catch{}}}async function S(e,t,n=null){if(!e||t===void 0||t===null)return;const r=await y();if(!r)return;const o=n?.maxEntries??100,h=n?.maxBytes??26214400,p=E(t),w=Date.now();try{const A=r.transaction(c,"readwrite"),l=A.objectStore(c);l.put({key:e,data:t,byteLength:p,lastAccessed:w});const i=await b(l.getAll());if(Array.isArray(i)&&i.length>0){let a=0;for(const d of i)a+=Number(d?.byteLength||0);let f=i.length;if(f>o||a>h){const d=i.filter(s=>s&&s.key!==e).sort((s,C)=>(s.lastAccessed||0)-(C.lastAccessed||0));for(const s of d){if(f<=o&&a<=h)break;l.delete(s.key),f-=1,a-=Number(s.byteLength||0)}}}await u(A)}catch{}finally{try{typeof r.close=="function"&&r.close()}catch{}}}async function B(){const e=await y();if(e)try{const t=e.transaction(c,"readwrite");t.objectStore(c).clear(),await u(t)}catch{}finally{try{typeof e.close=="function"&&e.close()}catch{}}}export{x as SHARD_CACHE_DB_NAME,D as SHARD_CACHE_MAX_BYTES,g as SHARD_CACHE_MAX_ENTRIES,c as SHARD_CACHE_STORE_NAME,B as clearIndexedDbCache,m as getCachedChunk,_ as makeChunkCacheKey,S as putCachedChunk};
+/**
+ * frontend/src/shard_cache.js
+ *
+ * Lightweight IndexedDB LRU cache for decrypted stream pack chunks.
+ * - Database: 'garmin-dash-pack-cache', store: 'chunks'
+ * - Key format: `${year}:${activityId}:${offset}:${length}`
+ * - Eviction cap: 100 entries or 25 MB total byteLength
+ * - Graceful no-op fallback when indexedDB is unavailable (Node.js / private browsing)
+ */
+
+export const SHARD_CACHE_DB_NAME = 'garmin-dash-pack-cache';
+export const SHARD_CACHE_STORE_NAME = 'chunks';
+export const SHARD_CACHE_MAX_ENTRIES = 100;
+export const SHARD_CACHE_MAX_BYTES = 25 * 1024 * 1024;
+
+/**
+ * Builds canonical cache key for a stream pack chunk.
+ * @param {string|number} year
+ * @param {string|number} activityId
+ * @param {number} offset
+ * @param {number} length
+ * @returns {string}
+ */
+export function makeChunkCacheKey(year, activityId, offset, length) {
+  return `${year}:${activityId}:${offset}:${length}`;
+}
+
+function estimateByteLength(data) {
+  if (data === null || data === undefined) return 0;
+  if (data instanceof ArrayBuffer) return data.byteLength;
+  if (ArrayBuffer.isView(data)) return data.byteLength;
+  if (typeof data === 'string') return data.length * 2;
+  try {
+    return JSON.stringify(data).length;
+  } catch {
+    return 0;
+  }
+}
+
+function openCacheDb() {
+  if (typeof indexedDB === 'undefined' || !indexedDB || typeof indexedDB.open !== 'function') {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    try {
+      const req = indexedDB.open(SHARD_CACHE_DB_NAME, 1);
+      req.onupgradeneeded = (event) => {
+        const db = event?.target?.result || req.result;
+        if (db && !db.objectStoreNames.contains(SHARD_CACHE_STORE_NAME)) {
+          const store = db.createObjectStore(SHARD_CACHE_STORE_NAME, { keyPath: 'key' });
+          if (typeof store.createIndex === 'function') {
+            store.createIndex('lastAccessed', 'lastAccessed', { unique: false });
+          }
+        }
+      };
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+      req.onblocked = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+}
+
+function idbRequestToPromise(req) {
+  return new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('IndexedDB request failed'));
+  });
+}
+
+function waitForTransaction(tx) {
+  return new Promise((resolve, reject) => {
+    if (!tx) {
+      resolve();
+      return;
+    }
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error || new Error('IndexedDB transaction failed'));
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted'));
+  });
+}
+
+/**
+ * Retrieves a cached chunk from IndexedDB and updates its LRU timestamp.
+ * @param {string} key
+ * @returns {Promise<any|null>}
+ */
+export async function getCachedChunk(key) {
+  if (!key) return null;
+  const db = await openCacheDb();
+  if (!db) return null;
+
+  try {
+    const tx = db.transaction(SHARD_CACHE_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(SHARD_CACHE_STORE_NAME);
+    const record = await idbRequestToPromise(store.get(key));
+    if (!record) {
+      await waitForTransaction(tx);
+      return null;
+    }
+    record.lastAccessed = Date.now();
+    store.put(record);
+    await waitForTransaction(tx);
+    return record.data ?? null;
+  } catch {
+    return null;
+  } finally {
+    try {
+      if (typeof db.close === 'function') db.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Stores a chunk in IndexedDB and enforces LRU eviction (100 entries / 25 MB).
+ * @param {string} key
+ * @param {any} data
+ * @param {{ maxEntries?: number, maxBytes?: number }} [limits]
+ * @returns {Promise<void>}
+ */
+export async function putCachedChunk(key, data, limits = null) {
+  if (!key || data === undefined || data === null) return;
+  const db = await openCacheDb();
+  if (!db) return;
+
+  const maxEntries = limits?.maxEntries ?? SHARD_CACHE_MAX_ENTRIES;
+  const maxBytes = limits?.maxBytes ?? SHARD_CACHE_MAX_BYTES;
+  const byteLength = estimateByteLength(data);
+  const now = Date.now();
+
+  try {
+    const tx = db.transaction(SHARD_CACHE_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(SHARD_CACHE_STORE_NAME);
+    store.put({
+      key,
+      data,
+      byteLength,
+      lastAccessed: now
+    });
+
+    const allRecords = await idbRequestToPromise(store.getAll());
+    if (Array.isArray(allRecords) && allRecords.length > 0) {
+      let totalBytes = 0;
+      for (const rec of allRecords) {
+        totalBytes += Number(rec?.byteLength || 0);
+      }
+      let remainingCount = allRecords.length;
+
+      if (remainingCount > maxEntries || totalBytes > maxBytes) {
+        const evictable = allRecords
+          .filter((rec) => rec && rec.key !== key)
+          .sort((a, b) => (a.lastAccessed || 0) - (b.lastAccessed || 0));
+
+        for (const victim of evictable) {
+          if (remainingCount <= maxEntries && totalBytes <= maxBytes) break;
+          store.delete(victim.key);
+          remainingCount -= 1;
+          totalBytes -= Number(victim.byteLength || 0);
+        }
+      }
+    }
+
+    await waitForTransaction(tx);
+  } catch {
+    // Graceful no-op on quota or private browsing errors
+  } finally {
+    try {
+      if (typeof db.close === 'function') db.close();
+    } catch {
+      // ignore
+    }
+  }
+}
+
+/**
+ * Clears all cached chunks from IndexedDB (called on Lock Vault).
+ * @returns {Promise<void>}
+ */
+export async function clearIndexedDbCache() {
+  const db = await openCacheDb();
+  if (!db) return;
+
+  try {
+    const tx = db.transaction(SHARD_CACHE_STORE_NAME, 'readwrite');
+    const store = tx.objectStore(SHARD_CACHE_STORE_NAME);
+    store.clear();
+    await waitForTransaction(tx);
+  } catch {
+    // Graceful no-op
+  } finally {
+    try {
+      if (typeof db.close === 'function') db.close();
+    } catch {
+      // ignore
+    }
+  }
+}

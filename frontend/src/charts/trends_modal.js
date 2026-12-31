@@ -1158,11 +1158,15 @@ function renderKPICards(metric, records, cfg) {
     }
   } else if (metric === 'thresholds') {
     const ftpVals = records.map(r => toFiniteNumber(r.cycling_ftp ?? r.ftp, null)).filter(v => v !== null);
-    const vo2Vals = records.map(r => toFiniteNumber(r.vo2max, null)).filter(v => v !== null);
+    const vo2RunVals = records.map(r => toFiniteNumber(r.vo2max_running, null)).filter(v => v !== null);
+    const vo2CycVals = records.map(r => toFiniteNumber(r.vo2max_cycling, null)).filter(v => v !== null);
+    const vo2Vals = records.map(r => toFiniteNumber(r.vo2max ?? r.vo2max_running ?? r.vo2max_cycling, null)).filter(v => v !== null);
     const lthrVals = records.map(r => toFiniteNumber(r.lthr, null)).filter(v => v !== null);
 
     const latestFtp = ftpVals.length > 0 ? ftpVals[ftpVals.length - 1] : null;
-    const latestVo2 = vo2Vals.length > 0 ? vo2Vals[vo2Vals.length - 1] : null;
+    const latestVo2Run = vo2RunVals.length > 0 ? vo2RunVals[vo2RunVals.length - 1] : null;
+    const latestVo2Cyc = vo2CycVals.length > 0 ? vo2CycVals[vo2CycVals.length - 1] : null;
+    const latestVo2 = latestVo2Run ?? latestVo2Cyc ?? (vo2Vals.length > 0 ? vo2Vals[vo2Vals.length - 1] : null);
     const latestLthr = lthrVals.length > 0 ? lthrVals[lthrVals.length - 1] : null;
     const ftpDelta = ftpVals.length > 1 ? latestFtp - ftpVals[0] : 0;
 
@@ -1170,9 +1174,20 @@ function renderKPICards(metric, records, cfg) {
     const latestWeightRec = [...allDaily].reverse().find(d => toFiniteNumber(d?.weight_kg, null) !== null);
     const realWeight = toFiniteNumber(latestWeightRec?.weight_kg ?? state.activeRollup?.wellness?.current?.weight_kg, null);
 
+    let vo2Sub = 'No VO2max data';
+    if (latestVo2Run !== null && latestVo2Cyc !== null) {
+      vo2Sub = `Run ${latestVo2Run.toFixed(1)} • Cycle ${latestVo2Cyc.toFixed(1)}`;
+    } else if (latestVo2Run !== null) {
+      vo2Sub = 'Running VO2max';
+    } else if (latestVo2Cyc !== null) {
+      vo2Sub = 'Cycling VO2max';
+    } else if (latestVo2 !== null) {
+      vo2Sub = 'Aerobic engine ceiling';
+    }
+
     kpi1 = { label: 'Cycling FTP', val: latestFtp !== null ? `${latestFtp} W` : '—', sub: latestFtp !== null ? `${ftpDelta >= 0 ? '+' : ''}${ftpDelta} W progression` : 'No cycling power data' };
-    kpi2 = { label: 'VO2max', val: latestVo2 !== null ? `${latestVo2} ml/kg` : '—', sub: latestVo2 !== null ? 'Aerobic engine ceiling' : 'No VO2max data' };
-    kpi3 = { label: 'Lactate Threshold', val: latestLthr !== null ? `${latestLthr} bpm` : '—', sub: latestLthr !== null ? 'Anaerobic tipping point' : 'No LTHR data' };
+    kpi2 = { label: 'VO2max', val: latestVo2 !== null ? `${latestVo2} ml/kg` : '—', sub: vo2Sub };
+    kpi3 = { label: 'Lactate Threshold', val: latestLthr !== null ? `${latestLthr} bpm` : '—', sub: latestLthr !== null ? '90d rolling 20m HR × 0.95' : 'No LTHR data' };
     kpi4 = {
       label: 'Power-to-Weight',
       val: (latestFtp !== null && realWeight !== null && realWeight > 0) ? `${(latestFtp / realWeight).toFixed(2)} W/kg` : '—',
@@ -2021,11 +2036,19 @@ function renderMetricChart(metric, records, startDate, endDate) {
   } else if (metric === 'thresholds') {
     const ftp = records.map(r => toFiniteNumber(r.cycling_ftp ?? r.ftp, null));
     const lthr = records.map(r => toFiniteNumber(r.lthr, null));
-    const vo2 = records.map(r => toFiniteNumber(r.vo2max, null));
+    const vo2Run = records.map(r => toFiniteNumber(r.vo2max_running, null));
+    const vo2Cyc = records.map(r => toFiniteNumber(r.vo2max_cycling, null));
+    const vo2Legacy = records.map(r => toFiniteNumber(r.vo2max, null));
     const datasets = [];
     if (ftp.some(v => v !== null)) datasets.push({ label: 'Cycling FTP (Watts)', data: ftp, borderColor: '#a78bfa', borderWidth: 2 });
     if (lthr.some(v => v !== null)) datasets.push({ label: 'LTHR (bpm)', data: lthr, borderColor: '#f43f5e', borderWidth: 2 });
-    if (vo2.some(v => v !== null)) datasets.push({ label: 'VO2max (ml/kg)', data: vo2, borderColor: '#34d399', borderWidth: 2 });
+    const hasRun = vo2Run.some(v => v !== null);
+    const hasCyc = vo2Cyc.some(v => v !== null);
+    if (hasRun) datasets.push({ label: 'Running VO2max (ml/kg)', data: vo2Run, borderColor: '#34d399', borderWidth: 2 });
+    if (hasCyc) datasets.push({ label: 'Cycling VO2max (ml/kg)', data: vo2Cyc, borderColor: '#38bdf8', borderWidth: 2 });
+    if (!hasRun && !hasCyc && vo2Legacy.some(v => v !== null)) {
+      datasets.push({ label: 'VO2max (ml/kg)', data: vo2Legacy, borderColor: '#34d399', borderWidth: 2 });
+    }
 
     chartConfig = {
       type: 'line',
@@ -2415,16 +2438,38 @@ function renderBreakdownTable(metric, records, cfg) {
       </tr>
     `).join('');
   } else if (metric === 'thresholds') {
-    theadRow.innerHTML = `
-      <th class="py-2 px-3">Date</th>
-      <th class="py-2 px-3 text-right">Cycling FTP</th>
-      <th class="py-2 px-3 text-right">VO2max</th>
-      <th class="py-2 px-3 text-right">LTHR</th>
-    `;
+    const hasSplitVo2 = displayRecords.some(r => r.vo2max_running != null || r.vo2max_cycling != null);
+    theadRow.innerHTML = hasSplitVo2
+      ? `
+        <th class="py-2 px-3">Date</th>
+        <th class="py-2 px-3 text-right">Cycling FTP</th>
+        <th class="py-2 px-3 text-right">Run VO2max</th>
+        <th class="py-2 px-3 text-right">Cycle VO2max</th>
+        <th class="py-2 px-3 text-right">LTHR</th>
+      `
+      : `
+        <th class="py-2 px-3">Date</th>
+        <th class="py-2 px-3 text-right">Cycling FTP</th>
+        <th class="py-2 px-3 text-right">VO2max</th>
+        <th class="py-2 px-3 text-right">LTHR</th>
+      `;
     tbody.innerHTML = displayRecords.map(r => {
       const ftp = toFiniteNumber(r.cycling_ftp ?? r.ftp, null);
+      const vo2Run = toFiniteNumber(r.vo2max_running, null);
+      const vo2Cyc = toFiniteNumber(r.vo2max_cycling, null);
       const vo2 = toFiniteNumber(r.vo2max, null);
       const lthr = toFiniteNumber(r.lthr, null);
+      if (hasSplitVo2) {
+        return `
+          <tr class="hover:bg-[#1b132e]/50 transition">
+            <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+            <td class="py-2 px-3 text-right text-purple-400 font-mono font-bold">${ftp !== null ? `${ftp} W` : '—'}</td>
+            <td class="py-2 px-3 text-right text-emerald-400 font-mono font-bold">${vo2Run !== null ? `${vo2Run.toFixed(1)}` : '—'}</td>
+            <td class="py-2 px-3 text-right text-sky-400 font-mono font-bold">${vo2Cyc !== null ? `${vo2Cyc.toFixed(1)}` : '—'}</td>
+            <td class="py-2 px-3 text-right text-rose-400 font-mono font-bold">${lthr !== null ? `${lthr} bpm` : '—'}</td>
+          </tr>
+        `;
+      }
       return `
         <tr class="hover:bg-[#1b132e]/50 transition">
           <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>

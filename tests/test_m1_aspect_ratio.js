@@ -262,7 +262,7 @@ async function runM1Verification() {
     'training-load-chart',
     'hr-zone-chart',
     'power-zone-chart',
-    'pace-zone-chart',
+    'power-curve-chart',
     'threshold-trends-chart',
     'activities-table-body',
     'activity-drawer',

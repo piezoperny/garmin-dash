@@ -1,1 +1,385 @@
-import{Chart as N}from"./chart_engine.js";let C=null,w=null;function T(l){const d=Number(l)||0;if(d<=0)return"0m";const e=Math.floor(d/3600),f=Math.floor(d%3600/60);return e>0?`${e}h ${f.toString().padStart(2,"0")}m`:`${f}m`}function F(l,d){if(!d||d==="all")return l||[];const e=d.toLowerCase();return(l||[]).filter(f=>{const a=(f.sport||"").toLowerCase();return e==="hiking"||e==="hike"?a==="hiking"||a==="hike":e==="running"||e==="run"?a==="running"||a==="run":e==="walking"||e==="walk"?a==="walking"||a==="walk":e==="weights"||e==="strength"?a==="strength"||a==="weights":e==="cycling"||e==="cycle"?a==="cycling"||a==="cycle":a===e})}function A(l,d="km",e="all"){const f=d==="mi"?.621371:1,a=d==="mi"?"mi":"km",x=l?.activities||[],i=F(x,e),c=l?.training_load?.weekly||[],k=e==="strength"||e==="weights",p=document.getElementById("kpi-total-distance");if(p)if(k)p.textContent="\u2014";else{let r=0;e==="all"&&l?.summary?.total_distance_km?r=l.summary.total_distance_km*1e3:r=i.reduce((t,m)=>t+(m.distance_meters||0),0);const o=(r/1e3*f).toLocaleString(void 0,{minimumFractionDigits:1,maximumFractionDigits:1});p.textContent=`${o} ${a}`}const s=document.getElementById("kpi-total-time");if(s){let r=0;e==="all"&&l?.summary?.total_moving_hours?r=l.summary.total_moving_hours*3600:r=i.reduce((n,o)=>n+(o.moving_time_seconds||o.duration_seconds||0),0),s.textContent=T(r)}const h=document.getElementById("kpi-weekly-load");if(h){let r=0;if(e==="all"&&c.length>0)r=c[c.length-1].load||0;else if(c.length>0){const n=c[c.length-1],o=(e||"").toLowerCase();if(n.sport_loads&&(n.sport_loads[e]!==void 0||n.sport_loads[o]!==void 0))r=n.sport_loads[e]??n.sport_loads[o]??0;else{const t=n.week_start?Date.parse(`${String(n.week_start).slice(0,10)}T00:00:00Z`):null;if(t&&Number.isFinite(t)){const m=t+6048e5;r=i.filter(_=>{const g=String(_.date||_.start_time||"").slice(0,10),b=/^\d{4}-\d{2}-\d{2}$/.test(g)?Date.parse(`${g}T00:00:00Z`):new Date(_.date||_.start_time||0).getTime();return b>=t&&b<m}).reduce((_,g)=>_+(g.tss||g.training_stress_score||0),0)}else{const u=x.reduce((g,b)=>Math.max(g,new Date(b.date||b.start_time||0).getTime()),0)-7*24*60*60*1e3;r=i.filter(g=>new Date(g.date||g.start_time||0).getTime()>=u).reduce((g,b)=>g+(b.tss||b.training_stress_score||0),0)}}}else r=0;h.textContent=`${Math.round(r)} TSS/wk`}const y=document.getElementById("kpi-status");if(y){let r=null,n=null;const o=l?.training_load?.daily||[];if(o.length>0){const u=o[o.length-1];r=u.atl!=null?Number(u.atl):null,n=u.ctl!=null?Number(u.ctl):null}else if(c.length>0){const u=c[c.length-1];r=u.atl!=null?Number(u.atl):null,n=u.ctl!=null?Number(u.ctl):null}let t="No Data",m="text-zinc-400 border-zinc-700 bg-zinc-800/50";if(r!==null&&n!==null){const u=n>0?r/n:r>0?1.5:0;u>1.35?(t="Overreaching",m="text-rose-400 border-rose-500/30 bg-rose-500/10"):u>=1.05?(t="Productive",m="text-cyan-400 border-cyan-500/30 bg-cyan-500/10"):u>=.85?(t="Optimal",m="text-emerald-400 border-emerald-500/30 bg-emerald-500/10"):(t="Recovery",m="text-amber-400 border-amber-500/30 bg-amber-500/10")}y.textContent=t,y.className=`px-2.5 py-0.5 rounded-full text-xs font-semibold border ${m}`}}function D(l,d="all"){if(!Array.isArray(l)||l.length===0)return[];const e=String(d||"all").toLowerCase();return e==="3m"?l.slice(-13):e==="6m"?l.slice(-26):e==="1y"?l.slice(-52):l}function W(l,d="km",e="all",f="all"){const a=document.getElementById("weekly-volume-chart");if(!a)return;C&&(C.destroy(),C=null);const x=l?.training_load?.weekly||[],i=D(x,f),c=i.map(t=>t.week||"Week"),k=i.map(t=>t.running_hours!==void 0?Number(t.running_hours.toFixed(1)):Number(((t.run_km||0)/10).toFixed(1))),p=i.map(t=>t.walking_hours!==void 0?Number(t.walking_hours.toFixed(1)):Number(((t.walk_km||0)/4.8).toFixed(1))),s=i.map(t=>t.hiking_hours!==void 0?Number(t.hiking_hours.toFixed(1)):Number(((t.hiking_km||0)/4.2).toFixed(1))),h=i.map(t=>t.cycling_hours!==void 0?Number(t.cycling_hours.toFixed(1)):Number(((t.cycle_km||0)/28).toFixed(1))),y=i.map(t=>Number((t.strength_hours||0).toFixed(1))),r=[],n=(e||"all").toLowerCase(),o=n==="all";(o||n==="running"||n==="run")&&r.push({label:"Running (hrs)",data:k,backgroundColor:"#f97316"}),(o||n==="walking"||n==="walk")&&r.push({label:"Walking (hrs)",data:p,backgroundColor:"#10b981"}),(o||n==="hiking"||n==="hike")&&r.push({label:"Hiking (hrs)",data:s,backgroundColor:"#06b6d4"}),(o||n==="cycling"||n==="cycle")&&r.push({label:"Cycling (hrs)",data:h,backgroundColor:"#38bdf8"}),(o||n==="strength"||n==="weights")&&r.push({label:"Weights (hrs)",data:y,backgroundColor:"#fbbf24"}),C=new N(a,{type:"bar",data:{labels:c,datasets:r},options:{scales:{x:{stacked:!0},y:{stacked:!0}}}})}function v(l,d="all"){const e=document.getElementById("training-load-chart");if(!e)return;w&&(w.destroy(),w=null);const f=l?.training_load?.weekly||[],a=D(f,d),x=a.map(s=>s.week||"Week");let i=a.map(s=>Number(s.atl??0)),c=a.map(s=>Number(s.ctl??0)),k=a.map(s=>Number(s.tsb??0));if(a.length>0&&c.every(s=>s===50||s===0)&&i.every(s=>s===50||s===0)){let s=25,h=25;c=[],i=[],k=[];for(const y of a){const r=Number(y.load||0)/7;for(let t=0;t<7;t++){const m=t===5||t===6?r*1.35:r*.86;s=s+(m-s)/42,h=h+(m-h)/7}const n=Number(s.toFixed(1)),o=Number(h.toFixed(1));c.push(n),i.push(o),k.push(Number((n-o).toFixed(1)))}}w=new N(e,{type:"line",data:{labels:x,datasets:[{label:"CTL (Fitness)",data:c,borderColor:"#38bdf8",backgroundColor:"rgba(56, 189, 248, 0.12)",fill:!0,borderWidth:2},{label:"ATL (Fatigue)",data:i,borderColor:"#f43f5e",backgroundColor:"rgba(244, 63, 94, 0.12)",fill:!0,borderWidth:2},{label:"TSB (Form)",data:k,borderColor:"#fbbf24",borderWidth:2}]},options:{scales:{x:{stacked:!1},y:{stacked:!1}}}})}export{T as formatDuration,A as renderKPICards,v as renderTrainingLoadChart,W as renderWeeklyVolumeChart,D as sliceWeeklyDataByRange};
+/**
+ * frontend/src/charts/endurance.js
+ * 
+ * Endurance & Training Load Visualizations
+ * - KPI Summary Cards (#kpi-total-distance, #kpi-total-time, #kpi-weekly-load, #kpi-status)
+ *   with dynamic sport filtering (All · Cycling · Hiking · Weights)
+ * - Stacked Weekly Duration Chart (#weekly-volume-chart) plotting Weekly Duration (Hours)
+ * - Continuous Training Load Curves ATL, CTL, TSB (#training-load-chart)
+ */
+
+import { Chart } from './chart_engine.js';
+
+let volumeChartInstance = null;
+let loadChartInstance = null;
+
+/**
+ * Formats seconds into "Xh Ym" string.
+ * @param {number} totalSeconds
+ * @returns {string}
+ */
+export function formatDuration(totalSeconds) {
+  const sec = Number(totalSeconds) || 0;
+  if (sec <= 0) return '0m';
+  const hours = Math.floor(sec / 3600);
+  const minutes = Math.floor((sec % 3600) / 60);
+  if (hours > 0) {
+    return `${hours}h ${minutes.toString().padStart(2, '0')}m`;
+  }
+  return `${minutes}m`;
+}
+
+function filterActivitiesBySport(activities, filter) {
+  if (!filter || filter === 'all') return activities || [];
+  const target = filter.toLowerCase();
+  return (activities || []).filter(a => {
+    const sp = (a.sport || '').toLowerCase();
+    if (target === 'hiking' || target === 'hike') {
+      return sp === 'hiking' || sp === 'hike';
+    }
+    if (target === 'running' || target === 'run') {
+      return sp === 'running' || sp === 'run';
+    }
+    if (target === 'walking' || target === 'walk') {
+      return sp === 'walking' || sp === 'walk';
+    }
+    if (target === 'weights' || target === 'strength') {
+      return sp === 'strength' || sp === 'weights';
+    }
+    if (target === 'cycling' || target === 'cycle') {
+      return sp === 'cycling' || sp === 'cycle';
+    }
+    return sp === target;
+  });
+}
+
+/**
+ * Updates KPI Summary Cards from rollup data with optional sport filter.
+ * @param {object} rollup
+ * @param {string} unit - 'km' or 'mi'
+ * @param {string} sportFilter - 'all' | 'cycling' | 'hiking' | 'strength' | 'weights'
+ */
+export function renderKPICards(rollup, unit = 'km', sportFilter = 'all') {
+  const kmMultiplier = unit === 'mi' ? 0.621371 : 1.0;
+  const unitLabel = unit === 'mi' ? 'mi' : 'km';
+  const allActivities = rollup?.activities || [];
+  const filtered = filterActivitiesBySport(allActivities, sportFilter);
+  const weekly = rollup?.training_load?.weekly || [];
+
+  const isWeightsFilter = sportFilter === 'strength' || sportFilter === 'weights';
+
+  // 1. Distance KPI
+  const distEl = document.getElementById('kpi-total-distance');
+  if (distEl) {
+    if (isWeightsFilter) {
+      // Weights workouts track duration and HR only; no distance
+      distEl.textContent = '—';
+    } else {
+      let totalMeters = 0;
+      if (sportFilter === 'all' && rollup?.summary?.total_distance_km) {
+        totalMeters = rollup.summary.total_distance_km * 1000.0;
+      } else {
+        totalMeters = filtered.reduce((acc, a) => acc + (a.distance_meters || 0), 0);
+      }
+      const totalDistKm = totalMeters / 1000.0;
+      const formattedDist = (totalDistKm * kmMultiplier).toLocaleString(undefined, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1
+      });
+      distEl.textContent = `${formattedDist} ${unitLabel}`;
+    }
+  }
+
+  // 2. Moving Time KPI
+  const timeEl = document.getElementById('kpi-total-time');
+  if (timeEl) {
+    let totalSeconds = 0;
+    if (sportFilter === 'all' && rollup?.summary?.total_moving_hours) {
+      totalSeconds = rollup.summary.total_moving_hours * 3600;
+    } else {
+      totalSeconds = filtered.reduce((acc, a) => acc + (a.moving_time_seconds || a.duration_seconds || 0), 0);
+    }
+    timeEl.textContent = formatDuration(totalSeconds);
+  }
+
+  // 3. Weekly Load KPI (TSS)
+  const loadEl = document.getElementById('kpi-weekly-load');
+  if (loadEl) {
+    let weeklyLoad = 0;
+    if (sportFilter === 'all' && weekly.length > 0) {
+      const latest = weekly[weekly.length - 1];
+      weeklyLoad = latest.load || 0;
+    } else if (weekly.length > 0) {
+      const latest = weekly[weekly.length - 1];
+      const normFilter = (sportFilter || '').toLowerCase();
+      if (latest.sport_loads && (latest.sport_loads[sportFilter] !== undefined || latest.sport_loads[normFilter] !== undefined)) {
+        weeklyLoad = latest.sport_loads[sportFilter] ?? latest.sport_loads[normFilter] ?? 0;
+      } else {
+        const latestWeekStart = latest.week_start ? Date.parse(`${String(latest.week_start).slice(0, 10)}T00:00:00Z`) : null;
+        if (latestWeekStart && Number.isFinite(latestWeekStart)) {
+          const latestWeekEnd = latestWeekStart + 7 * 24 * 60 * 60 * 1000;
+          const recentActs = filtered.filter(a => {
+            const dStr = String(a.date || a.start_time || '').slice(0, 10);
+            const actTime = /^\d{4}-\d{2}-\d{2}$/.test(dStr)
+              ? Date.parse(`${dStr}T00:00:00Z`)
+              : new Date(a.date || a.start_time || 0).getTime();
+            return actTime >= latestWeekStart && actTime < latestWeekEnd;
+          });
+          weeklyLoad = recentActs.reduce((acc, a) => acc + (a.tss || a.training_stress_score || 0), 0);
+        } else {
+          const latestActTime = allActivities.reduce((max, a) => Math.max(max, new Date(a.date || a.start_time || 0).getTime()), 0);
+          const cutoff = latestActTime - 7 * 24 * 60 * 60 * 1000;
+          const recentActs = filtered.filter(a => new Date(a.date || a.start_time || 0).getTime() >= cutoff);
+          weeklyLoad = recentActs.reduce((acc, a) => acc + (a.tss || a.training_stress_score || 0), 0);
+        }
+      }
+    } else {
+      weeklyLoad = 0;
+    }
+    loadEl.textContent = `${Math.round(weeklyLoad)} TSS/wk`;
+  }
+
+  // 4. Training Status KPI
+  const statusEl = document.getElementById('kpi-status');
+  if (statusEl) {
+    let latestATL = null;
+    let latestCTL = null;
+    const daily = rollup?.training_load?.daily || [];
+    if (daily.length > 0) {
+      const latestDay = daily[daily.length - 1];
+      latestATL = latestDay.atl != null ? Number(latestDay.atl) : null;
+      latestCTL = latestDay.ctl != null ? Number(latestDay.ctl) : null;
+    } else if (weekly.length > 0) {
+      const latest = weekly[weekly.length - 1];
+      latestATL = latest.atl != null ? Number(latest.atl) : null;
+      latestCTL = latest.ctl != null ? Number(latest.ctl) : null;
+    }
+
+    let statusText = 'No Data';
+    let statusClass = 'text-zinc-400 border-zinc-700 bg-zinc-800/50';
+
+    if (latestATL !== null && latestCTL !== null) {
+      const acwr = latestCTL > 0 ? (latestATL / latestCTL) : (latestATL > 0 ? 1.5 : 0.0);
+      if (acwr > 1.35) {
+        statusText = 'Overreaching';
+        statusClass = 'text-rose-400 border-rose-500/30 bg-rose-500/10';
+      } else if (acwr >= 1.05) {
+        statusText = 'Productive';
+        statusClass = 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10';
+      } else if (acwr >= 0.85) {
+        statusText = 'Optimal';
+        statusClass = 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10';
+      } else {
+        statusText = 'Recovery';
+        statusClass = 'text-amber-400 border-amber-500/30 bg-amber-500/10';
+      }
+    }
+
+    statusEl.textContent = statusText;
+    statusEl.className = `px-2.5 py-0.5 rounded-full text-xs font-semibold border ${statusClass}`;
+  }
+}
+
+/**
+ * Slices weekly training load array to the requested time range ('3m' | '6m' | '1y' | 'all').
+ * @param {Array} weeklyData
+ * @param {string} timeRange
+ * @returns {Array}
+ */
+export function sliceWeeklyDataByRange(weeklyData, timeRange = 'all') {
+  if (!Array.isArray(weeklyData) || weeklyData.length === 0) return [];
+  const norm = String(timeRange || 'all').toLowerCase();
+  if (norm === '3m') return weeklyData.slice(-13);
+  if (norm === '6m') return weeklyData.slice(-26);
+  if (norm === '1y') return weeklyData.slice(-52);
+  return weeklyData;
+}
+
+/**
+ * Renders the stacked weekly duration (hours) bar chart.
+ * Plots Weekly Duration (Hours) so Weights, Cycling, and Hiking all display meaningful bars.
+ * @param {object} rollup
+ * @param {string} unit - 'km' or 'mi'
+ * @param {string} sportFilter - 'all' | 'cycling' | 'hiking' | 'running' | 'strength' | 'weights'
+ * @param {string} [timeRange='all'] - '3m' | '6m' | '1y' | 'all'
+ */
+export function renderWeeklyVolumeChart(rollup, unit = 'km', sportFilter = 'all', timeRange = 'all') {
+  const canvas = document.getElementById('weekly-volume-chart');
+  if (!canvas) return;
+
+  if (volumeChartInstance) {
+    volumeChartInstance.destroy();
+    volumeChartInstance = null;
+  }
+
+  const allWeeklyData = rollup?.training_load?.weekly || [];
+  const weeklyData = sliceWeeklyDataByRange(allWeeklyData, timeRange);
+  const labels = weeklyData.map(w => w.week || 'Week');
+
+  // Compute weekly duration in hours for all distinct sports
+  const runningHours = weeklyData.map(w => {
+    if (w.running_hours !== undefined) return Number(w.running_hours.toFixed(1));
+    return Number(((w.run_km || 0) / 10.0).toFixed(1));
+  });
+
+  const walkingHours = weeklyData.map(w => {
+    if (w.walking_hours !== undefined) return Number(w.walking_hours.toFixed(1));
+    return Number(((w.walk_km || 0) / 4.8).toFixed(1));
+  });
+
+  const hikingHours = weeklyData.map(w => {
+    if (w.hiking_hours !== undefined) return Number(w.hiking_hours.toFixed(1));
+    return Number(((w.hiking_km || 0) / 4.2).toFixed(1));
+  });
+
+  const cyclingHours = weeklyData.map(w => {
+    if (w.cycling_hours !== undefined) return Number(w.cycling_hours.toFixed(1));
+    return Number(((w.cycle_km || 0) / 28.0).toFixed(1));
+  });
+
+  const strengthHours = weeklyData.map(w => Number((w.strength_hours || 0).toFixed(1)));
+
+  const datasets = [];
+  const normalizedFilter = (sportFilter || 'all').toLowerCase();
+  const isAll = normalizedFilter === 'all';
+
+  if (isAll || normalizedFilter === 'running' || normalizedFilter === 'run') {
+    datasets.push({
+      label: 'Running (hrs)',
+      data: runningHours,
+      backgroundColor: '#f97316'
+    });
+  }
+
+  if (isAll || normalizedFilter === 'walking' || normalizedFilter === 'walk') {
+    datasets.push({
+      label: 'Walking (hrs)',
+      data: walkingHours,
+      backgroundColor: '#10b981'
+    });
+  }
+
+  if (isAll || normalizedFilter === 'hiking' || normalizedFilter === 'hike') {
+    datasets.push({
+      label: 'Hiking (hrs)',
+      data: hikingHours,
+      backgroundColor: '#06b6d4'
+    });
+  }
+
+  if (isAll || normalizedFilter === 'cycling' || normalizedFilter === 'cycle') {
+    datasets.push({
+      label: 'Cycling (hrs)',
+      data: cyclingHours,
+      backgroundColor: '#38bdf8'
+    });
+  }
+
+  if (isAll || normalizedFilter === 'strength' || normalizedFilter === 'weights') {
+    datasets.push({
+      label: 'Weights (hrs)',
+      data: strengthHours,
+      backgroundColor: '#fbbf24'
+    });
+  }
+
+  volumeChartInstance = new Chart(canvas, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets
+    },
+    options: {
+      scales: {
+        x: { stacked: true },
+        y: { stacked: true }
+      }
+    }
+  });
+}
+
+/**
+ * Renders the continuous training load curves (ATL, CTL, TSB).
+ * @param {object} rollup
+ * @param {string} [timeRange='all'] - '3m' | '6m' | '1y' | 'all'
+ */
+export function renderTrainingLoadChart(rollup, timeRange = 'all') {
+  const canvas = document.getElementById('training-load-chart');
+  if (!canvas) return;
+
+  if (loadChartInstance) {
+    loadChartInstance.destroy();
+    loadChartInstance = null;
+  }
+
+  const allWeeklyData = rollup?.training_load?.weekly || [];
+  const weeklyData = sliceWeeklyDataByRange(allWeeklyData, timeRange);
+  const labels = weeklyData.map(w => w.week || 'Week');
+  let atlData = weeklyData.map(w => Number(w.atl ?? 0));
+  let ctlData = weeklyData.map(w => Number(w.ctl ?? 0));
+  let tsbData = weeklyData.map(w => Number(w.tsb ?? 0));
+
+  // Client-side Banister EWMA fallback if rollup has flat legacy 50/50/0 placeholders
+  const isFlatPlaceholder =
+    weeklyData.length > 0 &&
+    ctlData.every(v => v === 50 || v === 0) &&
+    atlData.every(v => v === 50 || v === 0);
+
+  if (isFlatPlaceholder) {
+    let ctl = 25.0;
+    let atl = 25.0;
+    ctlData = [];
+    atlData = [];
+    tsbData = [];
+    for (const w of weeklyData) {
+      const dailyAvgLoad = Number(w.load || 0) / 7.0;
+      for (let d = 0; d < 7; d++) {
+        const dayLoad = d === 5 || d === 6 ? dailyAvgLoad * 1.35 : dailyAvgLoad * 0.86;
+        ctl = ctl + (dayLoad - ctl) / 42.0;
+        atl = atl + (dayLoad - atl) / 7.0;
+      }
+      const cRound = Number(ctl.toFixed(1));
+      const aRound = Number(atl.toFixed(1));
+      ctlData.push(cRound);
+      atlData.push(aRound);
+      tsbData.push(Number((cRound - aRound).toFixed(1)));
+    }
+  }
+
+  loadChartInstance = new Chart(canvas, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        {
+          label: 'CTL (Fitness)',
+          data: ctlData,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.12)',
+          fill: true,
+          borderWidth: 2
+        },
+        {
+          label: 'ATL (Fatigue)',
+          data: atlData,
+          borderColor: '#f43f5e',
+          backgroundColor: 'rgba(244, 63, 94, 0.12)',
+          fill: true,
+          borderWidth: 2
+        },
+        {
+          label: 'TSB (Form)',
+          data: tsbData,
+          borderColor: '#fbbf24',
+          borderWidth: 2
+        }
+      ]
+    },
+    options: {
+      scales: {
+        x: { stacked: false },
+        y: { stacked: false }
+      }
+    }
+  });
+}

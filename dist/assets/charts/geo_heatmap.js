@@ -1,46 +1,1310 @@
-import{decodePolyline as Ee,ensureLeafletLoaded as Me}from"./route_map.js";import{decryptChunkOffThread as le}from"../crypto.js";import{getStoredKey as Ce}from"../session.js";import{getCachedChunk as ce,putCachedChunk as de}from"../shard_cache.js";import{escapeHtml as A}from"./activities.js";const k=14,Le="garmin-dash:v1:geo_heatmap",J=14,X={dark:{id:"dark",label:"Dark Map",url:"https://tile.openstreetmap.org/{z}/{x}/{y}.png",options:{maxZoom:19,className:"explore-dark-tiles",attribution:'&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'}},opentopomap:{id:"opentopomap",label:"Muted Topo",url:"https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png",options:{maxZoom:17,className:"explore-topo-muted",attribution:"Map data: &copy; OpenStreetMap contributors, SRTM | Style: &copy; OpenTopoMap (CC-BY-SA)"}},satellite:{id:"satellite",label:"Satellite",url:"https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",options:{maxZoom:18,attribution:"Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics"}}},V=["dark","opentopomap","satellite"],Ae="https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",pe={hiking:"#10b981",running:"#ff2a4b",cycling:"#38bdf8",walking:"#c084fc",skiing:"#22d3ee",other:"#f472b6"};let w=null,q=null,G=new Map,Y=null,f=null,v=null,z=null,F=null,T=null,E=null,C=null,I=null,_=null,ue=null,Q=null,R="km",ee=null,j=new Map,te=[],O=null,D={activities:[],index:0,latlng:null};const m={sport:"all",year:"all",minElevationM:0,displayMode:"heatmap",basemap:"dark",showWaymarked:!1,showTiles:!0,drawerOpen:!1};function H(e,t,o=k){const i=Math.pow(2,o),n=e/i*360-180,a=(e+1)/i*360-180,s=Math.atan(Math.sinh(Math.PI*(1-2*t/i))),r=Math.atan(Math.sinh(Math.PI*(1-2*(t+1)/i))),d=s*180/Math.PI;return[[r*180/Math.PI,n],[d,a]]}function oe(e,t,o=k){const i=Math.max(-85.05112878,Math.min(85.05112878,Number(e))),n=Math.pow(2,o),a=(Math.floor((Number(t)+180)/360*n)%n+n)%n,s=i*Math.PI/180,r=Math.floor((1-Math.asinh(Math.tan(s))/Math.PI)/2*n),d=Math.max(0,Math.min(n-1,r));return[a,d]}function b(e,t){return`${e},${t}`}function ne(e){const t=e.indexOf(",");return[Number(e.slice(0,t)),Number(e.slice(t+1))]}function U(e){const t=new Set,o=[];if(e)for(const c of e){if(!c||c.length<2)continue;const p=Math.trunc(Number(c[0])),y=Math.trunc(Number(c[1]));if(!Number.isFinite(p)||!Number.isFinite(y))continue;const g=b(p,y);t.has(g)||(t.add(g),o.push([p,y,g]))}if(o.length===0)return{totalTiles:0,visitedSet:t,clusterTiles:new Set,maxCluster:new Set,maxClusterSize:0,maxSquare:null,maxSquareSize:0};const i=new Set;for(const[c,p,y]of o)t.has(b(c+1,p))&&t.has(b(c-1,p))&&t.has(b(c,p+1))&&t.has(b(c,p-1))&&i.add(y);const n=new Set;let a=new Set;for(const c of i){if(n.has(c))continue;const p=new Set,y=[c];n.add(c);let g=0;for(;g<y.length;){const x=y[g++];p.add(x);const[h,S]=ne(x),$=[b(h+1,S),b(h-1,S),b(h,S+1),b(h,S-1)];for(const L of $)i.has(L)&&!n.has(L)&&(n.add(L),y.push(L))}p.size>a.size&&(a=p)}o.sort((c,p)=>c[0]-p[0]||c[1]-p[1]);const s=new Map;let r=0,d=0,u=0;for(const[c,p,y]of o){const g=s.get(b(c-1,p))||0,x=s.get(b(c,p-1))||0,h=s.get(b(c-1,p-1))||0,S=1+Math.min(g,x,h);s.set(y,S),S>r&&(r=S,d=c,u=p)}const l=r>0?{size:r,minX:d-r+1,minY:u-r+1,maxX:d,maxY:u}:null;return{totalTiles:t.size,visitedSet:t,clusterTiles:i,maxCluster:a,maxClusterSize:a.size,maxSquare:l,maxSquareSize:r}}function ze(e,t=null){if(!e||e.size===0)return[];const o=new Set,i=[],n=[[1,0],[-1,0],[0,1],[0,-1]];for(const a of e){const[s,r]=ne(a);if(!(t&&(s<t.minX-1||s>t.maxX+1||r<t.minY-1||r>t.maxY+1)))for(const[d,u]of n){const l=s+d,c=r+u;if(t&&(l<t.minX||l>t.maxX||c<t.minY||c>t.maxY))continue;const p=b(l,c);!e.has(p)&&!o.has(p)&&(o.add(p),i.push([l,c]))}}return i}function _e(e,t){if(!t||t==="all")return!0;const o=String(e?.sport_type||e?.sport||"").toLowerCase().trim(),i=String(e?.name||e?.title||"").toLowerCase();return t==="hiking_trail"?!!(o==="hiking"||o==="hike"||o==="mountaineering"||o==="backpacking"||o==="running"&&(i.includes("trail")||i.includes("mountain")||i.includes("alpine")||i.includes("ridge"))):t==="hiking"?o==="hiking"||o==="hike"||o==="mountaineering"||o==="backpacking":t==="running"?o==="running"||o==="run"||o==="trail_running":t==="cycling"?o==="cycling"||o==="cycle"||o==="mountain_biking"||o==="gravel_cycling":o===t}function re(e,t={}){const o=Array.isArray(e)?e:[],i=t.sport||"all",n=t.year||"all",a=Number(t.minElevationM||0);let s=t.referenceDate instanceof Date?t.referenceDate.getTime():0;if(!s&&(n==="30d"||n==="90d"||n==="365d")){for(const d of o){const u=Date.parse(d?.start_time||"");Number.isFinite(u)&&u>s&&(s=u)}s||(s=Date.now())}let r=null;return n==="30d"?r=s-30*86400*1e3:n==="90d"?r=s-90*86400*1e3:n==="365d"&&(r=s-365*86400*1e3),o.filter(d=>{if(!_e(d,i))return!1;const u=Number(d?.elevation_gain_m??d?.elevation_gain_meters??0);if(a>0&&u<a)return!1;if(n&&n!=="all"){const l=String(d?.start_time||"");if(r!==null){const c=Date.parse(l);if(!Number.isFinite(c)||c<r)return!1}else if(/^\d{4}$/.test(n)&&!l.startsWith(n))return!1}return!0})}function Ne(e){if(!e||typeof e.polyline!="string"||!e.polyline)return[];const t=Ee(e.polyline);if(t.length<2)return[];const o=Array.isArray(e.gap_indices)&&e.gap_indices.length>0?new Set(e.gap_indices.map(Number)):null;if(!o)return[t];const i=[];let n=[t[0]];for(let a=1;a<t.length;a++)o.has(a)?(n.length>=2&&i.push(n),n=[t[a]]):n.push(t[a]);return n.length>=2&&i.push(n),i}function $e(e,t,o,i,n,a){const s=n-o,r=a-i,d=s*s+r*r;if(d<=1e-9){const g=e-o,x=t-i;return g*g+x*x}const u=Math.max(0,Math.min(1,((e-o)*s+(t-i)*r)/d)),l=o+u*s,c=i+u*r,p=e-l,y=t-c;return p*p+y*y}function Be(e,t,o,i,n=J){if(!e||typeof e.latLngToContainerPoint!="function"||!t||!Array.isArray(o))return[];const a=n*n,s=[];for(const r of o){if(Array.isArray(r.bbox)&&r.bbox.length===4){const l=e.latLngToContainerPoint([r.bbox[0],r.bbox[1]]),c=e.latLngToContainerPoint([r.bbox[2],r.bbox[3]]),p=Math.min(l.x,c.x)-n,y=Math.max(l.x,c.x)+n,g=Math.min(l.y,c.y)-n,x=Math.max(l.y,c.y)+n;if(t.x<p||t.x>y||t.y<g||t.y>x)continue}const d=i(r);let u=1/0;for(const l of d){if(!l||l.length<2)continue;let c=e.latLngToContainerPoint(l[0]);for(let p=1;p<l.length;p++){const y=e.latLngToContainerPoint(l[p]),g=$e(t.x,t.y,c.x,c.y,y.x,y.y);g<u&&(u=g),c=y}}u<=a&&s.push({activity:r,distPx:Math.sqrt(u)})}return s.sort((r,d)=>{const u=r.distPx-d.distPx;return Math.abs(u)>2.5?u:String(d.activity.start_time||"").localeCompare(String(r.activity.start_time||""))}),s}async function fe(e,t){const o=String(e||"").replace(/^\/+/,""),i=[`./${o}`,o,`/${o}`];for(const n of i)try{const a=await t(n,{cache:"no-store"});if(a&&a.ok){const s=await a.arrayBuffer();if(s&&s.byteLength>=44)return new Uint8Array(s)}}catch{}return null}function Ie(e){return!e||typeof e!="object"?"":e.mode==="yearly"&&e.years&&typeof e.years=="object"?Object.keys(e.years).sort().map(t=>`${t}:${e.years[t]?.sha256||""}`).join("|"):`v1:${e.sha256||"default"}`}async function Oe(e,t=null){if(!e||typeof e!="object")return null;const o=Ie(e);if(w&&q===o)return w;if(Y)return Y;const i=t?.rawKey||Ce(),n=t?.fetchImpl||(typeof fetch=="function"?fetch:null);if(!i||!n)return null;const a=(async()=>{try{if(e.mode==="yearly"&&e.years&&typeof e.years=="object"){const c=Object.keys(e.years).sort(),p=await Promise.all(c.map(async x=>{const h=e.years[x];if(!h||!h.file)return[];const S=String(h.sha256||"default"),$=`${x}:${S}`;if(G.has($))return G.get($);const L=`geo_year:v2:${x}:${S}`,P=await ce(L);if(P&&typeof P=="object"&&Array.isArray(P.activities))return G.set($,P.activities),P.activities;const se=await fe(h.file,n);if(!se)return[];const B=await le(se,i,{dek:h.dek||null,aad:h.aad||`garmin-dash:v1:geo:${x}`});return!B||typeof B!="object"||!Array.isArray(B.activities)?[]:(G.set($,B.activities),await de(L,B),B.activities)})),y=[];for(const x of p)Array.isArray(x)&&y.push(...x);const g={version:2,mode:"yearly",zoom:k,activities:y};return w=g,q=o,g}const s=String(e.sha256||"default"),r=`geo_heatmap:v${e.version||1}:${s}`,d=await ce(r);if(d&&typeof d=="object"&&Array.isArray(d.activities))return w=d,q=o,d;const u=await fe(e.file||"geo_heatmap.enc",n);if(!u)return null;const l=await le(u,i,{dek:e.dek||null,aad:e.aad||Le});return!l||typeof l!="object"||!Array.isArray(l.activities)?null:(w=l,q=o,await de(r,l),l)}catch(s){return console.error("[garmin-dash] Failed loading geo_heatmap shard:",s),null}finally{Y=null}})();return Y=a,a}function Ue(){w=null,q=null,G.clear(),Y=null,Q=null,j.clear(),te=[],O=null,D={activities:[],index:0,latlng:null},De()}function De(){if(f)try{f.remove()}catch{}f=null,v=null,z=null,F=null,T=null,E=null,C=null,I=null,_=null,ue=null}function me(e,t="km"){const o=Number(e||0);return t==="mi"?`${(o/1e3*.621371).toFixed(1)} mi`:`${(o/1e3).toFixed(1)} km`}function ye(e){return e?String(e).slice(0,10):"\u2014"}function W(e){const t=String(e.id);return j.has(t)||j.set(t,Ne(e)),j.get(t)}function K(e,t=!1){const o=document.getElementById("explore-map-status");if(o){if(!e){o.classList.add("hidden"),o.textContent="";return}o.textContent=e,o.classList.remove("hidden"),t?(o.classList.add("text-rose-300","border-rose-500/30","bg-rose-500/10"),o.classList.remove("text-zinc-200","border-[#2d2147]","bg-[#130d21]/95")):(o.classList.remove("text-rose-300","border-rose-500/30","bg-rose-500/10"),o.classList.add("text-zinc-200","border-[#2d2147]","bg-[#130d21]/95"))}}function ge(e){m.drawerOpen=!!e;const t=document.getElementById("explore-filter-drawer");t&&(m.drawerOpen?t.classList.remove("hidden"):t.classList.add("hidden"))}function Pe(e){const t=document.getElementById("explore-year-filter");if(!t)return;const o=new Set;for(const s of e||[]){const r=String(s?.start_time||"").slice(0,4);/^\d{4}$/.test(r)&&o.add(r)}const i=Array.from(o).sort((s,r)=>Number(r)-Number(s)),n=m.year,a=['<option value="all">All Time</option>','<option value="30d">Last 30 Days</option>','<option value="90d">Last 90 Days</option>','<option value="365d">Last 365 Days</option>',...i.map(s=>`<option value="${s}">${s}</option>`)];t.innerHTML=a.join(""),t.value=i.includes(n)||["all","30d","90d","365d"].includes(n)?n:"all"}function Z(e,t){const o=document.getElementById("explore-stat-activities"),i=document.getElementById("explore-stat-distance"),n=document.getElementById("explore-stat-elevation"),a=document.getElementById("explore-stat-tiles"),s=document.getElementById("explore-stat-cluster"),r=document.getElementById("explore-stat-square"),d=e.reduce((l,c)=>l+Number(c.distance_m||0),0),u=e.reduce((l,c)=>l+Number(c.elevation_gain_m||0),0);if(o&&(o.textContent=String(e.length)),i&&(i.textContent=me(d,R)),n&&(n.textContent=`+${Math.round(u).toLocaleString()} m`),a&&(a.textContent=String(t.totalTiles)),s&&(s.textContent=String(t.maxClusterSize)),r){const l=t.maxSquareSize;r.textContent=l>0?`${l}\xD7${l}`:"0\xD70"}}function ie(e){if(!f||!e)return;const t=X[m.basemap]||X.dark;z&&(f.removeLayer(z),z=null),z=e.tileLayer(t.url,t.options).addTo(f),typeof z.bringToBack=="function"&&z.bringToBack()}function xe(e){!f||!e||(F&&(f.removeLayer(F),F=null),m.showWaymarked&&(F=e.tileLayer(Ae,{maxZoom:18,opacity:.9,attribution:"Hiking routes: &copy; Waymarked Trails"}).addTo(f)))}function he(e){let t=1/0,o=1/0,i=-1/0,n=-1/0;for(const a of e)Array.isArray(a.bbox)&&a.bbox.length===4&&(a.bbox[0]<t&&(t=a.bbox[0]),a.bbox[1]<o&&(o=a.bbox[1]),a.bbox[2]>i&&(i=a.bbox[2]),a.bbox[3]>n&&(n=a.bbox[3]));return!Number.isFinite(t)||!Number.isFinite(o)?null:(t===i&&(t-=.01,i+=.01),o===n&&(o-=.01,n+=.01),[[t,o],[i,n]])}function be(e){if(!f||!e||!_||(_.clearLayers(),!m.showTiles||!O||O.totalTiles===0)||(typeof f.getZoom=="function"?f.getZoom():0)<11)return;const o=typeof f.getBounds=="function"?f.getBounds():null;if(!o)return;const i=o.getNorthWest(),n=o.getSouthEast(),[a,s]=oe(i.lat,i.lng,k),[r,d]=oe(n.lat,n.lng,k);if((r-a)*(d-s)>1600)return;const u=ze(O.visitedSet,{minX:Math.min(a,r),maxX:Math.max(a,r),minY:Math.min(s,d),maxY:Math.max(s,d)});for(const[l,c]of u){const p=H(l,c,k);e.rectangle(p,{renderer:v,color:m.basemap==="dark"?"#94a3b8":"#cbd5e1",weight:1,opacity:.45,dashArray:"3, 4",fill:!1,interactive:!1}).addTo(_)}}function qe(e,t){if(!f||!e||!I||(I.clearLayers(),_&&_.clearLayers(),O=t,!m.showTiles||!t||t.totalTiles===0))return;const o=t.maxSquare,i=(n,a)=>o&&n>=o.minX&&n<=o.maxX&&a>=o.minY&&a<=o.maxY;for(const n of t.visitedSet){const[a,s]=ne(n),r=H(a,s,k),d=t.maxCluster.has(n),u=i(a,s);let l="#38bdf8",c="#0284c7",p=.08,y=1.4,g=.78;d&&(l="#10b981",c="#10b981",p=.18,y=1.6,g=.88),u&&(l="#fb7185",c="#f43f5e",p=.16,y=1.5,g=.88),e.rectangle(r,{renderer:v,color:l,weight:y,opacity:g,fillColor:c,fillOpacity:p,interactive:!1}).addTo(I)}if(o&&o.size>=1){const n=H(o.minX,o.minY,k),a=H(o.maxX,o.maxY,k),s=[[a[0][0],n[0][1]],[n[1][0],a[1][1]]];e.rectangle(s,{renderer:v,color:"#fbbf24",weight:3.2,opacity:.98,fill:!1,interactive:!1}).addTo(I)}be(e)}function ve(e){if(!f||!e||!C)return;const{activities:t,index:o,latlng:i}=D;if(!t||t.length===0||!i)return;const n=(o%t.length+t.length)%t.length;D.index=n;const a=t[n];C.clearLayers();const s=W(a);for(const h of s)e.polyline(h,{renderer:v,color:"#ffffff",weight:7,opacity:.95,interactive:!1}).addTo(C),e.polyline(h,{renderer:v,color:"#38bdf8",weight:3.5,opacity:1,interactive:!1}).addTo(C);const r=A((a.sport_type||"other").replace(/_/g," ")),d=A(a.name||`Activity ${a.id}`),u=A(ye(a.start_time)),l=A(me(a.distance_m,R)),c=`+${Math.round(Number(a.elevation_gain_m||0)).toLocaleString()} m`,p=Array.isArray(a.z14_tiles)?a.z14_tiles.length:0,y=A(String(a.id)),x=`
-    <div style="min-width:225px;font-family:system-ui,-apple-system,sans-serif;">
-      ${t.length>1?`
+/**
+ * frontend/src/charts/geo_heatmap.js
+ *
+ * StatsHunters-Style Geographic Heatmap & Explorer Tiles View
+ * - Lazily fetches, decrypts (off-thread via crypto_worker.js), and caches (via shard_cache.js)
+ *   yearly immutable encrypted geo shards (`geo/geo_YYYY.enc`, with v1 `geo_heatmap.enc` fallback).
+ * - Full-screen locked 100vh Leaflet Canvas map (`L.canvas({ tolerance: 14 })`) for 60 fps pan/zoom
+ *   and generous 14px track click/hover hitboxes.
+ * - High-contrast StatsHunters visuals: CartoDB Dark Matter + vivid crimson tracks by default,
+ *   contrast-muted OpenTopoMap + dark-cased trails, Satellite view, and Waymarked Hiking Trails overlay.
+ * - Explorer Tiles (Web Mercator Z14): Visited tiles, Max Cluster (4-neighbor connected interior tiles),
+ *   Max Square (N x N via 2D dynamic programming), and zoomed-in unvisited neighbor grid outlines.
+ * - Overlapping-track click picker (1 / N switcher), hover preview glow, Fit to Tracks, and
+ *   right-click coordinate scouting.
+ */
+
+import { decodePolyline, ensureLeafletLoaded } from './route_map.js';
+import { decryptChunkOffThread } from '../crypto.js';
+import { getStoredKey } from '../session.js';
+import { getCachedChunk, putCachedChunk } from '../shard_cache.js';
+import { escapeHtml } from './activities.js';
+
+export const DEFAULT_GEO_ZOOM = 14;
+export const DEFAULT_GEO_AAD = 'garmin-dash:v1:geo_heatmap';
+export const TRACK_HIT_TOLERANCE_PX = 14;
+
+export const BASEMAP_CONFIGS = {
+  dark: {
+    id: 'dark',
+    label: 'Dark Map',
+    url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+    options: {
+      maxZoom: 19,
+      className: 'explore-dark-tiles',
+      attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+    }
+  },
+  opentopomap: {
+    id: 'opentopomap',
+    label: 'Muted Topo',
+    url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png',
+    options: {
+      maxZoom: 17,
+      className: 'explore-topo-muted',
+      attribution: 'Map data: &copy; OpenStreetMap contributors, SRTM | Style: &copy; OpenTopoMap (CC-BY-SA)'
+    }
+  },
+  satellite: {
+    id: 'satellite',
+    label: 'Satellite',
+    url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+    options: {
+      maxZoom: 18,
+      attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics'
+    }
+  }
+};
+
+const BASEMAP_CYCLE_ORDER = ['dark', 'opentopomap', 'satellite'];
+
+export const WAYMARKED_HIKING_URL = 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png';
+
+const SPORT_LINE_COLORS = {
+  hiking: '#10b981',   // emerald-500
+  running: '#ff2a4b',  // vivid crimson-rose
+  cycling: '#38bdf8',  // sky-400
+  walking: '#c084fc',  // purple-400
+  skiing: '#22d3ee',   // cyan-400
+  other: '#f472b6'     // pink-400
+};
+
+// Module state
+let cachedGeoPayload = null;
+let cachedGeoFingerprint = null;
+let cachedYearShards = new Map(); // `${year}:${sha}` -> payload
+let inFlightGeoLoad = null;
+
+let exploreMap = null;
+let canvasRenderer = null;
+let activeBasemapLayer = null;
+let waymarkedOverlayLayer = null;
+let tracksLayerGroup = null;
+let hoverLayerGroup = null;
+let highlightLayerGroup = null;
+let tilesLayerGroup = null;
+let unvisitedTilesLayerGroup = null;
+let scoutingPopup = null;
+
+let currentRollupRef = null;
+let currentUnit = 'km';
+let onOpenActivityCallback = null;
+let decodedTrackCache = new Map(); // actId -> Array<Array<[lat, lng]>>
+let lastFilteredActivities = [];
+let lastRenderedStats = null;
+
+// Active overlapping selection popup state
+let activeOverlapSelection = {
+  activities: [],
+  index: 0,
+  latlng: null
+};
+
+const filterState = {
+  sport: 'all',           // 'all' | 'hiking_trail' | 'hiking' | 'running' | 'cycling'
+  year: 'all',            // 'all' | '30d' | '90d' | '365d' | 'YYYY'
+  minElevationM: 0,
+  displayMode: 'heatmap', // 'heatmap' | 'lines'
+  basemap: 'dark',        // 'dark' | 'opentopomap' | 'satellite'
+  showWaymarked: false,
+  showTiles: true,
+  drawerOpen: false
+};
+
+// ============================================================================
+// Pure Web Mercator Z14 Math & Explorer Tiles Algorithms (Unit-Testable)
+// ============================================================================
+
+/**
+ * Converts a Web Mercator tile (x, y) at zoom z to geographic [[south, west], [north, east]] bounds.
+ * @param {number} x
+ * @param {number} y
+ * @param {number} [zoom=14]
+ * @returns {[[number, number], [number, number]]}
+ */
+export function tileToLatLngBounds(x, y, zoom = DEFAULT_GEO_ZOOM) {
+  const n = Math.pow(2, zoom);
+  const west = (x / n) * 360.0 - 180.0;
+  const east = ((x + 1) / n) * 360.0 - 180.0;
+  const northRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * y) / n)));
+  const southRad = Math.atan(Math.sinh(Math.PI * (1 - (2 * (y + 1)) / n)));
+  const north = (northRad * 180.0) / Math.PI;
+  const south = (southRad * 180.0) / Math.PI;
+  return [[south, west], [north, east]];
+}
+
+/**
+ * Converts (lat, lon) to integer Web Mercator tile (x, y) at zoom z.
+ * @param {number} lat
+ * @param {number} lon
+ * @param {number} [zoom=14]
+ * @returns {[number, number]}
+ */
+export function latLngToTileXY(lat, lon, zoom = DEFAULT_GEO_ZOOM) {
+  const clampedLat = Math.max(-85.05112878, Math.min(85.05112878, Number(lat)));
+  const n = Math.pow(2, zoom);
+  const x = ((Math.floor(((Number(lon) + 180.0) / 360.0) * n) % n) + n) % n;
+  const latRad = (clampedLat * Math.PI) / 180.0;
+  const yRaw = Math.floor(((1.0 - Math.asinh(Math.tan(latRad)) / Math.PI) / 2.0) * n);
+  const y = Math.max(0, Math.min(n - 1, yRaw));
+  return [x, y];
+}
+
+function tileKey(x, y) {
+  return `${x},${y}`;
+}
+
+function parseTileKey(key) {
+  const idx = key.indexOf(',');
+  return [Number(key.slice(0, idx)), Number(key.slice(idx + 1))];
+}
+
+/**
+ * Computes StatsHunters / VeloViewer Explorer Tile statistics:
+ * - Total unique visited tiles
+ * - Cluster tiles (visited tiles where all 4 cardinal neighbors N, S, E, W are also visited)
+ * - Max Cluster (largest 4-connected component of cluster tiles)
+ * - Max Square (largest contiguous N x N square of visited tiles via 2D DP)
+ *
+ * @param {Iterable<[number, number]>} tilePairs
+ */
+export function computeExplorerStats(tilePairs) {
+  const visitedSet = new Set();
+  const coords = [];
+
+  if (tilePairs) {
+    for (const pair of tilePairs) {
+      if (!pair || pair.length < 2) continue;
+      const x = Math.trunc(Number(pair[0]));
+      const y = Math.trunc(Number(pair[1]));
+      if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
+      const k = tileKey(x, y);
+      if (!visitedSet.has(k)) {
+        visitedSet.add(k);
+        coords.push([x, y, k]);
+      }
+    }
+  }
+
+  if (coords.length === 0) {
+    return {
+      totalTiles: 0,
+      visitedSet,
+      clusterTiles: new Set(),
+      maxCluster: new Set(),
+      maxClusterSize: 0,
+      maxSquare: null,
+      maxSquareSize: 0
+    };
+  }
+
+  // 1. Identify all "cluster tiles" (visited tile with all 4 cardinal neighbors visited)
+  const clusterTiles = new Set();
+  for (const [x, y, k] of coords) {
+    if (
+      visitedSet.has(tileKey(x + 1, y)) &&
+      visitedSet.has(tileKey(x - 1, y)) &&
+      visitedSet.has(tileKey(x, y + 1)) &&
+      visitedSet.has(tileKey(x, y - 1))
+    ) {
+      clusterTiles.add(k);
+    }
+  }
+
+  // 2. Find largest 4-connected component among clusterTiles (Max Cluster)
+  const seenCluster = new Set();
+  let maxCluster = new Set();
+  for (const startKey of clusterTiles) {
+    if (seenCluster.has(startKey)) continue;
+    const component = new Set();
+    const queue = [startKey];
+    seenCluster.add(startKey);
+    let head = 0;
+
+    while (head < queue.length) {
+      const cur = queue[head++];
+      component.add(cur);
+      const [cx, cy] = parseTileKey(cur);
+      const neighbors = [
+        tileKey(cx + 1, cy),
+        tileKey(cx - 1, cy),
+        tileKey(cx, cy + 1),
+        tileKey(cx, cy - 1)
+      ];
+      for (const nk of neighbors) {
+        if (clusterTiles.has(nk) && !seenCluster.has(nk)) {
+          seenCluster.add(nk);
+          queue.push(nk);
+        }
+      }
+    }
+
+    if (component.size > maxCluster.size) {
+      maxCluster = component;
+    }
+  }
+
+  // 3. Compute Max Square (N x N contiguous visited tiles) via sparse 2D DP
+  coords.sort((a, b) => (a[0] - b[0]) || (a[1] - b[1]));
+  const dp = new Map();
+  let bestSize = 0;
+  let bestX = 0;
+  let bestY = 0;
+
+  for (const [x, y, k] of coords) {
+    const left = dp.get(tileKey(x - 1, y)) || 0;
+    const up = dp.get(tileKey(x, y - 1)) || 0;
+    const diag = dp.get(tileKey(x - 1, y - 1)) || 0;
+    const size = 1 + Math.min(left, up, diag);
+    dp.set(k, size);
+    if (size > bestSize) {
+      bestSize = size;
+      bestX = x;
+      bestY = y;
+    }
+  }
+
+  const maxSquare = bestSize > 0
+    ? {
+        size: bestSize,
+        minX: bestX - bestSize + 1,
+        minY: bestY - bestSize + 1,
+        maxX: bestX,
+        maxY: bestY
+      }
+    : null;
+
+  return {
+    totalTiles: visitedSet.size,
+    visitedSet,
+    clusterTiles,
+    maxCluster,
+    maxClusterSize: maxCluster.size,
+    maxSquare,
+    maxSquareSize: bestSize
+  };
+}
+
+/**
+ * Computes the 1-ring of unvisited cardinal neighbor tiles adjacent to visited tiles,
+ * optionally constrained to a tile bounding box [minX, minY, maxX, maxY].
+ */
+export function computeUnvisitedNeighbors(visitedSet, tileBounds = null) {
+  if (!visitedSet || visitedSet.size === 0) return [];
+  const unvisited = new Set();
+  const out = [];
+  const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+
+  for (const k of visitedSet) {
+    const [x, y] = parseTileKey(k);
+    if (tileBounds) {
+      if (x < tileBounds.minX - 1 || x > tileBounds.maxX + 1 || y < tileBounds.minY - 1 || y > tileBounds.maxY + 1) {
+        continue;
+      }
+    }
+    for (const [dx, dy] of dirs) {
+      const nx = x + dx;
+      const ny = y + dy;
+      if (tileBounds) {
+        if (nx < tileBounds.minX || nx > tileBounds.maxX || ny < tileBounds.minY || ny > tileBounds.maxY) {
+          continue;
+        }
+      }
+      const nk = tileKey(nx, ny);
+      if (!visitedSet.has(nk) && !unvisited.has(nk)) {
+        unvisited.add(nk);
+        out.push([nx, ny]);
+      }
+    }
+  }
+  return out;
+}
+
+// ============================================================================
+// Client-Side Filtering & Pixel-Space Proximity Hit Testing
+// ============================================================================
+
+export function matchesExploreSportFilter(act, sportFilter) {
+  if (!sportFilter || sportFilter === 'all') return true;
+  const sp = String(act?.sport_type || act?.sport || '').toLowerCase().trim();
+  const name = String(act?.name || act?.title || '').toLowerCase();
+
+  if (sportFilter === 'hiking_trail') {
+    if (sp === 'hiking' || sp === 'hike' || sp === 'mountaineering' || sp === 'backpacking') {
+      return true;
+    }
+    if (sp === 'running' && (name.includes('trail') || name.includes('mountain') || name.includes('alpine') || name.includes('ridge'))) {
+      return true;
+    }
+    return false;
+  }
+  if (sportFilter === 'hiking') {
+    return sp === 'hiking' || sp === 'hike' || sp === 'mountaineering' || sp === 'backpacking';
+  }
+  if (sportFilter === 'running') {
+    return sp === 'running' || sp === 'run' || sp === 'trail_running';
+  }
+  if (sportFilter === 'cycling') {
+    return sp === 'cycling' || sp === 'cycle' || sp === 'mountain_biking' || sp === 'gravel_cycling';
+  }
+  return sp === sportFilter;
+}
+
+export function filterGeoActivities(activities, filters = {}) {
+  const list = Array.isArray(activities) ? activities : [];
+  const sport = filters.sport || 'all';
+  const year = filters.year || 'all';
+  const minElev = Number(filters.minElevationM || 0);
+
+  let anchorMs = filters.referenceDate instanceof Date ? filters.referenceDate.getTime() : 0;
+  if (!anchorMs && (year === '30d' || year === '90d' || year === '365d')) {
+    for (const a of list) {
+      const t = Date.parse(a?.start_time || '');
+      if (Number.isFinite(t) && t > anchorMs) anchorMs = t;
+    }
+    if (!anchorMs) anchorMs = Date.now();
+  }
+
+  let cutoffMs = null;
+  if (year === '30d') cutoffMs = anchorMs - 30 * 86400 * 1000;
+  else if (year === '90d') cutoffMs = anchorMs - 90 * 86400 * 1000;
+  else if (year === '365d') cutoffMs = anchorMs - 365 * 86400 * 1000;
+
+  return list.filter((act) => {
+    if (!matchesExploreSportFilter(act, sport)) return false;
+
+    const elev = Number(act?.elevation_gain_m ?? act?.elevation_gain_meters ?? 0);
+    if (minElev > 0 && elev < minElev) return false;
+
+    if (year && year !== 'all') {
+      const startStr = String(act?.start_time || '');
+      if (cutoffMs !== null) {
+        const ts = Date.parse(startStr);
+        if (!Number.isFinite(ts) || ts < cutoffMs) return false;
+      } else if (/^\d{4}$/.test(year)) {
+        if (!startStr.startsWith(year)) return false;
+      }
+    }
+
+    return true;
+  });
+}
+
+export function decodeActivitySegments(geoAct) {
+  if (!geoAct || typeof geoAct.polyline !== 'string' || !geoAct.polyline) return [];
+  const pts = decodePolyline(geoAct.polyline);
+  if (pts.length < 2) return [];
+
+  const gaps = Array.isArray(geoAct.gap_indices) && geoAct.gap_indices.length > 0
+    ? new Set(geoAct.gap_indices.map(Number))
+    : null;
+
+  if (!gaps) return [pts];
+
+  const segments = [];
+  let current = [pts[0]];
+  for (let i = 1; i < pts.length; i++) {
+    if (gaps.has(i)) {
+      if (current.length >= 2) segments.push(current);
+      current = [pts[i]];
+    } else {
+      current.push(pts[i]);
+    }
+  }
+  if (current.length >= 2) segments.push(current);
+  return segments;
+}
+
+function pointToSegmentDistSq(px, py, x1, y1, x2, y2) {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const lenSq = dx * dx + dy * dy;
+  if (lenSq <= 1e-9) {
+    const ex = px - x1;
+    const ey = py - y1;
+    return ex * ex + ey * ey;
+  }
+  const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / lenSq));
+  const projX = x1 + t * dx;
+  const projY = y1 + t * dy;
+  const ex = px - projX;
+  const ey = py - projY;
+  return ex * ex + ey * ey;
+}
+
+/**
+ * Finds all filtered activities whose rendered polyline passes within `maxPixels` of `clickPoint`.
+ * Returns matches sorted by closest distance (ties broken by most recent start_time first).
+ *
+ * @param {object} map - Leaflet map with latLngToContainerPoint()
+ * @param {{ x: number, y: number }} clickPoint - Container pixel point
+ * @param {Array<object>} activities
+ * @param {Function} getSegmentsFn
+ * @param {number} [maxPixels=14]
+ * @returns {Array<{ activity: object, distPx: number }>}
+ */
+export function findActivitiesNearPixel(map, clickPoint, activities, getSegmentsFn, maxPixels = TRACK_HIT_TOLERANCE_PX) {
+  if (!map || typeof map.latLngToContainerPoint !== 'function' || !clickPoint || !Array.isArray(activities)) {
+    return [];
+  }
+  const maxDistSq = maxPixels * maxPixels;
+  const hits = [];
+
+  for (const act of activities) {
+    // Quick bbox screen-space reject
+    if (Array.isArray(act.bbox) && act.bbox.length === 4) {
+      const sw = map.latLngToContainerPoint([act.bbox[0], act.bbox[1]]);
+      const ne = map.latLngToContainerPoint([act.bbox[2], act.bbox[3]]);
+      const minX = Math.min(sw.x, ne.x) - maxPixels;
+      const maxX = Math.max(sw.x, ne.x) + maxPixels;
+      const minY = Math.min(sw.y, ne.y) - maxPixels;
+      const maxY = Math.max(sw.y, ne.y) + maxPixels;
+      if (clickPoint.x < minX || clickPoint.x > maxX || clickPoint.y < minY || clickPoint.y > maxY) {
+        continue;
+      }
+    }
+
+    const segments = getSegmentsFn(act);
+    let bestSq = Infinity;
+    for (const seg of segments) {
+      if (!seg || seg.length < 2) continue;
+      let prev = map.latLngToContainerPoint(seg[0]);
+      for (let i = 1; i < seg.length; i++) {
+        const cur = map.latLngToContainerPoint(seg[i]);
+        const dSq = pointToSegmentDistSq(clickPoint.x, clickPoint.y, prev.x, prev.y, cur.x, cur.y);
+        if (dSq < bestSq) bestSq = dSq;
+        prev = cur;
+      }
+    }
+
+    if (bestSq <= maxDistSq) {
+      hits.push({ activity: act, distPx: Math.sqrt(bestSq) });
+    }
+  }
+
+  hits.sort((a, b) => {
+    const diff = a.distPx - b.distPx;
+    if (Math.abs(diff) > 2.5) return diff;
+    return String(b.activity.start_time || '').localeCompare(String(a.activity.start_time || ''));
+  });
+  return hits;
+}
+
+// ============================================================================
+// Lazy Yearly Immutable Encrypted Shard Fetching & IndexedDB Caching
+// ============================================================================
+
+async function fetchEncryptedBytes(filename, fetchFn) {
+  const clean = String(filename || '').replace(/^\/+/, '');
+  const candidates = [`./${clean}`, clean, `/${clean}`];
+  for (const url of candidates) {
+    try {
+      const resp = await fetchFn(url, { cache: 'no-store' });
+      if (resp && resp.ok) {
+        const buf = await resp.arrayBuffer();
+        if (buf && buf.byteLength >= 44) {
+          return new Uint8Array(buf);
+        }
+      }
+    } catch {
+      // Try next candidate
+    }
+  }
+  return null;
+}
+
+function buildMetaFingerprint(meta) {
+  if (!meta || typeof meta !== 'object') return '';
+  if (meta.mode === 'yearly' && meta.years && typeof meta.years === 'object') {
+    return Object.keys(meta.years)
+      .sort()
+      .map((yr) => `${yr}:${meta.years[yr]?.sha256 || ''}`)
+      .join('|');
+  }
+  return `v1:${meta.sha256 || 'default'}`;
+}
+
+/**
+ * Fetches, decrypts (via crypto_worker.js), and caches yearly immutable geo shards (`geo/geo_YYYY.enc`)
+ * or legacy v1 `geo_heatmap.enc` on demand.
+ *
+ * @param {object|null} meta - `rollup.geo_heatmap_meta`
+ * @param {{ fetchImpl?: Function, rawKey?: string }} [options]
+ * @returns {Promise<object|null>}
+ */
+export async function loadGeoHeatmapShard(meta, options = null) {
+  if (!meta || typeof meta !== 'object') return null;
+
+  const fingerprint = buildMetaFingerprint(meta);
+  if (cachedGeoPayload && cachedGeoFingerprint === fingerprint) {
+    return cachedGeoPayload;
+  }
+
+  if (inFlightGeoLoad) {
+    return inFlightGeoLoad;
+  }
+
+  const rawKey = options?.rawKey || getStoredKey();
+  const fetchFn = options?.fetchImpl || (typeof fetch === 'function' ? fetch : null);
+  if (!rawKey || !fetchFn) return null;
+
+  const loadPromise = (async () => {
+    try {
+      // Mode 2 (Recommended): Yearly immutable encrypted shards (geo/geo_YYYY.enc)
+      if (meta.mode === 'yearly' && meta.years && typeof meta.years === 'object') {
+        const yearKeys = Object.keys(meta.years).sort();
+        const yearResults = await Promise.all(
+          yearKeys.map(async (yr) => {
+            const ymeta = meta.years[yr];
+            if (!ymeta || !ymeta.file) return [];
+            const sha = String(ymeta.sha256 || 'default');
+            const memKey = `${yr}:${sha}`;
+            if (cachedYearShards.has(memKey)) {
+              return cachedYearShards.get(memKey);
+            }
+
+            const idbKey = `geo_year:v2:${yr}:${sha}`;
+            const cached = await getCachedChunk(idbKey);
+            if (cached && typeof cached === 'object' && Array.isArray(cached.activities)) {
+              cachedYearShards.set(memKey, cached.activities);
+              return cached.activities;
+            }
+
+            const encBytes = await fetchEncryptedBytes(ymeta.file, fetchFn);
+            if (!encBytes) return [];
+
+            const decrypted = await decryptChunkOffThread(encBytes, rawKey, {
+              dek: ymeta.dek || null,
+              aad: ymeta.aad || `garmin-dash:v1:geo:${yr}`
+            });
+            if (!decrypted || typeof decrypted !== 'object' || !Array.isArray(decrypted.activities)) {
+              return [];
+            }
+
+            cachedYearShards.set(memKey, decrypted.activities);
+            await putCachedChunk(idbKey, decrypted);
+            return decrypted.activities;
+          })
+        );
+
+        const mergedActivities = [];
+        for (const list of yearResults) {
+          if (Array.isArray(list)) mergedActivities.push(...list);
+        }
+        const mergedPayload = {
+          version: 2,
+          mode: 'yearly',
+          zoom: DEFAULT_GEO_ZOOM,
+          activities: mergedActivities
+        };
+        cachedGeoPayload = mergedPayload;
+        cachedGeoFingerprint = fingerprint;
+        return mergedPayload;
+      }
+
+      // Legacy v1 single geo_heatmap.enc fallback
+      const sha = String(meta.sha256 || 'default');
+      const cacheKey = `geo_heatmap:v${meta.version || 1}:${sha}`;
+      const cached = await getCachedChunk(cacheKey);
+      if (cached && typeof cached === 'object' && Array.isArray(cached.activities)) {
+        cachedGeoPayload = cached;
+        cachedGeoFingerprint = fingerprint;
+        return cached;
+      }
+
+      const encBytes = await fetchEncryptedBytes(meta.file || 'geo_heatmap.enc', fetchFn);
+      if (!encBytes) return null;
+
+      const decrypted = await decryptChunkOffThread(encBytes, rawKey, {
+        dek: meta.dek || null,
+        aad: meta.aad || DEFAULT_GEO_AAD
+      });
+
+      if (!decrypted || typeof decrypted !== 'object' || !Array.isArray(decrypted.activities)) {
+        return null;
+      }
+
+      cachedGeoPayload = decrypted;
+      cachedGeoFingerprint = fingerprint;
+      await putCachedChunk(cacheKey, decrypted);
+      return decrypted;
+    } catch (err) {
+      console.error('[garmin-dash] Failed loading geo_heatmap shard:', err);
+      return null;
+    } finally {
+      inFlightGeoLoad = null;
+    }
+  })();
+
+  inFlightGeoLoad = loadPromise;
+  return loadPromise;
+}
+
+/**
+ * Clears in-memory geo heatmap caches and destroys map instance (called on Lock Vault).
+ */
+export function clearGeoHeatmapCache() {
+  cachedGeoPayload = null;
+  cachedGeoFingerprint = null;
+  cachedYearShards.clear();
+  inFlightGeoLoad = null;
+  currentRollupRef = null;
+  decodedTrackCache.clear();
+  lastFilteredActivities = [];
+  lastRenderedStats = null;
+  activeOverlapSelection = { activities: [], index: 0, latlng: null };
+  destroyExploreMap();
+}
+
+export function destroyExploreMap() {
+  if (exploreMap) {
+    try {
+      exploreMap.remove();
+    } catch {
+      // ignore
+    }
+  }
+  exploreMap = null;
+  canvasRenderer = null;
+  activeBasemapLayer = null;
+  waymarkedOverlayLayer = null;
+  tracksLayerGroup = null;
+  hoverLayerGroup = null;
+  highlightLayerGroup = null;
+  tilesLayerGroup = null;
+  unvisitedTilesLayerGroup = null;
+  scoutingPopup = null;
+}
+
+// ============================================================================
+// UI Formatting & Map Rendering
+// ============================================================================
+
+function formatDistance(meters, unit = 'km') {
+  const m = Number(meters || 0);
+  if (unit === 'mi') {
+    return `${((m / 1000.0) * 0.621371).toFixed(1)} mi`;
+  }
+  return `${(m / 1000.0).toFixed(1)} km`;
+}
+
+function formatDateShort(isoStr) {
+  if (!isoStr) return '—';
+  return String(isoStr).slice(0, 10);
+}
+
+function getDecodedSegments(act) {
+  const key = String(act.id);
+  if (!decodedTrackCache.has(key)) {
+    decodedTrackCache.set(key, decodeActivitySegments(act));
+  }
+  return decodedTrackCache.get(key);
+}
+
+function setExploreStatus(text, isError = false) {
+  const statusEl = document.getElementById('explore-map-status');
+  if (!statusEl) return;
+  if (!text) {
+    statusEl.classList.add('hidden');
+    statusEl.textContent = '';
+    return;
+  }
+  statusEl.textContent = text;
+  statusEl.classList.remove('hidden');
+  if (isError) {
+    statusEl.classList.add('text-rose-300', 'border-rose-500/30', 'bg-rose-500/10');
+    statusEl.classList.remove('text-zinc-200', 'border-[#2d2147]', 'bg-[#130d21]/95');
+  } else {
+    statusEl.classList.remove('text-rose-300', 'border-rose-500/30', 'bg-rose-500/10');
+    statusEl.classList.add('text-zinc-200', 'border-[#2d2147]', 'bg-[#130d21]/95');
+  }
+}
+
+function setDrawerOpen(open) {
+  filterState.drawerOpen = Boolean(open);
+  const drawer = document.getElementById('explore-filter-drawer');
+  if (!drawer) return;
+  if (filterState.drawerOpen) {
+    drawer.classList.remove('hidden');
+  } else {
+    drawer.classList.add('hidden');
+  }
+}
+
+function populateYearFilterOptions(activities) {
+  const select = document.getElementById('explore-year-filter');
+  if (!select) return;
+  const yearsSet = new Set();
+  for (const act of activities || []) {
+    const yr = String(act?.start_time || '').slice(0, 4);
+    if (/^\d{4}$/.test(yr)) yearsSet.add(yr);
+  }
+  const years = Array.from(yearsSet).sort((a, b) => Number(b) - Number(a));
+  const currentVal = filterState.year;
+
+  const opts = [
+    `<option value="all">All Time</option>`,
+    `<option value="30d">Last 30 Days</option>`,
+    `<option value="90d">Last 90 Days</option>`,
+    `<option value="365d">Last 365 Days</option>`,
+    ...years.map((yr) => `<option value="${yr}">${yr}</option>`)
+  ];
+  select.innerHTML = opts.join('');
+  select.value = years.includes(currentVal) || ['all', '30d', '90d', '365d'].includes(currentVal)
+    ? currentVal
+    : 'all';
+}
+
+function updateStatsBar(filteredActs, explorerStats) {
+  const countEl = document.getElementById('explore-stat-activities');
+  const distEl = document.getElementById('explore-stat-distance');
+  const elevEl = document.getElementById('explore-stat-elevation');
+  const tilesEl = document.getElementById('explore-stat-tiles');
+  const clusterEl = document.getElementById('explore-stat-cluster');
+  const squareEl = document.getElementById('explore-stat-square');
+
+  const totalDistM = filteredActs.reduce((acc, a) => acc + Number(a.distance_m || 0), 0);
+  const totalElevM = filteredActs.reduce((acc, a) => acc + Number(a.elevation_gain_m || 0), 0);
+
+  if (countEl) countEl.textContent = String(filteredActs.length);
+  if (distEl) distEl.textContent = formatDistance(totalDistM, currentUnit);
+  if (elevEl) elevEl.textContent = `+${Math.round(totalElevM).toLocaleString()} m`;
+  if (tilesEl) tilesEl.textContent = String(explorerStats.totalTiles);
+  if (clusterEl) clusterEl.textContent = String(explorerStats.maxClusterSize);
+  if (squareEl) {
+    const n = explorerStats.maxSquareSize;
+    squareEl.textContent = n > 0 ? `${n}×${n}` : '0×0';
+  }
+}
+
+function applyBasemapLayer(L) {
+  if (!exploreMap || !L) return;
+  const cfg = BASEMAP_CONFIGS[filterState.basemap] || BASEMAP_CONFIGS.dark;
+  if (activeBasemapLayer) {
+    exploreMap.removeLayer(activeBasemapLayer);
+    activeBasemapLayer = null;
+  }
+  activeBasemapLayer = L.tileLayer(cfg.url, cfg.options).addTo(exploreMap);
+  if (typeof activeBasemapLayer.bringToBack === 'function') {
+    activeBasemapLayer.bringToBack();
+  }
+}
+
+function applyWaymarkedOverlay(L) {
+  if (!exploreMap || !L) return;
+  if (waymarkedOverlayLayer) {
+    exploreMap.removeLayer(waymarkedOverlayLayer);
+    waymarkedOverlayLayer = null;
+  }
+  if (filterState.showWaymarked) {
+    waymarkedOverlayLayer = L.tileLayer(WAYMARKED_HIKING_URL, {
+      maxZoom: 18,
+      opacity: 0.9,
+      attribution: 'Hiking routes: &copy; Waymarked Trails'
+    }).addTo(exploreMap);
+  }
+}
+
+function getFilteredBounds(filteredActs) {
+  let minLat = Infinity;
+  let minLon = Infinity;
+  let maxLat = -Infinity;
+  let maxLon = -Infinity;
+
+  for (const act of filteredActs) {
+    if (Array.isArray(act.bbox) && act.bbox.length === 4) {
+      if (act.bbox[0] < minLat) minLat = act.bbox[0];
+      if (act.bbox[1] < minLon) minLon = act.bbox[1];
+      if (act.bbox[2] > maxLat) maxLat = act.bbox[2];
+      if (act.bbox[3] > maxLon) maxLon = act.bbox[3];
+    }
+  }
+
+  if (!Number.isFinite(minLat) || !Number.isFinite(minLon)) return null;
+  if (minLat === maxLat) {
+    minLat -= 0.01;
+    maxLat += 0.01;
+  }
+  if (minLon === maxLon) {
+    minLon -= 0.01;
+    maxLon += 0.01;
+  }
+  return [[minLat, minLon], [maxLat, maxLon]];
+}
+
+function renderUnvisitedNeighborTiles(L) {
+  if (!exploreMap || !L || !unvisitedTilesLayerGroup) return;
+  unvisitedTilesLayerGroup.clearLayers();
+  if (!filterState.showTiles || !lastRenderedStats || lastRenderedStats.totalTiles === 0) return;
+
+  const zoom = typeof exploreMap.getZoom === 'function' ? exploreMap.getZoom() : 0;
+  if (zoom < 11) return;
+
+  const mapBounds = typeof exploreMap.getBounds === 'function' ? exploreMap.getBounds() : null;
+  if (!mapBounds) return;
+
+  const nw = mapBounds.getNorthWest();
+  const se = mapBounds.getSouthEast();
+  const [minX, minY] = latLngToTileXY(nw.lat, nw.lng, DEFAULT_GEO_ZOOM);
+  const [maxX, maxY] = latLngToTileXY(se.lat, se.lng, DEFAULT_GEO_ZOOM);
+
+  if ((maxX - minX) * (maxY - minY) > 1600) return;
+
+  const unvisited = computeUnvisitedNeighbors(lastRenderedStats.visitedSet, {
+    minX: Math.min(minX, maxX),
+    maxX: Math.max(minX, maxX),
+    minY: Math.min(minY, maxY),
+    maxY: Math.max(minY, maxY)
+  });
+
+  for (const [ux, uy] of unvisited) {
+    const bounds = tileToLatLngBounds(ux, uy, DEFAULT_GEO_ZOOM);
+    L.rectangle(bounds, {
+      renderer: canvasRenderer,
+      color: filterState.basemap === 'dark' ? '#94a3b8' : '#cbd5e1',
+      weight: 1,
+      opacity: 0.45,
+      dashArray: '3, 4',
+      fill: false,
+      interactive: false
+    }).addTo(unvisitedTilesLayerGroup);
+  }
+}
+
+function renderExplorerTileOverlay(L, stats) {
+  if (!exploreMap || !L || !tilesLayerGroup) return;
+  tilesLayerGroup.clearLayers();
+  if (unvisitedTilesLayerGroup) unvisitedTilesLayerGroup.clearLayers();
+  lastRenderedStats = stats;
+
+  if (!filterState.showTiles || !stats || stats.totalTiles === 0) return;
+
+  const maxSq = stats.maxSquare;
+  const isInMaxSquare = (x, y) => (
+    maxSq &&
+    x >= maxSq.minX && x <= maxSq.maxX &&
+    y >= maxSq.minY && y <= maxSq.maxY
+  );
+
+  for (const k of stats.visitedSet) {
+    const [tx, ty] = parseTileKey(k);
+    const bounds = tileToLatLngBounds(tx, ty, DEFAULT_GEO_ZOOM);
+    const inCluster = stats.maxCluster.has(k);
+    const inSquare = isInMaxSquare(tx, ty);
+
+    // Crisp StatsHunters-style colored grid with strong contrast on dark & muted topo
+    let strokeColor = '#38bdf8'; // vivid sky-400 visited border
+    let fillColor = '#0284c7';
+    let fillOpacity = 0.08;
+    let weight = 1.4;
+    let opacity = 0.78;
+
+    if (inCluster) {
+      strokeColor = '#10b981'; // emerald-500 max cluster
+      fillColor = '#10b981';
+      fillOpacity = 0.18;
+      weight = 1.6;
+      opacity = 0.88;
+    }
+    if (inSquare) {
+      strokeColor = '#fb7185'; // rose-400 inside max square
+      fillColor = '#f43f5e';
+      fillOpacity = 0.16;
+      weight = 1.5;
+      opacity = 0.88;
+    }
+
+    L.rectangle(bounds, {
+      renderer: canvasRenderer,
+      color: strokeColor,
+      weight,
+      opacity,
+      fillColor,
+      fillOpacity,
+      interactive: false
+    }).addTo(tilesLayerGroup);
+  }
+
+  // Bold gold outer frame for Max Square (N x N)
+  if (maxSq && maxSq.size >= 1) {
+    const nwBounds = tileToLatLngBounds(maxSq.minX, maxSq.minY, DEFAULT_GEO_ZOOM);
+    const seBounds = tileToLatLngBounds(maxSq.maxX, maxSq.maxY, DEFAULT_GEO_ZOOM);
+    const sqBounds = [
+      [seBounds[0][0], nwBounds[0][1]],
+      [nwBounds[1][0], seBounds[1][1]]
+    ];
+    L.rectangle(sqBounds, {
+      renderer: canvasRenderer,
+      color: '#fbbf24', // amber-400 bold border
+      weight: 3.2,
+      opacity: 0.98,
+      fill: false,
+      interactive: false
+    }).addTo(tilesLayerGroup);
+  }
+
+  renderUnvisitedNeighborTiles(L);
+}
+
+function renderSelectedActivityPopup(L) {
+  if (!exploreMap || !L || !highlightLayerGroup) return;
+  const { activities, index, latlng } = activeOverlapSelection;
+  if (!activities || activities.length === 0 || !latlng) return;
+
+  const safeIdx = ((index % activities.length) + activities.length) % activities.length;
+  activeOverlapSelection.index = safeIdx;
+  const geoAct = activities[safeIdx];
+
+  highlightLayerGroup.clearLayers();
+  const segments = getDecodedSegments(geoAct);
+  for (const seg of segments) {
+    L.polyline(seg, {
+      renderer: canvasRenderer,
+      color: '#ffffff',
+      weight: 7,
+      opacity: 0.95,
+      interactive: false
+    }).addTo(highlightLayerGroup);
+    L.polyline(seg, {
+      renderer: canvasRenderer,
+      color: '#38bdf8',
+      weight: 3.5,
+      opacity: 1.0,
+      interactive: false
+    }).addTo(highlightLayerGroup);
+  }
+
+  const sportLabel = escapeHtml((geoAct.sport_type || 'other').replace(/_/g, ' '));
+  const titleHtml = escapeHtml(geoAct.name || `Activity ${geoAct.id}`);
+  const dateHtml = escapeHtml(formatDateShort(geoAct.start_time));
+  const distHtml = escapeHtml(formatDistance(geoAct.distance_m, currentUnit));
+  const elevHtml = `+${Math.round(Number(geoAct.elevation_gain_m || 0)).toLocaleString()} m`;
+  const tileCount = Array.isArray(geoAct.z14_tiles) ? geoAct.z14_tiles.length : 0;
+  const actIdSafe = escapeHtml(String(geoAct.id));
+
+  const overlapNavHtml = activities.length > 1
+    ? `
       <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 6px;margin-bottom:7px;border-radius:6px;background:#1b132e;border:1px solid #2d2147;font-size:11px;color:#e2e8f0;">
-        <button type="button" data-explore-overlap-dir="-1" style="padding:2px 7px;border-radius:4px;background:#2d2147;color:#fff;border:none;cursor:pointer;font-weight:700;">\u25C0</button>
-        <span style="font-family:ui-monospace,monospace;font-size:10px;color:#cbd5e1;">${n+1} / ${t.length} overlapping</span>
-        <button type="button" data-explore-overlap-dir="1" style="padding:2px 7px;border-radius:4px;background:#2d2147;color:#fff;border:none;cursor:pointer;font-weight:700;">\u25B6</button>
+        <button type="button" data-explore-overlap-dir="-1" style="padding:2px 7px;border-radius:4px;background:#2d2147;color:#fff;border:none;cursor:pointer;font-weight:700;">◀</button>
+        <span style="font-family:ui-monospace,monospace;font-size:10px;color:#cbd5e1;">${safeIdx + 1} / ${activities.length} overlapping</span>
+        <button type="button" data-explore-overlap-dir="1" style="padding:2px 7px;border-radius:4px;background:#2d2147;color:#fff;border:none;cursor:pointer;font-weight:700;">▶</button>
       </div>
-    `:""}
+    `
+    : '';
+
+  const popupHtml = `
+    <div style="min-width:225px;font-family:system-ui,-apple-system,sans-serif;">
+      ${overlapNavHtml}
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-        <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;padding:2px 6px;border-radius:999px;background:#2d2147;color:#fda4af;font-weight:600;">${r}</span>
-        <span style="font-size:11px;color:#94a3b8;">${u}</span>
+        <span style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;padding:2px 6px;border-radius:999px;background:#2d2147;color:#fda4af;font-weight:600;">${sportLabel}</span>
+        <span style="font-size:11px;color:#94a3b8;">${dateHtml}</span>
       </div>
-      <div style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:6px;">${d}</div>
+      <div style="font-size:13px;font-weight:700;color:#f8fafc;margin-bottom:6px;">${titleHtml}</div>
       <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;font-size:11px;color:#cbd5e1;margin-bottom:8px;">
-        <div><div style="color:#94a3b8;font-size:10px;">Distance</div><b>${l}</b></div>
-        <div><div style="color:#94a3b8;font-size:10px;">Elev Gain</div><b>${c}</b></div>
-        <div><div style="color:#94a3b8;font-size:10px;">Z14 Tiles</div><b>${p}</b></div>
+        <div><div style="color:#94a3b8;font-size:10px;">Distance</div><b>${distHtml}</b></div>
+        <div><div style="color:#94a3b8;font-size:10px;">Elev Gain</div><b>${elevHtml}</b></div>
+        <div><div style="color:#94a3b8;font-size:10px;">Z14 Tiles</div><b>${tileCount}</b></div>
       </div>
-      <button type="button" data-explore-open-activity="${y}" style="width:100%;padding:6px 10px;border-radius:8px;background:#e11d48;color:#ffffff;font-size:11px;font-weight:600;border:none;cursor:pointer;">
-        Open Activity Details \u2192
+      <button type="button" data-explore-open-activity="${actIdSafe}" style="width:100%;padding:6px 10px;border-radius:8px;background:#e11d48;color:#ffffff;font-size:11px;font-weight:600;border:none;cursor:pointer;">
+        Open Activity Details →
       </button>
     </div>
-  `;e.popup({className:"garmin-explore-popup",maxWidth:290}).setLatLng(i).setContent(x).openOn(f)}function ae(e,t,o=null){if(!f||!e||!t?.latlng)return;let i=[];t.containerPoint&&typeof f.latLngToContainerPoint=="function"&&(i=Be(f,t.containerPoint,te,W,J).map(n=>n.activity)),i.length===0&&o&&(i=[o]),i.length!==0&&(D={activities:i,index:0,latlng:t.latlng},ve(e))}function we(e,t){if(!E||!e||!t)return;E.clearLayers();const o=W(t);for(const i of o)e.polyline(i,{renderer:v,color:"#ffffff",weight:5,opacity:.75,interactive:!1}).addTo(E)}function Se(){E&&E.clearLayers()}function M(e,t=!1){if(!w||!Array.isArray(w.activities))return;const o=re(w.activities,{sport:m.sport,year:m.year,minElevationM:m.minElevationM});te=o;const i=[];for(const r of o)if(Array.isArray(r.z14_tiles))for(const d of r.z14_tiles)i.push(d);const n=U(i);if(Z(o,n),!f||!e||!T)return;T.clearLayers(),E&&E.clearLayers(),C&&C.clearLayers(),qe(e,n);const a=m.displayMode==="heatmap",s=m.basemap==="opentopomap"||m.basemap==="satellite";for(const r of o){const d=W(r);if(d.length===0)continue;const u=`${A(r.name||r.id)} (${ye(r.start_time)})`;if(a){const l="#dc2626",c="#ff2a3c";for(const p of d){s?e.polyline(p,{renderer:v,color:"#090612",weight:5.4,opacity:.85,lineCap:"round",lineJoin:"round",interactive:!1}).addTo(T):e.polyline(p,{renderer:v,color:l,weight:6.5,opacity:.28,lineCap:"round",lineJoin:"round",interactive:!1}).addTo(T);const y=e.polyline(p,{renderer:v,color:c,weight:s?3:2.6,opacity:s?.94:.82,lineCap:"round",lineJoin:"round",interactive:!0}).addTo(T);typeof y.bindTooltip=="function"&&y.bindTooltip(u,{sticky:!0,direction:"top",className:"garmin-explore-tooltip"}),y.on("mouseover",()=>we(e,r)),y.on("mouseout",()=>Se()),y.on("click",g=>{g?.originalEvent&&typeof e.DomEvent?.stopPropagation=="function"&&e.DomEvent.stopPropagation(g),ae(e,g,r)})}}else{const l=pe[r.sport_type]||pe.other;for(const c of d){s&&e.polyline(c,{renderer:v,color:"#090612",weight:5.2,opacity:.85,lineCap:"round",lineJoin:"round",interactive:!1}).addTo(T);const p=e.polyline(c,{renderer:v,color:l,weight:3,opacity:.92,lineCap:"round",lineJoin:"round",interactive:!0}).addTo(T);typeof p.bindTooltip=="function"&&p.bindTooltip(u,{sticky:!0,direction:"top",className:"garmin-explore-tooltip"}),p.on("mouseover",()=>we(e,r)),p.on("mouseout",()=>Se()),p.on("click",y=>{y?.originalEvent&&typeof e.DomEvent?.stopPropagation=="function"&&e.DomEvent.stopPropagation(y),ae(e,y,r)})}}}if(t){const r=he(o);r&&f.fitBounds(r,{padding:[36,36],maxZoom:15})}}function ke(e,t){if(!f||!e||!t?.latlng)return;const o=Number(t.latlng.lat),i=Number(t.latlng.lng),n=o.toFixed(5),a=i.toFixed(5),s=`${n}, ${a}`,[r,d]=oe(o,i,k),u=O?.visitedSet?.has(b(r,d))||!1,l=`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(s)}`,c=`https://www.openstreetmap.org/?mlat=${encodeURIComponent(n)}&mlon=${encodeURIComponent(a)}#map=15/${encodeURIComponent(n)}/${encodeURIComponent(a)}`,p=`
+  `;
+
+  L.popup({ className: 'garmin-explore-popup', maxWidth: 290 })
+    .setLatLng(latlng)
+    .setContent(popupHtml)
+    .openOn(exploreMap);
+}
+
+function handleActivityOrMapClick(L, ev, fallbackAct = null) {
+  if (!exploreMap || !L || !ev?.latlng) return;
+  let matches = [];
+  if (ev.containerPoint && typeof exploreMap.latLngToContainerPoint === 'function') {
+    matches = findActivitiesNearPixel(
+      exploreMap,
+      ev.containerPoint,
+      lastFilteredActivities,
+      getDecodedSegments,
+      TRACK_HIT_TOLERANCE_PX
+    ).map((h) => h.activity);
+  }
+  if (matches.length === 0 && fallbackAct) {
+    matches = [fallbackAct];
+  }
+  if (matches.length === 0) return;
+
+  activeOverlapSelection = {
+    activities: matches,
+    index: 0,
+    latlng: ev.latlng
+  };
+  renderSelectedActivityPopup(L);
+}
+
+function showHoverPreview(L, geoAct) {
+  if (!hoverLayerGroup || !L || !geoAct) return;
+  hoverLayerGroup.clearLayers();
+  const segments = getDecodedSegments(geoAct);
+  for (const seg of segments) {
+    L.polyline(seg, {
+      renderer: canvasRenderer,
+      color: '#ffffff',
+      weight: 5,
+      opacity: 0.75,
+      interactive: false
+    }).addTo(hoverLayerGroup);
+  }
+}
+
+function clearHoverPreview() {
+  if (hoverLayerGroup) hoverLayerGroup.clearLayers();
+}
+
+function renderFilteredTracksAndTiles(L, fitBounds = false) {
+  if (!cachedGeoPayload || !Array.isArray(cachedGeoPayload.activities)) return;
+
+  const filteredActs = filterGeoActivities(cachedGeoPayload.activities, {
+    sport: filterState.sport,
+    year: filterState.year,
+    minElevationM: filterState.minElevationM
+  });
+  lastFilteredActivities = filteredActs;
+
+  const allTilePairs = [];
+  for (const act of filteredActs) {
+    if (Array.isArray(act.z14_tiles)) {
+      for (const pair of act.z14_tiles) {
+        allTilePairs.push(pair);
+      }
+    }
+  }
+  const stats = computeExplorerStats(allTilePairs);
+  updateStatsBar(filteredActs, stats);
+
+  if (!exploreMap || !L || !tracksLayerGroup) return;
+
+  tracksLayerGroup.clearLayers();
+  if (hoverLayerGroup) hoverLayerGroup.clearLayers();
+  if (highlightLayerGroup) highlightLayerGroup.clearLayers();
+
+  // Render Explorer Tiles underneath tracks
+  renderExplorerTileOverlay(L, stats);
+
+  const isHeatmap = filterState.displayMode === 'heatmap';
+  const needsDarkCasing = filterState.basemap === 'opentopomap' || filterState.basemap === 'satellite';
+
+  for (const act of filteredActs) {
+    const segments = getDecodedSegments(act);
+    if (segments.length === 0) continue;
+
+    const tipText = `${escapeHtml(act.name || act.id)} (${formatDateShort(act.start_time)})`;
+
+    if (isHeatmap) {
+      // Bold StatsHunters crimson/hot-red palette with dark casing on Topo/Satellite
+      const glowColor = '#dc2626';  // red-600 outer glow
+      const coreColor = '#ff2a3c';  // vivid crimson core
+
+      for (const seg of segments) {
+        if (needsDarkCasing) {
+          L.polyline(seg, {
+            renderer: canvasRenderer,
+            color: '#090612',
+            weight: 5.4,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(tracksLayerGroup);
+        } else {
+          L.polyline(seg, {
+            renderer: canvasRenderer,
+            color: glowColor,
+            weight: 6.5,
+            opacity: 0.28,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(tracksLayerGroup);
+        }
+
+        const coreLine = L.polyline(seg, {
+          renderer: canvasRenderer,
+          color: coreColor,
+          weight: needsDarkCasing ? 3.0 : 2.6,
+          opacity: needsDarkCasing ? 0.94 : 0.82,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: true
+        }).addTo(tracksLayerGroup);
+
+        if (typeof coreLine.bindTooltip === 'function') {
+          coreLine.bindTooltip(tipText, { sticky: true, direction: 'top', className: 'garmin-explore-tooltip' });
+        }
+        coreLine.on('mouseover', () => showHoverPreview(L, act));
+        coreLine.on('mouseout', () => clearHoverPreview());
+        coreLine.on('click', (ev) => {
+          if (ev?.originalEvent && typeof L.DomEvent?.stopPropagation === 'function') {
+            L.DomEvent.stopPropagation(ev);
+          }
+          handleActivityOrMapClick(L, ev, act);
+        });
+      }
+    } else {
+      const color = SPORT_LINE_COLORS[act.sport_type] || SPORT_LINE_COLORS.other;
+      for (const seg of segments) {
+        if (needsDarkCasing) {
+          L.polyline(seg, {
+            renderer: canvasRenderer,
+            color: '#090612',
+            weight: 5.2,
+            opacity: 0.85,
+            lineCap: 'round',
+            lineJoin: 'round',
+            interactive: false
+          }).addTo(tracksLayerGroup);
+        }
+
+        const line = L.polyline(seg, {
+          renderer: canvasRenderer,
+          color,
+          weight: 3.0,
+          opacity: 0.92,
+          lineCap: 'round',
+          lineJoin: 'round',
+          interactive: true
+        }).addTo(tracksLayerGroup);
+
+        if (typeof line.bindTooltip === 'function') {
+          line.bindTooltip(tipText, { sticky: true, direction: 'top', className: 'garmin-explore-tooltip' });
+        }
+        line.on('mouseover', () => showHoverPreview(L, act));
+        line.on('mouseout', () => clearHoverPreview());
+        line.on('click', (ev) => {
+          if (ev?.originalEvent && typeof L.DomEvent?.stopPropagation === 'function') {
+            L.DomEvent.stopPropagation(ev);
+          }
+          handleActivityOrMapClick(L, ev, act);
+        });
+      }
+    }
+  }
+
+  if (fitBounds) {
+    const bounds = getFilteredBounds(filteredActs);
+    if (bounds) {
+      exploreMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+    }
+  }
+}
+
+function handleMapContextMenu(L, ev) {
+  if (!exploreMap || !L || !ev?.latlng) return;
+  const lat = Number(ev.latlng.lat);
+  const lng = Number(ev.latlng.lng);
+  const latStr = lat.toFixed(5);
+  const lngStr = lng.toFixed(5);
+  const coordStr = `${latStr}, ${lngStr}`;
+  const [tx, ty] = latLngToTileXY(lat, lng, DEFAULT_GEO_ZOOM);
+  const visited = lastRenderedStats?.visitedSet?.has(tileKey(tx, ty)) || false;
+  const gmapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(coordStr)}`;
+  const osmUrl = `https://www.openstreetmap.org/?mlat=${encodeURIComponent(latStr)}&mlon=${encodeURIComponent(lngStr)}#map=15/${encodeURIComponent(latStr)}/${encodeURIComponent(lngStr)}`;
+
+  const html = `
     <div style="min-width:210px;font-family:system-ui,-apple-system,sans-serif;">
       <div style="font-size:10px;text-transform:uppercase;letter-spacing:0.06em;color:#94a3b8;margin-bottom:3px;">
-        Scouting Point \u2022 Z14 (${r}, ${d})
+        Scouting Point • Z14 (${tx}, ${ty})
       </div>
-      <div style="font-family:ui-monospace,monospace;font-size:12px;color:#f8fafc;margin-bottom:4px;">${s}</div>
-      <div style="font-size:11px;margin-bottom:8px;color:${u?"#34d399":"#fbbf24"};">
-        ${u?"\u2713 Tile already visited":"\u25CB Unexplored tile \u2014 great target!"}
+      <div style="font-family:ui-monospace,monospace;font-size:12px;color:#f8fafc;margin-bottom:4px;">${coordStr}</div>
+      <div style="font-size:11px;margin-bottom:8px;color:${visited ? '#34d399' : '#fbbf24'};">
+        ${visited ? '✓ Tile already visited' : '○ Unexplored tile — great target!'}
       </div>
       <div style="display:flex;gap:6px;margin-bottom:6px;">
-        <button type="button" data-explore-copy-coords="${A(s)}" style="flex:1;padding:5px 8px;border-radius:6px;background:#2d2147;color:#f8fafc;font-size:11px;font-weight:600;border:1px solid #4c1d95;cursor:pointer;">
+        <button type="button" data-explore-copy-coords="${escapeHtml(coordStr)}" style="flex:1;padding:5px 8px;border-radius:6px;background:#2d2147;color:#f8fafc;font-size:11px;font-weight:600;border:1px solid #4c1d95;cursor:pointer;">
           Copy Coords
         </button>
       </div>
       <div style="display:flex;gap:8px;font-size:11px;">
-        <a href="${l}" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;text-decoration:underline;">Google Maps \u2197</a>
-        <a href="${c}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;">OpenStreetMap \u2197</a>
+        <a href="${gmapsUrl}" target="_blank" rel="noopener noreferrer" style="color:#38bdf8;text-decoration:underline;">Google Maps ↗</a>
+        <a href="${osmUrl}" target="_blank" rel="noopener noreferrer" style="color:#34d399;text-decoration:underline;">OpenStreetMap ↗</a>
       </div>
     </div>
-  `;ue=e.popup({className:"garmin-explore-popup",maxWidth:260}).setLatLng(t.latlng).setContent(p).openOn(f)}function N(){(document.querySelectorAll?document.querySelectorAll("[data-explore-sport]"):[]).forEach(r=>{r.getAttribute("data-explore-sport")===m.sport?r.className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white border border-rose-400/50 shadow-sm transition":r.className="px-2.5 py-1 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-300 hover:text-white border border-[#2d2147] transition"}),(document.querySelectorAll?document.querySelectorAll("[data-explore-mode]"):[]).forEach(r=>{r.getAttribute("data-explore-mode")===m.displayMode?r.className="px-2.5 py-1.5 rounded-md text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition":r.className="px-2.5 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition"}),(document.querySelectorAll?document.querySelectorAll("[data-explore-basemap]"):[]).forEach(r=>{r.getAttribute("data-explore-basemap")===m.basemap?r.className="px-2 py-1.5 rounded-md text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition":r.className="px-2 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition"});const i=document.getElementById("explore-toggle-waymarked");if(i){i.className=m.showWaymarked?"w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition":"w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-400 hover:text-white border border-[#2d2147] transition";const r=i.querySelector?i.querySelector("[data-waymarked-state]"):null;r&&(r.textContent=m.showWaymarked?"ON":"OFF")}const n=document.getElementById("explore-toggle-tiles");n&&(n.className=m.showTiles?"w-9 h-9 rounded-lg bg-sky-500/25 text-sky-300 border border-sky-400/50 shadow-lg flex items-center justify-center transition":"w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-400 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition");const a=document.getElementById("explore-toggle-tiles-drawer");if(a){a.className=m.showTiles?"w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition":"w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-400 hover:text-white border border-[#2d2147] transition";const r=a.querySelector?a.querySelector("[data-tiles-state]"):null;r&&(r.textContent=m.showTiles?"ON":"OFF")}const s=document.getElementById("explore-basemap-cycle-btn");if(s){const r=X[m.basemap]||X.dark;s.title=`Basemap: ${r.label} (click to switch)`}}function Ge(){if(typeof document>"u"||!document.head||document.getElementById("explore-map-popup-style"))return;const e=document.createElement("style");e.id="explore-map-popup-style",e.textContent=`
+  `;
+
+  scoutingPopup = L.popup({ className: 'garmin-explore-popup', maxWidth: 260 })
+    .setLatLng(ev.latlng)
+    .setContent(html)
+    .openOn(exploreMap);
+}
+
+function syncFilterControlStyles() {
+  const sportBtns = document.querySelectorAll ? document.querySelectorAll('[data-explore-sport]') : [];
+  sportBtns.forEach((btn) => {
+    const val = btn.getAttribute('data-explore-sport');
+    if (val === filterState.sport) {
+      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-rose-600 text-white border border-rose-400/50 shadow-sm transition';
+    } else {
+      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-300 hover:text-white border border-[#2d2147] transition';
+    }
+  });
+
+  const modeBtns = document.querySelectorAll ? document.querySelectorAll('[data-explore-mode]') : [];
+  modeBtns.forEach((btn) => {
+    const val = btn.getAttribute('data-explore-mode');
+    if (val === filterState.displayMode) {
+      btn.className = 'px-2.5 py-1.5 rounded-md text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 transition';
+    } else {
+      btn.className = 'px-2.5 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition';
+    }
+  });
+
+  const basemapBtns = document.querySelectorAll ? document.querySelectorAll('[data-explore-basemap]') : [];
+  basemapBtns.forEach((btn) => {
+    const val = btn.getAttribute('data-explore-basemap');
+    if (val === filterState.basemap) {
+      btn.className = 'px-2 py-1.5 rounded-md text-xs font-semibold bg-[#2d2147] text-white border border-purple-500/40 transition';
+    } else {
+      btn.className = 'px-2 py-1.5 rounded-md text-xs font-medium text-zinc-400 hover:text-white transition';
+    }
+  });
+
+  const waymarkedBtn = document.getElementById('explore-toggle-waymarked');
+  if (waymarkedBtn) {
+    waymarkedBtn.className = filterState.showWaymarked
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 transition'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-400 hover:text-white border border-[#2d2147] transition';
+    const stateSpan = waymarkedBtn.querySelector ? waymarkedBtn.querySelector('[data-waymarked-state]') : null;
+    if (stateSpan) stateSpan.textContent = filterState.showWaymarked ? 'ON' : 'OFF';
+  }
+
+  const tilesFloatBtn = document.getElementById('explore-toggle-tiles');
+  if (tilesFloatBtn) {
+    tilesFloatBtn.className = filterState.showTiles
+      ? 'w-9 h-9 rounded-lg bg-sky-500/25 text-sky-300 border border-sky-400/50 shadow-lg flex items-center justify-center transition'
+      : 'w-9 h-9 rounded-lg bg-[#130d21]/95 hover:bg-[#221738] text-zinc-400 hover:text-white border border-[#2d2147] shadow-lg flex items-center justify-center transition';
+  }
+
+  const tilesDrawerBtn = document.getElementById('explore-toggle-tiles-drawer');
+  if (tilesDrawerBtn) {
+    tilesDrawerBtn.className = filterState.showTiles
+      ? 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 transition'
+      : 'w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium bg-[#18102b] text-zinc-400 hover:text-white border border-[#2d2147] transition';
+    const stateSpan = tilesDrawerBtn.querySelector ? tilesDrawerBtn.querySelector('[data-tiles-state]') : null;
+    if (stateSpan) stateSpan.textContent = filterState.showTiles ? 'ON' : 'OFF';
+  }
+
+  const basemapCycleBtn = document.getElementById('explore-basemap-cycle-btn');
+  if (basemapCycleBtn) {
+    const cfg = BASEMAP_CONFIGS[filterState.basemap] || BASEMAP_CONFIGS.dark;
+    basemapCycleBtn.title = `Basemap: ${cfg.label} (click to switch)`;
+  }
+}
+
+function ensureExplorePopupStyles() {
+  if (typeof document === 'undefined' || !document.head || document.getElementById('explore-map-popup-style')) return;
+  const styleEl = document.createElement('style');
+  styleEl.id = 'explore-map-popup-style';
+  styleEl.textContent = `
     .garmin-explore-popup .leaflet-popup-content-wrapper,
     .garmin-explore-popup .leaflet-popup-tip {
       background: #130d21;
@@ -87,4 +1351,308 @@ import{decodePolyline as Ee,ensureLeafletLoaded as Me}from"./route_map.js";impor
       background: #221738;
       color: #ffffff;
     }
-  `,document.head.appendChild(e)}let Te=!1;function Ye(){if(Te||typeof document>"u")return;Te=!0,document.addEventListener("click",o=>{const i=o?.target;if(!i||typeof i.closest!="function")return;if(i.closest("#explore-drawer-toggle-btn")||i.closest("#explore-top-filter-btn")){ge(!m.drawerOpen);return}if(i.closest("#explore-drawer-close-btn")){ge(!1);return}if(i.closest("#explore-basemap-cycle-btn")){const l=V.indexOf(m.basemap);m.basemap=V[(l+1)%V.length],N();const c=typeof window<"u"?window.L:null;ie(c),M(c,!1);return}const n=i.closest("[data-explore-sport]");if(n){m.sport=n.getAttribute("data-explore-sport")||"all",N();const l=typeof window<"u"?window.L:null;M(l,!1);return}const a=i.closest("[data-explore-mode]");if(a){m.displayMode=a.getAttribute("data-explore-mode")||"heatmap",N();const l=typeof window<"u"?window.L:null;M(l,!1);return}const s=i.closest("[data-explore-basemap]");if(s){m.basemap=s.getAttribute("data-explore-basemap")||"dark",N();const l=typeof window<"u"?window.L:null;ie(l),M(l,!1);return}if(i.closest("#explore-toggle-waymarked")){m.showWaymarked=!m.showWaymarked,N();const l=typeof window<"u"?window.L:null;xe(l);return}if(i.closest("#explore-toggle-tiles")||i.closest("#explore-toggle-tiles-drawer")){m.showTiles=!m.showTiles,N();const l=typeof window<"u"?window.L:null;M(l,!1);return}if(i.closest("#explore-fit-bounds-btn")){if(f&&w){const l=re(w.activities,{sport:m.sport,year:m.year,minElevationM:m.minElevationM}),c=he(l);c&&f.fitBounds(c,{padding:[36,36],maxZoom:15})}return}const r=i.closest("[data-explore-overlap-dir]");if(r){const l=Number(r.getAttribute("data-explore-overlap-dir")||0);if(l!==0&&D.activities.length>1){D.index+=l;const c=typeof window<"u"?window.L:null;ve(c)}return}const d=i.closest("[data-explore-open-activity]");if(d){const l=d.getAttribute("data-explore-open-activity");if(l&&typeof ee=="function"){const c=(Q?.activities||[]).find(p=>String(p.id)===String(l));c&&ee(c)}return}const u=i.closest("[data-explore-copy-coords]");if(u){const l=u.getAttribute("data-explore-copy-coords")||"";l&&typeof navigator<"u"&&navigator.clipboard?.writeText&&navigator.clipboard.writeText(l).then(()=>{u.textContent="Copied \u2713",setTimeout(()=>{u.textContent="Copy Coords"},1500)}).catch(()=>{})}});const e=document.getElementById("explore-year-filter");e&&e.addEventListener("change",()=>{m.year=e.value||"all";const o=typeof window<"u"?window.L:null;M(o,!1)});const t=document.getElementById("explore-elev-filter");t&&t.addEventListener("change",()=>{m.minElevationM=Number(t.value||0);const o=typeof window<"u"?window.L:null;M(o,!1)})}async function We(e,t={}){Q=e||null,R=t.unit||R||"km",typeof t.onOpenActivity=="function"&&(ee=t.onOpenActivity),Ye(),N();const o=e?.geo_heatmap_meta;if(!o)return K("No geographic GPS track shard available for this dataset.",!1),Z([],U([])),null;K("Decrypting GPS tracks & Z14 Explorer Tiles...",!1);const[i,n]=await Promise.all([Oe(o),Me()]);if(!i||!Array.isArray(i.activities)||i.activities.length===0)return K("Could not decrypt geo shards or no outdoor GPS tracks found.",!0),Z([],U([])),null;K("",!1),Pe(i.activities);const a=document.getElementById("explore-leaflet-map");if(!n||!a){const s=re(i.activities,{sport:m.sport,year:m.year,minElevationM:m.minElevationM}),r=[];for(const d of s)Array.isArray(d.z14_tiles)&&r.push(...d.z14_tiles);return Z(s,U(r)),i}if(Ge(),!f&&(v=n.canvas({padding:.5,tolerance:J}),f=n.map(a,{center:[46,7],zoom:11,preferCanvas:!0,zoomControl:!1,attributionControl:!0}),n.control&&typeof n.control.zoom=="function"&&n.control.zoom({position:"topright"}).addTo(f),I=n.layerGroup().addTo(f),_=n.layerGroup().addTo(f),T=n.layerGroup().addTo(f),E=n.layerGroup().addTo(f),C=n.layerGroup().addTo(f),ie(n),xe(n),f.on("click",s=>ae(n,s,null)),f.on("contextmenu",s=>ke(n,s)),f.on("zoomend moveend",()=>be(n)),a&&typeof a.addEventListener=="function"&&typeof f.mouseEventToLatLng=="function")){let s=null,r=null;const d=()=>{s&&(clearTimeout(s),s=null),r=null};a.addEventListener("touchstart",u=>{if(!u.touches||u.touches.length!==1){d();return}const l=u.touches[0];r={x:l.clientX,y:l.clientY},s=setTimeout(()=>{if(s=null,!(!f||!r))try{const c=f.mouseEventToLatLng({clientX:r.x,clientY:r.y});c&&ke(n,{latlng:c})}catch{}},550)},{passive:!0}),a.addEventListener("touchmove",u=>{if(!r||!u.touches||u.touches.length!==1){d();return}const l=u.touches[0];Math.hypot(l.clientX-r.x,l.clientY-r.y)>10&&d()},{passive:!0}),a.addEventListener("touchend",d,{passive:!0}),a.addEventListener("touchcancel",d,{passive:!0})}return M(n,!0),setTimeout(()=>{f&&typeof f.invalidateSize=="function"&&f.invalidateSize()},100),i}function Ke(e){if(R=e||"km",w){const t=typeof window<"u"?window.L:null;M(t,!1)}}function Ze(){if(f&&typeof f.invalidateSize=="function")try{f.invalidateSize()}catch{}}export{X as BASEMAP_CONFIGS,Le as DEFAULT_GEO_AAD,k as DEFAULT_GEO_ZOOM,J as TRACK_HIT_TOLERANCE_PX,Ae as WAYMARKED_HIKING_URL,Ue as clearGeoHeatmapCache,U as computeExplorerStats,ze as computeUnvisitedNeighbors,Ne as decodeActivitySegments,De as destroyExploreMap,re as filterGeoActivities,Be as findActivitiesNearPixel,Ze as invalidateExploreMapSize,oe as latLngToTileXY,Oe as loadGeoHeatmapShard,_e as matchesExploreSportFilter,We as renderExploreHeatmapView,Ke as setExploreUnit,H as tileToLatLngBounds};
+  `;
+  document.head.appendChild(styleEl);
+}
+
+let controlsBound = false;
+
+function bindExploreControls() {
+  if (controlsBound || typeof document === 'undefined') return;
+  controlsBound = true;
+
+  document.addEventListener('click', (e) => {
+    const target = e?.target;
+    if (!target || typeof target.closest !== 'function') return;
+
+    if (target.closest('#explore-drawer-toggle-btn') || target.closest('#explore-top-filter-btn')) {
+      setDrawerOpen(!filterState.drawerOpen);
+      return;
+    }
+
+    if (target.closest('#explore-drawer-close-btn')) {
+      setDrawerOpen(false);
+      return;
+    }
+
+    if (target.closest('#explore-basemap-cycle-btn')) {
+      const idx = BASEMAP_CYCLE_ORDER.indexOf(filterState.basemap);
+      filterState.basemap = BASEMAP_CYCLE_ORDER[(idx + 1) % BASEMAP_CYCLE_ORDER.length];
+      syncFilterControlStyles();
+      const L = typeof window !== 'undefined' ? window.L : null;
+      applyBasemapLayer(L);
+      renderFilteredTracksAndTiles(L, false);
+      return;
+    }
+
+    const sportBtn = target.closest('[data-explore-sport]');
+    if (sportBtn) {
+      filterState.sport = sportBtn.getAttribute('data-explore-sport') || 'all';
+      syncFilterControlStyles();
+      const L = typeof window !== 'undefined' ? window.L : null;
+      renderFilteredTracksAndTiles(L, false);
+      return;
+    }
+
+    const modeBtn = target.closest('[data-explore-mode]');
+    if (modeBtn) {
+      filterState.displayMode = modeBtn.getAttribute('data-explore-mode') || 'heatmap';
+      syncFilterControlStyles();
+      const L = typeof window !== 'undefined' ? window.L : null;
+      renderFilteredTracksAndTiles(L, false);
+      return;
+    }
+
+    const basemapBtn = target.closest('[data-explore-basemap]');
+    if (basemapBtn) {
+      filterState.basemap = basemapBtn.getAttribute('data-explore-basemap') || 'dark';
+      syncFilterControlStyles();
+      const L = typeof window !== 'undefined' ? window.L : null;
+      applyBasemapLayer(L);
+      renderFilteredTracksAndTiles(L, false);
+      return;
+    }
+
+    if (target.closest('#explore-toggle-waymarked')) {
+      filterState.showWaymarked = !filterState.showWaymarked;
+      syncFilterControlStyles();
+      const L = typeof window !== 'undefined' ? window.L : null;
+      applyWaymarkedOverlay(L);
+      return;
+    }
+
+    if (target.closest('#explore-toggle-tiles') || target.closest('#explore-toggle-tiles-drawer')) {
+      filterState.showTiles = !filterState.showTiles;
+      syncFilterControlStyles();
+      const L = typeof window !== 'undefined' ? window.L : null;
+      renderFilteredTracksAndTiles(L, false);
+      return;
+    }
+
+    if (target.closest('#explore-fit-bounds-btn')) {
+      if (exploreMap && cachedGeoPayload) {
+        const filtered = filterGeoActivities(cachedGeoPayload.activities, {
+          sport: filterState.sport,
+          year: filterState.year,
+          minElevationM: filterState.minElevationM
+        });
+        const bounds = getFilteredBounds(filtered);
+        if (bounds) {
+          exploreMap.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 });
+        }
+      }
+      return;
+    }
+
+    const overlapDirBtn = target.closest('[data-explore-overlap-dir]');
+    if (overlapDirBtn) {
+      const delta = Number(overlapDirBtn.getAttribute('data-explore-overlap-dir') || 0);
+      if (delta !== 0 && activeOverlapSelection.activities.length > 1) {
+        activeOverlapSelection.index += delta;
+        const L = typeof window !== 'undefined' ? window.L : null;
+        renderSelectedActivityPopup(L);
+      }
+      return;
+    }
+
+    const openActBtn = target.closest('[data-explore-open-activity]');
+    if (openActBtn) {
+      const actId = openActBtn.getAttribute('data-explore-open-activity');
+      if (actId && typeof onOpenActivityCallback === 'function') {
+        const fullAct = (currentRollupRef?.activities || []).find((a) => String(a.id) === String(actId));
+        if (fullAct) {
+          onOpenActivityCallback(fullAct);
+        }
+      }
+      return;
+    }
+
+    const copyBtn = target.closest('[data-explore-copy-coords]');
+    if (copyBtn) {
+      const coordsText = copyBtn.getAttribute('data-explore-copy-coords') || '';
+      if (coordsText && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        navigator.clipboard.writeText(coordsText).then(() => {
+          copyBtn.textContent = 'Copied ✓';
+          setTimeout(() => { copyBtn.textContent = 'Copy Coords'; }, 1500);
+        }).catch(() => {});
+      }
+    }
+  });
+
+  const yearSelect = document.getElementById('explore-year-filter');
+  if (yearSelect) {
+    yearSelect.addEventListener('change', () => {
+      filterState.year = yearSelect.value || 'all';
+      const L = typeof window !== 'undefined' ? window.L : null;
+      renderFilteredTracksAndTiles(L, false);
+    });
+  }
+
+  const elevSelect = document.getElementById('explore-elev-filter');
+  if (elevSelect) {
+    elevSelect.addEventListener('change', () => {
+      filterState.minElevationM = Number(elevSelect.value || 0);
+      const L = typeof window !== 'undefined' ? window.L : null;
+      renderFilteredTracksAndTiles(L, false);
+    });
+  }
+}
+
+/**
+ * Opens and initializes the Explore / Geo Heatmap view, lazily loading and decrypting
+ * yearly immutable geo shards (`geo/geo_YYYY.enc`) on first open.
+ *
+ * @param {object} rollup - Decrypted dashboard rollup
+ * @param {{ unit?: string, onOpenActivity?: Function }} [options]
+ * @returns {Promise<object|null>}
+ */
+export async function renderExploreHeatmapView(rollup, options = {}) {
+  currentRollupRef = rollup || null;
+  currentUnit = options.unit || currentUnit || 'km';
+  if (typeof options.onOpenActivity === 'function') {
+    onOpenActivityCallback = options.onOpenActivity;
+  }
+
+  bindExploreControls();
+  syncFilterControlStyles();
+
+  const meta = rollup?.geo_heatmap_meta;
+  if (!meta) {
+    setExploreStatus('No geographic GPS track shard available for this dataset.', false);
+    updateStatsBar([], computeExplorerStats([]));
+    return null;
+  }
+
+  setExploreStatus('Decrypting GPS tracks & Z14 Explorer Tiles...', false);
+
+  const [geoPayload, L] = await Promise.all([
+    loadGeoHeatmapShard(meta),
+    ensureLeafletLoaded()
+  ]);
+
+  if (!geoPayload || !Array.isArray(geoPayload.activities) || geoPayload.activities.length === 0) {
+    setExploreStatus('Could not decrypt geo shards or no outdoor GPS tracks found.', true);
+    updateStatsBar([], computeExplorerStats([]));
+    return null;
+  }
+
+  setExploreStatus('', false);
+  populateYearFilterOptions(geoPayload.activities);
+
+  const mapEl = document.getElementById('explore-leaflet-map');
+  if (!L || !mapEl) {
+    const filtered = filterGeoActivities(geoPayload.activities, {
+      sport: filterState.sport,
+      year: filterState.year,
+      minElevationM: filterState.minElevationM
+    });
+    const tiles = [];
+    for (const a of filtered) {
+      if (Array.isArray(a.z14_tiles)) tiles.push(...a.z14_tiles);
+    }
+    updateStatsBar(filtered, computeExplorerStats(tiles));
+    return geoPayload;
+  }
+
+  ensureExplorePopupStyles();
+
+  if (!exploreMap) {
+    canvasRenderer = L.canvas({ padding: 0.5, tolerance: TRACK_HIT_TOLERANCE_PX });
+    // Safe coarse Alpine default center (<= 2 decimals for static secret hygiene compliance)
+    exploreMap = L.map(mapEl, {
+      center: [46.0, 7.0],
+      zoom: 11,
+      preferCanvas: true,
+      zoomControl: false,
+      attributionControl: true
+    });
+
+    if (L.control && typeof L.control.zoom === 'function') {
+      L.control.zoom({ position: 'topright' }).addTo(exploreMap);
+    }
+
+    tilesLayerGroup = L.layerGroup().addTo(exploreMap);
+    unvisitedTilesLayerGroup = L.layerGroup().addTo(exploreMap);
+    tracksLayerGroup = L.layerGroup().addTo(exploreMap);
+    hoverLayerGroup = L.layerGroup().addTo(exploreMap);
+    highlightLayerGroup = L.layerGroup().addTo(exploreMap);
+
+    applyBasemapLayer(L);
+    applyWaymarkedOverlay(L);
+
+    exploreMap.on('click', (ev) => handleActivityOrMapClick(L, ev, null));
+    exploreMap.on('contextmenu', (ev) => handleMapContextMenu(L, ev));
+    exploreMap.on('zoomend moveend', () => renderUnvisitedNeighborTiles(L));
+
+    // Mobile long-press (~550ms without drag) to scout coordinates & explorer tile
+    if (mapEl && typeof mapEl.addEventListener === 'function' && typeof exploreMap.mouseEventToLatLng === 'function') {
+      let lpTimer = null;
+      let lpStart = null;
+      const cancelLongPress = () => {
+        if (lpTimer) {
+          clearTimeout(lpTimer);
+          lpTimer = null;
+        }
+        lpStart = null;
+      };
+      mapEl.addEventListener('touchstart', (e) => {
+        if (!e.touches || e.touches.length !== 1) {
+          cancelLongPress();
+          return;
+        }
+        const t = e.touches[0];
+        lpStart = { x: t.clientX, y: t.clientY };
+        lpTimer = setTimeout(() => {
+          lpTimer = null;
+          if (!exploreMap || !lpStart) return;
+          try {
+            const latlng = exploreMap.mouseEventToLatLng({ clientX: lpStart.x, clientY: lpStart.y });
+            if (latlng) handleMapContextMenu(L, { latlng });
+          } catch {
+            // ignore
+          }
+        }, 550);
+      }, { passive: true });
+      mapEl.addEventListener('touchmove', (e) => {
+        if (!lpStart || !e.touches || e.touches.length !== 1) {
+          cancelLongPress();
+          return;
+        }
+        const t = e.touches[0];
+        if (Math.hypot(t.clientX - lpStart.x, t.clientY - lpStart.y) > 10) {
+          cancelLongPress();
+        }
+      }, { passive: true });
+      mapEl.addEventListener('touchend', cancelLongPress, { passive: true });
+      mapEl.addEventListener('touchcancel', cancelLongPress, { passive: true });
+    }
+  }
+
+  renderFilteredTracksAndTiles(L, true);
+
+  setTimeout(() => {
+    if (exploreMap && typeof exploreMap.invalidateSize === 'function') {
+      exploreMap.invalidateSize();
+    }
+  }, 100);
+
+  return geoPayload;
+}
+
+export function setExploreUnit(unit) {
+  currentUnit = unit || 'km';
+  if (cachedGeoPayload) {
+    const L = typeof window !== 'undefined' ? window.L : null;
+    renderFilteredTracksAndTiles(L, false);
+  }
+}
+
+export function invalidateExploreMapSize() {
+  if (exploreMap && typeof exploreMap.invalidateSize === 'function') {
+    try {
+      exploreMap.invalidateSize();
+    } catch {
+      // ignore
+    }
+  }
+}

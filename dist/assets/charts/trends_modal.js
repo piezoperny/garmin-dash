@@ -1,278 +1,2575 @@
-import{Chart as rt}from"./chart_engine.js";const x={activeMetric:"sleep",activeRange:"7d",anchorDate:null,customStartDate:null,customEndDate:null,isExpanded:!1,chartInstance:null,activeRollup:null,customThresholds:null},q={sleep:{id:"sleep",title:"Sleep Duration & Stages",subtitle:"Daily hypnogram stages, sleep score & duration trends",unit:"hours",badge:"OPTIMAL",badgeColor:"text-indigo-400 border-indigo-500/30 bg-indigo-500/10",icon:'<svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>'},hrv:{id:"hrv",title:"HRV Status",subtitle:"Nightly HRV root-mean-square (ms) with 7-day rolling average & baseline",unit:"ms",badge:"BALANCED",badgeColor:"text-emerald-400 border-emerald-500/30 bg-emerald-500/10",icon:'<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>'},resting_hr:{id:"resting_hr",title:"Resting Heart Rate",subtitle:"Daily minimum heart rate & 7-day baseline trends",unit:"bpm",badge:"GOOD",badgeColor:"text-rose-400 border-rose-500/30 bg-rose-500/10",icon:'<svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'},steps:{id:"steps",title:"Daily Steps",subtitle:"Step counts vs 10,000-step daily goal",unit:"steps",badge:"ON TRACK",badgeColor:"text-emerald-400 border-emerald-500/30 bg-emerald-500/10",icon:'<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>'},body_battery:{id:"body_battery",title:"Body Battery",subtitle:"Energy charged during sleep vs drained during daytime activities",unit:"pts",badge:"CHARGED",badgeColor:"text-cyan-400 border-cyan-500/30 bg-cyan-500/10",icon:'<svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'},stress:{id:"stress",title:"Stress Level",subtitle:"All-day autonomic nervous balance across Rest, Low, Med, High zones",unit:"pts",badge:"REST",badgeColor:"text-amber-400 border-amber-500/30 bg-amber-500/10",icon:'<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'},intensity_minutes:{id:"intensity_minutes",title:"Active Intensity Minutes",subtitle:"Moderate and vigorous aerobic minutes vs 150m weekly WHO goal",unit:"min",badge:"GOAL MET",badgeColor:"text-sky-400 border-sky-500/30 bg-sky-500/10",icon:'<svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>'},calories:{id:"calories",title:"Daily Calories",subtitle:"Active calorie expenditure stacked on Basal Metabolic Rate (BMR)",unit:"kcal",badge:"NORMAL",badgeColor:"text-orange-400 border-orange-500/30 bg-orange-500/10",icon:'<svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>'},thresholds:{id:"thresholds",title:"Threshold Performance Trends",subtitle:"Aerobic VO2max, Cycling FTP (Watts) & Lactate Threshold HR (bpm)",unit:"mixed",badge:"PROGRESSING",badgeColor:"text-purple-400 border-purple-500/30 bg-purple-500/10",icon:'<svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>'},training_readiness:{id:"training_readiness",title:"Training Readiness",subtitle:"Composite readiness score (0\u2013100) from sleep, HRV, recovery & acute load",unit:"pts",badge:"READY",badgeColor:"text-cyan-400 border-cyan-500/30 bg-cyan-500/10",icon:'<svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'},vo2max:{id:"vo2max",title:"VO2 Max",subtitle:"Running & cycling maximal oxygen uptake (mL/kg/min)",unit:"mL/kg/min",badge:"SUPERIOR",badgeColor:"text-violet-400 border-violet-500/30 bg-violet-500/10",icon:'<svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>'},spo2:{id:"spo2",title:"Pulse Ox (SpO2)",subtitle:"Daily average and overnight minimum blood oxygen saturation (%)",unit:"%",badge:"NORMAL",badgeColor:"text-sky-400 border-sky-500/30 bg-sky-500/10",icon:'<svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"/></svg>'},respiration:{id:"respiration",title:"Respiration Rate",subtitle:"Waking and sleep breathing rate (breaths per minute)",unit:"brpm",badge:"STEADY",badgeColor:"text-teal-400 border-teal-500/30 bg-teal-500/10",icon:'<svg class="w-5 h-5 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h4l3-7 4 14 3-7h2"/></svg>'},floors:{id:"floors",title:"Floors Climbed",subtitle:"Daily floors ascended & descended",unit:"floors",badge:"ACTIVE",badgeColor:"text-amber-400 border-amber-500/30 bg-amber-500/10",icon:'<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>'},hydration:{id:"hydration",title:"Hydration",subtitle:"Daily fluid intake (L) vs hydration goal",unit:"L",badge:"HYDRATED",badgeColor:"text-blue-400 border-blue-500/30 bg-blue-500/10",icon:'<svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>'},weight:{id:"weight",title:"Weight & Body Composition",subtitle:"Body weight (kg), body fat %, muscle mass & BMI trends",unit:"kg",badge:"ON TARGET",badgeColor:"text-fuchsia-400 border-fuchsia-500/30 bg-fuchsia-500/10",icon:'<svg class="w-5 h-5 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>'}};function N(r){if(!r)return new Date;if(typeof r=="string"){const f=r.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);if(f){const s=new Date(Number(f[1]),Number(f[2])-1,Number(f[3]));if(!isNaN(s.getTime()))return s}const y=new Date(r);return isNaN(y.getTime())?new Date:new Date(y.getFullYear(),y.getMonth(),y.getDate())}const a=new Date(r.getTime());return isNaN(a.getTime())?new Date:new Date(a.getFullYear(),a.getMonth(),a.getDate())}function P(r){const a=N(r),f=a.getFullYear(),y=String(a.getMonth()+1).padStart(2,"0"),s=String(a.getDate()).padStart(2,"0");return`${f}-${y}-${s}`}function j(r){return N(r).toLocaleDateString("en-US",{month:"short",day:"numeric",year:"numeric"})}function p(r,a=null){if(r==null||r===""||typeof r=="boolean")return a;const f=Number(r);return Number.isFinite(f)?f:a}function Z(r){const a=String(r||"").trim(),f=a.match(/^(\d{4})-(\d{2})-(\d{2})/);if(!f)return a||"Day";const y=new Date(Number(f[1]),Number(f[2])-1,Number(f[3]));return isNaN(y.getTime())?a||"Day":y.toLocaleDateString("en-US",{weekday:"short",month:"short",day:"numeric"})}function tt(r){const a=r?.intraday_body_battery;if(!Array.isArray(a)||a.length===0)return[];const f=typeof r?.date=="string"?r.date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/):null,y=[];for(const s of a){let u,b;if(Array.isArray(s))u=s[0],s.length>=3&&p(s[1],null)===null?(b=s[2],s.length>=4&&p(b,null)===null&&(b=s[3])):b=s[1];else if(s&&typeof s=="object")u=s.timestamp??s.ts??s.epoch_ms??s.time??s.x,b=s.value??s.val??s.level??s.bodyBattery??s.y;else continue;let l=NaN;if(typeof u=="number")l=u>0&&u<1e12?u*1e3:u;else if(typeof u=="string"&&u.trim()!==""){const g=u.trim(),o=g.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);if(o){const d=Number(o[1]),h=Number(o[2]),m=o[3]!==void 0?Number(o[3]):0;d>=0&&d<=23&&h>=0&&h<=59&&m>=0&&m<=59&&(f?l=Date.UTC(Number(f[1]),Number(f[2])-1,Number(f[3]),d,h,m):l=Date.UTC(1970,0,1,d,h,m))}else{const d=Number(g);Number.isFinite(d)?l=d>0&&d<1e12?d*1e3:d:l=Date.parse(g)}}if(!Number.isFinite(l))continue;const t=p(b,null);if(t===null||t<0)continue;const e=Math.max(0,Math.min(100,Math.round(t))),n=new Date(l),c=String(n.getUTCHours()).padStart(2,"0"),i=String(n.getUTCMinutes()).padStart(2,"0");y.push({tsMs:l,timeLabel:`${c}:${i}`,value:e})}return y.sort((s,u)=>s.tsMs-u.tsMs),y}function W(r){const a=p(r,0);return a<=25?{label:"Rest",color:"#38bdf8",badgeClass:"text-sky-400 border-sky-500/30 bg-sky-500/10"}:a<=50?{label:"Low",color:"#fbbf24",badgeClass:"text-amber-400 border-amber-500/30 bg-amber-500/10"}:a<=75?{label:"Medium",color:"#f97316",badgeClass:"text-orange-400 border-orange-500/30 bg-orange-500/10"}:{label:"High",color:"#f43f5e",badgeClass:"text-rose-400 border-rose-500/30 bg-rose-500/10"}}function I(r){const a=Math.max(0,Math.round(p(r,0))),f=Math.floor(a/3600),y=Math.floor(a%3600/60);return f>0&&y>0?`${f}h ${y}m`:f>0?`${f}h`:`${y}m`}function K(r){const a=Math.max(0,Math.min(100,p(r?.stress_level,24))),f=p(r?.stress_rest_seconds,null),y=p(r?.stress_low_seconds,null),s=p(r?.stress_medium_seconds,null),u=p(r?.stress_high_seconds,null);if(f!==null||y!==null||s!==null||u!==null){const v=Math.max(0,f??0),w=Math.max(0,y??0),$=Math.max(0,s??0),_=Math.max(0,u??0),S=v+w+$+_,M=S>0?Math.round((v+w)/S*100):a<=50?100:0;return{hasDurations:!0,restSec:v,lowSec:w,medSec:$,highSec:_,totalSec:S,restLowSharePct:M}}const l=Math.max(5,100-a*1.15),t=Math.max(5,65-Math.abs(a-38)*.9),e=Math.max(4,55-Math.abs(a-63)*.95),n=Math.max(2,a>50?(a-40)*.85:a*.12),c=l+t+e+n,i=57600,g=Math.round(l/c*i),o=Math.round(t/c*i),d=Math.round(e/c*i),h=Math.max(0,i-g-o-d),m=Math.round((g+o)/i*100);return{hasDurations:!1,restSec:g,lowSec:o,medSec:d,highSec:h,totalSec:i,restLowSharePct:m}}function it(r){const a=r?.intraday_stress;if(!Array.isArray(a)||a.length===0)return[];const f=typeof r?.date=="string"?r.date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/):null,y=[];for(const s of a){let u,b;if(Array.isArray(s))u=s[0],b=s[1];else if(s&&typeof s=="object")u=s.timestamp??s.ts??s.epoch_ms??s.time??s.x,b=s.value??s.val??s.stress??s.stressLevel??s.y;else continue;let l=NaN;if(typeof u=="number")l=u>0&&u<1e12?u*1e3:u;else if(typeof u=="string"&&u.trim()!==""){const g=u.trim(),o=g.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);if(o){const d=Number(o[1]),h=Number(o[2]),m=o[3]!==void 0?Number(o[3]):0;d>=0&&d<=23&&h>=0&&h<=59&&m>=0&&m<=59&&(f?l=Date.UTC(Number(f[1]),Number(f[2])-1,Number(f[3]),d,h,m):l=Date.UTC(1970,0,1,d,h,m))}else{const d=Number(g);Number.isFinite(d)?l=d>0&&d<1e12?d*1e3:d:l=Date.parse(g)}}if(!Number.isFinite(l))continue;const t=p(b,null);if(t===null||t<0)continue;const e=Math.max(0,Math.min(100,Math.round(t))),n=new Date(l),c=String(n.getUTCHours()).padStart(2,"0"),i=String(n.getUTCMinutes()).padStart(2,"0");y.push({tsMs:l,timeLabel:`${c}:${i}`,value:e})}return y.sort((s,u)=>s.tsMs-u.tsMs),y}function O(r){const a=r?.wellness?.daily;return!Array.isArray(a)||a.length===0?[]:[...a].sort((f,y)=>String(f.date).localeCompare(String(y.date)))}function U(r){const a=O(r);return a.length>0?N(a[a.length-1].date):N(new Date)}function et(r){const a=O(r);return a.length>0?N(a[0].date):N(new Date)}function dt(r,a,f,y,s=null,u=null){const b=O(y),l=U(y),t=N(f||l);let e,n=t;if(a==="1d")e=t,n=t;else if(a==="7d")e=new Date(t.getFullYear(),t.getMonth(),t.getDate()-6);else if(a==="1m")e=new Date(t.getFullYear(),t.getMonth(),t.getDate()-29);else if(a==="1y")e=new Date(t.getFullYear(),t.getMonth(),t.getDate()-364);else if(a==="custom")if(s&&u){if(e=N(s),n=N(u),e>n){const o=e;e=n,n=o}}else e=new Date(t.getFullYear(),t.getMonth(),t.getDate()-6);else e=new Date(t.getFullYear(),t.getMonth(),t.getDate()-6);const c=P(e),i=P(n);if(r==="thresholds"){const o=y?.physiological?.threshold_trends||[],d=o.filter(h=>h.date>=c&&h.date<=i);return{startDate:e,endDate:n,startIso:c,endIso:i,records:d.length>0?d:a==="1y"?o:d,totalAvailable:o.length}}const g=b.filter(o=>o.date>=c&&o.date<=i);return{startDate:e,endDate:n,startIso:c,endIso:i,records:g,totalAvailable:b.length}}function ft(r,a,f=null){const y=document.getElementById("metric-trend-modal");if(!y)return;x.activeMetric=q[r]?r:"sleep",x.activeRollup=a,x.customThresholds=f,x.activeRange="7d",x.customStartDate=null,x.customEndDate=null,x.isExpanded=!1;const s=document.getElementById("trend-modal-panel");s&&(s.classList.add("max-w-4xl","rounded-2xl","max-h-[92vh]"),s.classList.remove("w-full","h-full","max-h-screen","rounded-none")),y.classList.add("p-3","sm:p-6");const u=U(a);x.anchorDate=u,y.classList.remove("hidden"),y.setAttribute("aria-hidden","false"),document.body.style.overflow="hidden",Y()}function Q(){const r=document.getElementById("metric-trend-modal");if(!r)return;r.classList.add("hidden"),r.setAttribute("aria-hidden","true"),document.body.style.overflow="",x.isExpanded=!1;const a=document.getElementById("trend-modal-panel");if(a&&(a.classList.add("max-w-4xl","rounded-2xl","max-h-[92vh]"),a.classList.remove("w-full","h-full","max-h-screen","rounded-none")),r.classList.add("p-3","sm:p-6"),x.chartInstance){try{x.chartInstance.destroy()}catch{}x.chartInstance=null}}function ct(){const r=document.getElementById("trend-modal-panel"),a=document.getElementById("metric-trend-modal");!r||!a||(x.isExpanded=!x.isExpanded,x.isExpanded?(r.classList.remove("max-w-4xl","rounded-2xl","max-h-[92vh]"),r.classList.add("w-full","h-full","max-h-screen","rounded-none"),a.classList.remove("p-3","sm:p-6")):(r.classList.add("max-w-4xl","rounded-2xl","max-h-[92vh]"),r.classList.remove("w-full","h-full","max-h-screen","rounded-none"),a.classList.add("p-3","sm:p-6")),x.chartInstance&&typeof x.chartInstance._handleResize=="function"&&setTimeout(()=>{x.chartInstance&&typeof x.chartInstance._handleResize=="function"&&x.chartInstance._handleResize()},50))}function Y(){const r=x.activeMetric,a=q[r]||q.sleep,f=x.activeRollup,y=document.getElementById("trend-metric-icon"),s=document.getElementById("trend-metric-title"),u=document.getElementById("trend-metric-subtitle"),b=document.getElementById("trend-metric-badge");y&&(y.innerHTML=a.icon),s&&(s.textContent=a.title),u&&(u.textContent=a.subtitle),b&&(b.textContent=a.badge,b.className=`px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${a.badgeColor}`),document.querySelectorAll("[data-trend-range]").forEach(d=>{d.getAttribute("data-trend-range")===x.activeRange?d.className="px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#2d2147] text-white shadow-sm transition":d.className="px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition"});const t=document.getElementById("trend-custom-date-container");if(t)if(x.activeRange==="custom"){t.classList.remove("hidden");const d=document.getElementById("trend-input-start-date"),h=document.getElementById("trend-input-end-date");d&&!d.value&&x.customStartDate&&(d.value=x.customStartDate),h&&!h.value&&x.customEndDate&&(h.value=x.customEndDate)}else t.classList.add("hidden");const e=dt(r,x.activeRange,x.anchorDate,f,x.customStartDate,x.customEndDate),n=document.getElementById("trend-date-label"),c=document.getElementById("trend-nav-prev"),i=document.getElementById("trend-nav-next");n&&(x.activeRange==="1d"?n.textContent=j(e.startDate):x.activeRange==="1y"&&e.records.length>0&&e.records.length<300?n.textContent=`${j(e.startDate)} \u2013 ${j(e.endDate)} (${e.records.length} days recorded)`:n.textContent=`${j(e.startDate)} \u2013 ${j(e.endDate)}`);const g=U(f),o=et(f);i&&(N(e.endDate)>=g?i.classList.add("opacity-30","cursor-not-allowed","pointer-events-none"):i.classList.remove("opacity-30","cursor-not-allowed","pointer-events-none")),c&&(N(e.startDate)<=o?c.classList.add("opacity-30","cursor-not-allowed","pointer-events-none"):c.classList.remove("opacity-30","cursor-not-allowed","pointer-events-none")),pt(r,e.records,a),bt(r,e.records,e.startDate,e.endDate),mt(r,e.records,a)}function nt(r){const a=U(x.activeRollup),f=et(x.activeRollup),y=N(x.anchorDate||a);let s=7;if(x.activeRange==="1d")s=1;else if(x.activeRange==="7d")s=7;else if(x.activeRange==="1m")s=30;else if(x.activeRange==="1y")s=365;else if(x.activeRange==="custom"&&x.customStartDate&&x.customEndDate){const b=N(x.customStartDate),l=N(x.customEndDate);s=Math.max(1,Math.round((l.getTime()-b.getTime())/(1e3*60*60*24)))}const u=new Date(y.getFullYear(),y.getMonth(),y.getDate()+r*s);u>a?x.anchorDate=a:u<f?x.anchorDate=f:x.anchorDate=u,Y()}function ut(r){x.activeRange=r;const a=U(x.activeRollup);if(x.anchorDate=a,r==="custom"){const f=document.getElementById("trend-input-start-date"),y=document.getElementById("trend-input-end-date"),s=new Date(a.getFullYear(),a.getMonth(),a.getDate()-14);f&&!f.value&&(f.value=P(s)),y&&!y.value&&(y.value=P(a)),x.customStartDate=f?f.value:P(s),x.customEndDate=y?y.value:P(a)}Y()}function ht(){const r=document.getElementById("trend-input-start-date"),a=document.getElementById("trend-input-end-date"),f=document.getElementById("trend-custom-error");if(!r||!a)return;const y=r.value,s=a.value;if(!y||!s||isNaN(new Date(y).getTime())||isNaN(new Date(s).getTime())){f&&(f.textContent="Please select both valid start and end dates.",f.classList.remove("hidden"));return}if(y>s){f&&(f.textContent="Start date must be before or equal to end date.",f.classList.remove("hidden"));return}f&&f.classList.add("hidden"),x.activeRange="custom",x.customStartDate=y,x.customEndDate=s,x.anchorDate=N(s),Y()}function pt(r,a,f){const y=document.getElementById("trend-kpi-grid");if(!y)return;if(!a||a.length===0){y.innerHTML=`
+/**
+ * frontend/src/charts/trends_modal.js
+ * 
+ * Milestone 4: Singular Metric Trend Modals across Time Periods (Garmin Connect Style)
+ * 
+ * Features:
+ * - Clickable metric cards (Sleep, HRV, Resting HR, Steps, Body Battery, Stress, Intensity Minutes, Calories, Thresholds)
+ * - Obsidian Dark / Zinc theme (#0b0714, #130d21, #2d2147, #1b132e, tabular-nums)
+ * - Time range selection: 1D, 7D, 1M, 1Y, and Custom date range
+ * - Chronological navigation (◀ / ▶) with automatic boundary clamping
+ * - High-DPI Canvas 2D trend charts with goal lines, baseline bands, and stacked stages
+ * - 4 KPI stat cards in modal header
+ * - Detailed chronological telemetry breakdown table
+ * - Fullscreen expand/collapse and accessible modal dismissal (Close button, backdrop click, Escape key)
+ */
+
+import { Chart } from './chart_engine.js';
+
+// Module state
+const state = {
+  activeMetric: 'sleep',
+  activeRange: '7d',
+  anchorDate: null, // Date object (end of window)
+  customStartDate: null, // 'YYYY-MM-DD'
+  customEndDate: null,   // 'YYYY-MM-DD'
+  isExpanded: false,
+  chartInstance: null,
+  activeRollup: null,
+  customThresholds: null
+};
+
+// Metric Configurations & Metadata
+export const METRIC_CONFIGS = {
+  sleep: {
+    id: 'sleep',
+    title: 'Sleep Duration & Stages',
+    subtitle: 'Daily hypnogram stages, sleep score & duration trends',
+    unit: 'hours',
+    badge: 'OPTIMAL',
+    badgeColor: 'text-indigo-400 border-indigo-500/30 bg-indigo-500/10',
+    icon: `<svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>`
+  },
+  hrv: {
+    id: 'hrv',
+    title: 'HRV Status',
+    subtitle: 'Nightly HRV root-mean-square (ms) with 7-day rolling average & baseline',
+    unit: 'ms',
+    badge: 'BALANCED',
+    badgeColor: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+    icon: `<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>`
+  },
+  resting_hr: {
+    id: 'resting_hr',
+    title: 'Resting Heart Rate',
+    subtitle: 'Daily minimum heart rate & 7-day baseline trends',
+    unit: 'bpm',
+    badge: 'GOOD',
+    badgeColor: 'text-rose-400 border-rose-500/30 bg-rose-500/10',
+    icon: `<svg class="w-5 h-5 text-rose-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`
+  },
+  steps: {
+    id: 'steps',
+    title: 'Daily Steps',
+    subtitle: 'Step counts vs 10,000-step daily goal',
+    unit: 'steps',
+    badge: 'ON TRACK',
+    badgeColor: 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10',
+    icon: `<svg class="w-5 h-5 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 14l-7 7m0 0l-7-7m7 7V3"/></svg>`
+  },
+  body_battery: {
+    id: 'body_battery',
+    title: 'Body Battery',
+    subtitle: 'Energy charged during sleep vs drained during daytime activities',
+    unit: 'pts',
+    badge: 'CHARGED',
+    badgeColor: 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10',
+    icon: `<svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`
+  },
+  stress: {
+    id: 'stress',
+    title: 'Stress Level',
+    subtitle: 'All-day autonomic nervous balance across Rest, Low, Med, High zones',
+    unit: 'pts',
+    badge: 'REST',
+    badgeColor: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+    icon: `<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+  },
+  intensity_minutes: {
+    id: 'intensity_minutes',
+    title: 'Active Intensity Minutes',
+    subtitle: 'Moderate and vigorous aerobic minutes vs 150m weekly WHO goal',
+    unit: 'min',
+    badge: 'GOAL MET',
+    badgeColor: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+    icon: `<svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`
+  },
+  calories: {
+    id: 'calories',
+    title: 'Daily Calories',
+    subtitle: 'Active calorie expenditure stacked on Basal Metabolic Rate (BMR)',
+    unit: 'kcal',
+    badge: 'NORMAL',
+    badgeColor: 'text-orange-400 border-orange-500/30 bg-orange-500/10',
+    icon: `<svg class="w-5 h-5 text-orange-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 18.657A8 8 0 016.343 7.343S7 9 9 10c0-2 .5-5 2.986-7C14 5 16.09 5.777 17.656 7.343A7.975 7.975 0 0120 13a7.975 7.975 0 01-2.343 5.657z"/></svg>`
+  },
+  thresholds: {
+    id: 'thresholds',
+    title: 'Threshold Performance Trends',
+    subtitle: 'Aerobic VO2max, Cycling FTP (Watts) & Lactate Threshold HR (bpm)',
+    unit: 'mixed',
+    badge: 'PROGRESSING',
+    badgeColor: 'text-purple-400 border-purple-500/30 bg-purple-500/10',
+    icon: `<svg class="w-5 h-5 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>`
+  },
+  training_readiness: {
+    id: 'training_readiness',
+    title: 'Training Readiness',
+    subtitle: 'Composite readiness score (0–100) from sleep, HRV, recovery & acute load',
+    unit: 'pts',
+    badge: 'READY',
+    badgeColor: 'text-cyan-400 border-cyan-500/30 bg-cyan-500/10',
+    icon: `<svg class="w-5 h-5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>`
+  },
+  vo2max: {
+    id: 'vo2max',
+    title: 'VO2 Max',
+    subtitle: 'Running & cycling maximal oxygen uptake (mL/kg/min)',
+    unit: 'mL/kg/min',
+    badge: 'SUPERIOR',
+    badgeColor: 'text-violet-400 border-violet-500/30 bg-violet-500/10',
+    icon: `<svg class="w-5 h-5 text-violet-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>`
+  },
+  spo2: {
+    id: 'spo2',
+    title: 'Pulse Ox (SpO2)',
+    subtitle: 'Daily average and overnight minimum blood oxygen saturation (%)',
+    unit: '%',
+    badge: 'NORMAL',
+    badgeColor: 'text-sky-400 border-sky-500/30 bg-sky-500/10',
+    icon: `<svg class="w-5 h-5 text-sky-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707"/></svg>`
+  },
+  respiration: {
+    id: 'respiration',
+    title: 'Respiration Rate',
+    subtitle: 'Waking and sleep breathing rate (breaths per minute)',
+    unit: 'brpm',
+    badge: 'STEADY',
+    badgeColor: 'text-teal-400 border-teal-500/30 bg-teal-500/10',
+    icon: `<svg class="w-5 h-5 text-teal-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 12h4l3-7 4 14 3-7h2"/></svg>`
+  },
+  floors: {
+    id: 'floors',
+    title: 'Floors Climbed',
+    subtitle: 'Daily floors ascended & descended',
+    unit: 'floors',
+    badge: 'ACTIVE',
+    badgeColor: 'text-amber-400 border-amber-500/30 bg-amber-500/10',
+    icon: `<svg class="w-5 h-5 text-amber-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 10l7-7m0 0l7 7m-7-7v18"/></svg>`
+  },
+  hydration: {
+    id: 'hydration',
+    title: 'Hydration',
+    subtitle: 'Daily fluid intake (L) vs hydration goal',
+    unit: 'L',
+    badge: 'HYDRATED',
+    badgeColor: 'text-blue-400 border-blue-500/30 bg-blue-500/10',
+    icon: `<svg class="w-5 h-5 text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 2.69l5.66 5.66a8 8 0 11-11.31 0z"/></svg>`
+  },
+  weight: {
+    id: 'weight',
+    title: 'Weight & Body Composition',
+    subtitle: 'Body weight (kg), body fat %, muscle mass & BMI trends',
+    unit: 'kg',
+    badge: 'ON TARGET',
+    badgeColor: 'text-fuchsia-400 border-fuchsia-500/30 bg-fuchsia-500/10',
+    icon: `<svg class="w-5 h-5 text-fuchsia-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3"/></svg>`
+  }
+};
+
+/**
+ * Normalizes input date to local start of day.
+ */
+function normalizeDate(d) {
+  if (!d) return new Date();
+  if (typeof d === 'string') {
+    const m = d.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (m) {
+      const localDt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+      if (!isNaN(localDt.getTime())) return localDt;
+    }
+    const parsed = new Date(d);
+    if (isNaN(parsed.getTime())) return new Date();
+    return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+  }
+  const date = new Date(d.getTime());
+  if (isNaN(date.getTime())) return new Date();
+  return new Date(date.getFullYear(), date.getMonth(), date.getDate());
+}
+
+/**
+ * Formats a Date into ISO string YYYY-MM-DD.
+ */
+function toISODate(d) {
+  const dt = normalizeDate(d);
+  const year = dt.getFullYear();
+  const month = String(dt.getMonth() + 1).padStart(2, '0');
+  const day = String(dt.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Formats date for display label (e.g. "Oct 26, 2026").
+ */
+function formatDisplayDate(d) {
+  const dt = normalizeDate(d);
+  return dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+}
+
+/**
+ * Zero-preserving finite number parser.
+ */
+function toFiniteNumber(val, fallback = null) {
+  if (val === null || val === undefined || val === '' || typeof val === 'boolean') return fallback;
+  const n = Number(val);
+  return Number.isFinite(n) ? n : fallback;
+}
+
+/**
+ * Formats YYYY-MM-DD using local calendar components to avoid UTC-1d shift,
+ * returning e.g. "Thu, Nov 12".
+ */
+function formatShortWeekdayDate(isoDateStr) {
+  const s = String(isoDateStr || '').trim();
+  const m = s.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (!m) return s || 'Day';
+  const dt = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+  if (isNaN(dt.getTime())) return s || 'Day';
+  return dt.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' });
+}
+
+/**
+ * Extracts, normalizes, filters (< 0 sentinels / NaN), and sorts intraday
+ * Body Battery timeline points into UTC HH:MM labels.
+ */
+function extractIntradayBodyBattery(record) {
+  const raw = record?.intraday_body_battery;
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const recDateMatch = typeof record?.date === 'string' ? record.date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+  const pts = [];
+  for (const entry of raw) {
+    let tsRaw;
+    let valRaw;
+    if (Array.isArray(entry)) {
+      tsRaw = entry[0];
+      if (entry.length >= 3 && toFiniteNumber(entry[1], null) === null) {
+        valRaw = entry[2];
+        if (entry.length >= 4 && toFiniteNumber(valRaw, null) === null) {
+          valRaw = entry[3];
+        }
+      } else {
+        valRaw = entry[1];
+      }
+    } else if (entry && typeof entry === 'object') {
+      tsRaw = entry.timestamp ?? entry.ts ?? entry.epoch_ms ?? entry.time ?? entry.x;
+      valRaw = entry.value ?? entry.val ?? entry.level ?? entry.bodyBattery ?? entry.y;
+    } else {
+      continue;
+    }
+
+    let tsMs = NaN;
+    if (typeof tsRaw === 'number') {
+      tsMs = (tsRaw > 0 && tsRaw < 1e12) ? tsRaw * 1000 : tsRaw;
+    } else if (typeof tsRaw === 'string' && tsRaw.trim() !== '') {
+      const trimmed = tsRaw.trim();
+      const timeMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (timeMatch) {
+        const hh = Number(timeMatch[1]);
+        const mm = Number(timeMatch[2]);
+        const ss = timeMatch[3] !== undefined ? Number(timeMatch[3]) : 0;
+        if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59 && ss >= 0 && ss <= 59) {
+          if (recDateMatch) {
+            tsMs = Date.UTC(
+              Number(recDateMatch[1]),
+              Number(recDateMatch[2]) - 1,
+              Number(recDateMatch[3]),
+              hh,
+              mm,
+              ss
+            );
+          } else {
+            tsMs = Date.UTC(1970, 0, 1, hh, mm, ss);
+          }
+        }
+      } else {
+        const asNum = Number(trimmed);
+        if (Number.isFinite(asNum)) {
+          tsMs = (asNum > 0 && asNum < 1e12) ? asNum * 1000 : asNum;
+        } else {
+          tsMs = Date.parse(trimmed);
+        }
+      }
+    }
+    if (!Number.isFinite(tsMs)) continue;
+
+    const v = toFiniteNumber(valRaw, null);
+    if (v === null || v < 0) continue;
+
+    const value = Math.max(0, Math.min(100, Math.round(v)));
+    const dt = new Date(tsMs);
+    const hh = String(dt.getUTCHours()).padStart(2, '0');
+    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+    pts.push({ tsMs, timeLabel: `${hh}:${mm}`, value });
+  }
+  pts.sort((a, b) => a.tsMs - b.tsMs);
+  return pts;
+}
+
+/**
+ * Maps a 0-100 stress score to Garmin 4-zone metadata.
+ */
+function getStressZoneMeta(score) {
+  const s = toFiniteNumber(score, 0);
+  if (s <= 25) return { label: 'Rest', color: '#38bdf8', badgeClass: 'text-sky-400 border-sky-500/30 bg-sky-500/10' };
+  if (s <= 50) return { label: 'Low', color: '#fbbf24', badgeClass: 'text-amber-400 border-amber-500/30 bg-amber-500/10' };
+  if (s <= 75) return { label: 'Medium', color: '#f97316', badgeClass: 'text-orange-400 border-orange-500/30 bg-orange-500/10' };
+  return { label: 'High', color: '#f43f5e', badgeClass: 'text-rose-400 border-rose-500/30 bg-rose-500/10' };
+}
+
+/**
+ * Formats stress duration seconds into compact human-readable string (e.g. "2h 15m" or "45m").
+ */
+function formatStressDuration(seconds) {
+  const s = Math.max(0, Math.round(toFiniteNumber(seconds, 0)));
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  if (h > 0 && m > 0) return `${h}h ${m}m`;
+  if (h > 0) return `${h}h`;
+  return `${m}m`;
+}
+
+/**
+ * Computes 4-zone stress durations (or scalar fallback proportions) for a daily record,
+ * preserving zero values cleanly.
+ */
+function getStressZoneDurations(record) {
+  const stress = Math.max(0, Math.min(100, toFiniteNumber(record?.stress_level, 24)));
+  const restRaw = toFiniteNumber(record?.stress_rest_seconds, null);
+  const lowRaw = toFiniteNumber(record?.stress_low_seconds, null);
+  const medRaw = toFiniteNumber(record?.stress_medium_seconds, null);
+  const highRaw = toFiniteNumber(record?.stress_high_seconds, null);
+  const hasDurations = restRaw !== null || lowRaw !== null || medRaw !== null || highRaw !== null;
+
+  if (hasDurations) {
+    const restSec = Math.max(0, restRaw ?? 0);
+    const lowSec = Math.max(0, lowRaw ?? 0);
+    const medSec = Math.max(0, medRaw ?? 0);
+    const highSec = Math.max(0, highRaw ?? 0);
+    const totalSec = restSec + lowSec + medSec + highSec;
+    const restLowSharePct = totalSec > 0
+      ? Math.round(((restSec + lowSec) / totalSec) * 100)
+      : (stress <= 50 ? 100 : 0);
+    return { hasDurations: true, restSec, lowSec, medSec, highSec, totalSec, restLowSharePct };
+  }
+
+  // Scalar-only historical record fallback (16h = 57600s nominal waking/tracked day)
+  const wRest = Math.max(5, 100 - stress * 1.15);
+  const wLow = Math.max(5, 65 - Math.abs(stress - 38) * 0.9);
+  const wMed = Math.max(4, 55 - Math.abs(stress - 63) * 0.95);
+  const wHigh = Math.max(2, stress > 50 ? (stress - 40) * 0.85 : stress * 0.12);
+  const wSum = wRest + wLow + wMed + wHigh;
+  const baseTotal = 57600;
+  const restSec = Math.round((wRest / wSum) * baseTotal);
+  const lowSec = Math.round((wLow / wSum) * baseTotal);
+  const medSec = Math.round((wMed / wSum) * baseTotal);
+  const highSec = Math.max(0, baseTotal - restSec - lowSec - medSec);
+  const restLowSharePct = Math.round(((restSec + lowSec) / baseTotal) * 100);
+  return { hasDurations: false, restSec, lowSec, medSec, highSec, totalSec: baseTotal, restLowSharePct };
+}
+
+/**
+ * Extracts, normalizes, filters (< 0 sentinels / NaN), and sorts intraday
+ * Stress timeline points into UTC HH:MM labels.
+ */
+function extractIntradayStress(record) {
+  const raw = record?.intraday_stress;
+  if (!Array.isArray(raw) || raw.length === 0) return [];
+  const recDateMatch = typeof record?.date === 'string' ? record.date.trim().match(/^(\d{4})-(\d{2})-(\d{2})/) : null;
+  const pts = [];
+  for (const entry of raw) {
+    let tsRaw;
+    let valRaw;
+    if (Array.isArray(entry)) {
+      tsRaw = entry[0];
+      valRaw = entry[1];
+    } else if (entry && typeof entry === 'object') {
+      tsRaw = entry.timestamp ?? entry.ts ?? entry.epoch_ms ?? entry.time ?? entry.x;
+      valRaw = entry.value ?? entry.val ?? entry.stress ?? entry.stressLevel ?? entry.y;
+    } else {
+      continue;
+    }
+
+    let tsMs = NaN;
+    if (typeof tsRaw === 'number') {
+      tsMs = (tsRaw > 0 && tsRaw < 1e12) ? tsRaw * 1000 : tsRaw;
+    } else if (typeof tsRaw === 'string' && tsRaw.trim() !== '') {
+      const trimmed = tsRaw.trim();
+      const timeMatch = trimmed.match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?$/);
+      if (timeMatch) {
+        const hh = Number(timeMatch[1]);
+        const mm = Number(timeMatch[2]);
+        const ss = timeMatch[3] !== undefined ? Number(timeMatch[3]) : 0;
+        if (hh >= 0 && hh <= 23 && mm >= 0 && mm <= 59 && ss >= 0 && ss <= 59) {
+          if (recDateMatch) {
+            tsMs = Date.UTC(
+              Number(recDateMatch[1]),
+              Number(recDateMatch[2]) - 1,
+              Number(recDateMatch[3]),
+              hh,
+              mm,
+              ss
+            );
+          } else {
+            tsMs = Date.UTC(1970, 0, 1, hh, mm, ss);
+          }
+        }
+      } else {
+        const asNum = Number(trimmed);
+        if (Number.isFinite(asNum)) {
+          tsMs = (asNum > 0 && asNum < 1e12) ? asNum * 1000 : asNum;
+        } else {
+          tsMs = Date.parse(trimmed);
+        }
+      }
+    }
+    if (!Number.isFinite(tsMs)) continue;
+
+    const v = toFiniteNumber(valRaw, null);
+    if (v === null || v < 0) continue;
+
+    const value = Math.max(0, Math.min(100, Math.round(v)));
+    const dt = new Date(tsMs);
+    const hh = String(dt.getUTCHours()).padStart(2, '0');
+    const mm = String(dt.getUTCMinutes()).padStart(2, '0');
+    pts.push({ tsMs, timeLabel: `${hh}:${mm}`, value });
+  }
+  pts.sort((a, b) => a.tsMs - b.tsMs);
+  return pts;
+}
+
+/**
+ * Parses and returns all available daily records sorted ascending.
+ */
+function getSortedDailyRecords(rollup) {
+  const daily = rollup?.wellness?.daily;
+  if (!Array.isArray(daily) || daily.length === 0) return [];
+  return [...daily].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+}
+
+/**
+ * Determines latest available recorded date in dataset.
+ */
+function getDatasetMaxDate(rollup) {
+  const daily = getSortedDailyRecords(rollup);
+  if (daily.length > 0) {
+    return normalizeDate(daily[daily.length - 1].date);
+  }
+  return normalizeDate(new Date());
+}
+
+/**
+ * Determines earliest available recorded date in dataset.
+ */
+function getDatasetMinDate(rollup) {
+  const daily = getSortedDailyRecords(rollup);
+  if (daily.length > 0) {
+    return normalizeDate(daily[0].date);
+  }
+  return normalizeDate(new Date());
+}
+
+/**
+ * Filters dataset based on active range and anchor date.
+ */
+export function getFilteredTelemetryData(metricKey, range, anchorDate, rollup, customStart = null, customEnd = null) {
+  const daily = getSortedDailyRecords(rollup);
+  const maxDt = getDatasetMaxDate(rollup);
+  const anchor = normalizeDate(anchorDate || maxDt);
+
+  let startDate;
+  let endDate = anchor;
+
+  if (range === '1d') {
+    startDate = anchor;
+    endDate = anchor;
+  } else if (range === '7d') {
+    startDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 6);
+  } else if (range === '1m') {
+    startDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 29);
+  } else if (range === '1y') {
+    startDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 364);
+  } else if (range === 'custom') {
+    if (customStart && customEnd) {
+      startDate = normalizeDate(customStart);
+      endDate = normalizeDate(customEnd);
+      if (startDate > endDate) {
+        // Swap if out of order
+        const temp = startDate;
+        startDate = endDate;
+        endDate = temp;
+      }
+    } else {
+      startDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 6);
+    }
+  } else {
+    startDate = new Date(anchor.getFullYear(), anchor.getMonth(), anchor.getDate() - 6);
+  }
+
+  const startIso = toISODate(startDate);
+  const endIso = toISODate(endDate);
+
+  if (metricKey === 'thresholds') {
+    const rawTrends = rollup?.physiological?.threshold_trends || [];
+    const filtered = rawTrends.filter(t => t.date >= startIso && t.date <= endIso);
+    return {
+      startDate,
+      endDate,
+      startIso,
+      endIso,
+      records: filtered.length > 0 ? filtered : (range === '1y' ? rawTrends : filtered),
+      totalAvailable: rawTrends.length
+    };
+  }
+
+  const records = daily.filter(d => d.date >= startIso && d.date <= endIso);
+
+  return {
+    startDate,
+    endDate,
+    startIso,
+    endIso,
+    records,
+    totalAvailable: daily.length
+  };
+}
+
+/**
+ * Opens the Metric Trend Modal initialized to the selected metric.
+ * @param {string} metricKey
+ * @param {object} rollup
+ * @param {object} [customThresholds]
+ */
+export function openMetricTrendModal(metricKey, rollup, customThresholds = null) {
+  const modal = document.getElementById('metric-trend-modal');
+  if (!modal) return;
+
+  state.activeMetric = METRIC_CONFIGS[metricKey] ? metricKey : 'sleep';
+  state.activeRollup = rollup;
+  state.customThresholds = customThresholds;
+  state.activeRange = '7d';
+  state.customStartDate = null;
+  state.customEndDate = null;
+  state.isExpanded = false;
+
+  const panel = document.getElementById('trend-modal-panel');
+  if (panel) {
+    panel.classList.add('max-w-4xl', 'rounded-2xl', 'max-h-[92vh]');
+    panel.classList.remove('w-full', 'h-full', 'max-h-screen', 'rounded-none');
+  }
+  modal.classList.add('p-3', 'sm:p-6');
+
+  const maxDt = getDatasetMaxDate(rollup);
+  state.anchorDate = maxDt;
+
+  // Show modal
+  modal.classList.remove('hidden');
+  modal.setAttribute('aria-hidden', 'false');
+  document.body.style.overflow = 'hidden';
+
+  renderModalState();
+}
+
+/**
+ * Closes the Metric Trend Modal and cleans up chart instance.
+ */
+export function closeMetricTrendModal() {
+  const modal = document.getElementById('metric-trend-modal');
+  if (!modal) return;
+
+  modal.classList.add('hidden');
+  modal.setAttribute('aria-hidden', 'true');
+  document.body.style.overflow = '';
+
+  state.isExpanded = false;
+  const panel = document.getElementById('trend-modal-panel');
+  if (panel) {
+    panel.classList.add('max-w-4xl', 'rounded-2xl', 'max-h-[92vh]');
+    panel.classList.remove('w-full', 'h-full', 'max-h-screen', 'rounded-none');
+  }
+  modal.classList.add('p-3', 'sm:p-6');
+
+  if (state.chartInstance) {
+    try {
+      state.chartInstance.destroy();
+    } catch {}
+    state.chartInstance = null;
+  }
+}
+
+/**
+ * Toggles fullscreen expand state of modal.
+ */
+export function toggleExpandModal() {
+  const panel = document.getElementById('trend-modal-panel');
+  const modal = document.getElementById('metric-trend-modal');
+  if (!panel || !modal) return;
+
+  state.isExpanded = !state.isExpanded;
+
+  if (state.isExpanded) {
+    panel.classList.remove('max-w-4xl', 'rounded-2xl', 'max-h-[92vh]');
+    panel.classList.add('w-full', 'h-full', 'max-h-screen', 'rounded-none');
+    modal.classList.remove('p-3', 'sm:p-6');
+  } else {
+    panel.classList.add('max-w-4xl', 'rounded-2xl', 'max-h-[92vh]');
+    panel.classList.remove('w-full', 'h-full', 'max-h-screen', 'rounded-none');
+    modal.classList.add('p-3', 'sm:p-6');
+  }
+
+  if (state.chartInstance && typeof state.chartInstance._handleResize === 'function') {
+    setTimeout(() => {
+      if (state.chartInstance && typeof state.chartInstance._handleResize === 'function') {
+        state.chartInstance._handleResize();
+      }
+    }, 50);
+  }
+}
+
+/**
+ * Updates UI controls and re-renders chart, KPIs, and table.
+ */
+export function renderModalState() {
+  const metric = state.activeMetric;
+  const cfg = METRIC_CONFIGS[metric] || METRIC_CONFIGS.sleep;
+  const rollup = state.activeRollup;
+
+  // 1. Header Details
+  const iconEl = document.getElementById('trend-metric-icon');
+  const titleEl = document.getElementById('trend-metric-title');
+  const subtitleEl = document.getElementById('trend-metric-subtitle');
+  const badgeEl = document.getElementById('trend-metric-badge');
+
+  if (iconEl) iconEl.innerHTML = cfg.icon;
+  if (titleEl) titleEl.textContent = cfg.title;
+  if (subtitleEl) subtitleEl.textContent = cfg.subtitle;
+  if (badgeEl) {
+    badgeEl.textContent = cfg.badge;
+    badgeEl.className = `px-2 py-0.5 rounded text-[10px] font-mono font-semibold border ${cfg.badgeColor}`;
+  }
+
+  // 2. Active Range Buttons
+  const rangeButtons = document.querySelectorAll('[data-trend-range]');
+  rangeButtons.forEach(btn => {
+    const r = btn.getAttribute('data-trend-range');
+    if (r === state.activeRange) {
+      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-semibold bg-[#2d2147] text-white shadow-sm transition';
+    } else {
+      btn.className = 'px-2.5 py-1 rounded-lg text-xs font-medium text-zinc-400 hover:text-white transition';
+    }
+  });
+
+  // 3. Custom Date Container Visibility
+  const customContainer = document.getElementById('trend-custom-date-container');
+  if (customContainer) {
+    if (state.activeRange === 'custom') {
+      customContainer.classList.remove('hidden');
+      const startIn = document.getElementById('trend-input-start-date');
+      const endIn = document.getElementById('trend-input-end-date');
+      if (startIn && !startIn.value && state.customStartDate) startIn.value = state.customStartDate;
+      if (endIn && !endIn.value && state.customEndDate) endIn.value = state.customEndDate;
+    } else {
+      customContainer.classList.add('hidden');
+    }
+  }
+
+  // 4. Filter Telemetry Data
+  const filter = getFilteredTelemetryData(
+    metric,
+    state.activeRange,
+    state.anchorDate,
+    rollup,
+    state.customStartDate,
+    state.customEndDate
+  );
+
+  // 5. Date Navigator Label & Pagination Buttons
+  const labelEl = document.getElementById('trend-date-label');
+  const prevBtn = document.getElementById('trend-nav-prev');
+  const nextBtn = document.getElementById('trend-nav-next');
+
+  if (labelEl) {
+    if (state.activeRange === '1d') {
+      labelEl.textContent = formatDisplayDate(filter.startDate);
+    } else if (state.activeRange === '1y' && filter.records.length > 0 && filter.records.length < 300) {
+      labelEl.textContent = `${formatDisplayDate(filter.startDate)} – ${formatDisplayDate(filter.endDate)} (${filter.records.length} days recorded)`;
+    } else {
+      labelEl.textContent = `${formatDisplayDate(filter.startDate)} – ${formatDisplayDate(filter.endDate)}`;
+    }
+  }
+
+  const maxDt = getDatasetMaxDate(rollup);
+  const minDt = getDatasetMinDate(rollup);
+  if (nextBtn) {
+    const isAtLatest = normalizeDate(filter.endDate) >= maxDt;
+    if (isAtLatest) {
+      nextBtn.classList.add('opacity-30', 'cursor-not-allowed', 'pointer-events-none');
+    } else {
+      nextBtn.classList.remove('opacity-30', 'cursor-not-allowed', 'pointer-events-none');
+    }
+  }
+  if (prevBtn) {
+    const isAtEarliest = normalizeDate(filter.startDate) <= minDt;
+    if (isAtEarliest) {
+      prevBtn.classList.add('opacity-30', 'cursor-not-allowed', 'pointer-events-none');
+    } else {
+      prevBtn.classList.remove('opacity-30', 'cursor-not-allowed', 'pointer-events-none');
+    }
+  }
+
+  // 6. Render KPI Stat Cards
+  renderKPICards(metric, filter.records, cfg);
+
+  // 7. Render Main Chart
+  renderMetricChart(metric, filter.records, filter.startDate, filter.endDate);
+
+  // 8. Render Breakdown Table
+  renderBreakdownTable(metric, filter.records, cfg);
+}
+
+/**
+ * Chronological Pagination (◀ previous / ▶ next).
+ */
+export function navigateDatePeriod(direction) {
+  const maxDt = getDatasetMaxDate(state.activeRollup);
+  const minDt = getDatasetMinDate(state.activeRollup);
+  const current = normalizeDate(state.anchorDate || maxDt);
+  let daysShift = 7;
+
+  if (state.activeRange === '1d') daysShift = 1;
+  else if (state.activeRange === '7d') daysShift = 7;
+  else if (state.activeRange === '1m') daysShift = 30;
+  else if (state.activeRange === '1y') daysShift = 365;
+  else if (state.activeRange === 'custom' && state.customStartDate && state.customEndDate) {
+    const s = normalizeDate(state.customStartDate);
+    const e = normalizeDate(state.customEndDate);
+    daysShift = Math.max(1, Math.round((e.getTime() - s.getTime()) / (1000 * 60 * 60 * 24)));
+  }
+
+  const newAnchor = new Date(current.getFullYear(), current.getMonth(), current.getDate() + (direction * daysShift));
+
+  // Clamping to dataset boundaries
+  if (newAnchor > maxDt) {
+    state.anchorDate = maxDt;
+  } else if (newAnchor < minDt) {
+    state.anchorDate = minDt;
+  } else {
+    state.anchorDate = newAnchor;
+  }
+
+  renderModalState();
+}
+
+/**
+ * Sets active time range filter.
+ */
+export function setTimeRange(range) {
+  state.activeRange = range;
+  const maxDt = getDatasetMaxDate(state.activeRollup);
+  state.anchorDate = maxDt;
+
+  if (range === 'custom') {
+    const startIn = document.getElementById('trend-input-start-date');
+    const endIn = document.getElementById('trend-input-end-date');
+    const startDefault = new Date(maxDt.getFullYear(), maxDt.getMonth(), maxDt.getDate() - 14);
+    if (startIn && !startIn.value) startIn.value = toISODate(startDefault);
+    if (endIn && !endIn.value) endIn.value = toISODate(maxDt);
+    state.customStartDate = startIn ? startIn.value : toISODate(startDefault);
+    state.customEndDate = endIn ? endIn.value : toISODate(maxDt);
+  }
+
+  renderModalState();
+}
+
+/**
+ * Applies custom date inputs.
+ */
+export function applyCustomDateRange() {
+  const startIn = document.getElementById('trend-input-start-date');
+  const endIn = document.getElementById('trend-input-end-date');
+  const errEl = document.getElementById('trend-custom-error');
+
+  if (!startIn || !endIn) return;
+  const s = startIn.value;
+  const e = endIn.value;
+
+  if (!s || !e || isNaN(new Date(s).getTime()) || isNaN(new Date(e).getTime())) {
+    if (errEl) {
+      errEl.textContent = 'Please select both valid start and end dates.';
+      errEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (s > e) {
+    if (errEl) {
+      errEl.textContent = 'Start date must be before or equal to end date.';
+      errEl.classList.remove('hidden');
+    }
+    return;
+  }
+
+  if (errEl) errEl.classList.add('hidden');
+
+  state.activeRange = 'custom';
+  state.customStartDate = s;
+  state.customEndDate = e;
+  state.anchorDate = normalizeDate(e);
+
+  renderModalState();
+}
+
+/**
+ * Renders 4 KPI stat cards inside modal header.
+ */
+function renderKPICards(metric, records, cfg) {
+  const grid = document.getElementById('trend-kpi-grid');
+  if (!grid) return;
+
+  if (!records || records.length === 0) {
+    grid.innerHTML = `
       <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
         <div class="text-[10px] uppercase font-semibold text-purple-300/75">Average</div>
-        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">\u2014</div>
+        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">—</div>
         <div class="text-[10px] text-purple-300/50">No data</div>
       </div>
       <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
         <div class="text-[10px] uppercase font-semibold text-purple-300/75">Minimum</div>
-        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">\u2014</div>
+        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">—</div>
         <div class="text-[10px] text-purple-300/50">No data</div>
       </div>
       <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
         <div class="text-[10px] uppercase font-semibold text-purple-300/75">Maximum</div>
-        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">\u2014</div>
+        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">—</div>
         <div class="text-[10px] text-purple-300/50">No data</div>
       </div>
       <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
         <div class="text-[10px] uppercase font-semibold text-purple-300/75">Period Total</div>
-        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">\u2014</div>
+        <div class="text-lg font-bold font-mono text-purple-300/50 tabular-nums my-1">—</div>
         <div class="text-[10px] text-purple-300/50">No data</div>
       </div>
-    `;return}let s={label:"Average",val:"\u2014",sub:""},u={label:"Minimum",val:"\u2014",sub:""},b={label:"Maximum",val:"\u2014",sub:""},l={label:"Current / Total",val:"\u2014",sub:""};if(r==="sleep"){const t=a.map(n=>p(n.sleep_seconds,null)).filter(n=>n!==null),e=a.map(n=>p(n.sleep_score,null)).filter(n=>n!==null);if(t.length>0){const n=t.map(d=>d/3600),c=n.reduce((d,h)=>d+h,0)/n.length,i=Math.min(...n),g=Math.max(...n),o=d=>{const h=Math.round(d*60);return`${Math.floor(h/60)}h ${h%60}m`};s={label:"Avg Duration",val:o(c),sub:`${c.toFixed(1)} hrs/night`},u={label:"Min Sleep",val:o(i),sub:"Shortest night"},b={label:"Max Sleep",val:o(g),sub:"Peak recovery"}}else s={label:"Avg Duration",val:"\u2014",sub:"No data"},u={label:"Min Sleep",val:"\u2014",sub:"No data"},b={label:"Max Sleep",val:"\u2014",sub:"No data"};if(e.length>0){const n=Math.round(e.reduce((c,i)=>c+i,0)/e.length);l={label:"Avg Sleep Score",val:`${n} / 100`,sub:n>=80?"Optimal":"Fair"}}else l={label:"Avg Sleep Score",val:"\u2014",sub:"No data"}}else if(r==="hrv"){const t=a.map(e=>p(e.hrv_last_night_avg??e.hrv_ms,null)).filter(e=>e!==null&&e>0);if(t.length>0){const e=t.reduce((v,w)=>v+w,0)/t.length,n=t.reduce((v,w)=>v+Math.pow(w-e,2),0)/t.length,c=Math.max(3,Math.sqrt(n)),i=Math.round(e),g=Math.min(...t),o=Math.max(...t),d=t[t.length-1],h=[...a].reverse().find(v=>v?.hrv_baseline&&typeof v.hrv_baseline.low=="number"&&typeof v.hrv_baseline.high=="number"),m=h?`Baseline ${h.hrv_baseline.low}\u2013${h.hrv_baseline.high} ms`:`Target ${Math.round(e-c)}\u2013${Math.round(e+c)} ms`;s={label:"Avg HRV (\xB1SD)",val:`${i} \xB1 ${Math.round(c)} ms`,sub:`${t.length}-day mean & 1 SD`},u={label:"Min HRV",val:`${g} ms`,sub:"Lowest night"},b={label:"Max HRV",val:`${o} ms`,sub:"Peak vagal tone"},l={label:"Latest Night",val:`${d} ms`,sub:m}}else s={label:"Avg HRV (\xB1SD)",val:"\u2014",sub:"No HRV data"},u={label:"Min HRV",val:"\u2014",sub:"No HRV data"},b={label:"Max HRV",val:"\u2014",sub:"No HRV data"},l={label:"Latest Night",val:"\u2014",sub:"No HRV data"}}else if(r==="resting_hr"){const t=a.map(e=>p(e.resting_hr??e.resting_heart_rate,null)).filter(e=>e!==null&&e>0);if(t.length>0){const e=t.reduce((h,m)=>h+m,0)/t.length,n=t.reduce((h,m)=>h+Math.pow(m-e,2),0)/t.length,c=Math.max(1.5,Math.sqrt(n)),i=Math.round(e*10)/10,g=Math.min(...t),o=Math.max(...t),d=t[t.length-1];s={label:"Avg RHR (\xB1SD)",val:`${i} \xB1 ${c.toFixed(1)} bpm`,sub:"Mean & 1 SD zone"},u={label:"Lowest RHR",val:`${g} bpm`,sub:"Deep rest floor"},b={label:"Highest RHR",val:`${o} bpm`,sub:"Fatigue / stress peak"},l={label:"Latest Day",val:`${d} bpm`,sub:`Target ${Math.round(e-c)}\u2013${Math.round(e+c)} bpm`}}else s={label:"Avg RHR (\xB1SD)",val:"\u2014",sub:"No RHR data"},u={label:"Lowest RHR",val:"\u2014",sub:"No RHR data"},b={label:"Highest RHR",val:"\u2014",sub:"No RHR data"},l={label:"Latest Day",val:"\u2014",sub:"No RHR data"}}else if(r==="steps"){const t=a.filter(m=>!m.unrecorded&&p(m.steps,null)!==null&&m.steps>0),e=t.length>0?t:a.filter(m=>p(m.steps,null)!==null),n=e.map(m=>m.steps),c=n.reduce((m,v)=>m+v,0),i=n.length>0?Math.round(c/n.length):0,g=n.length>0?Math.min(...n):0,o=n.length>0?Math.max(...n):0,d=n.filter(m=>m>=1e4).length,h=n.length>0?Math.round(d/n.length*100):0;s={label:"Daily Average",val:n.length>0?`${i.toLocaleString()} steps`:"\u2014",sub:`${h}% of goal met (${e.length} recorded days)`},u={label:"Min Day",val:n.length>0?`${g.toLocaleString()} steps`:"\u2014",sub:"Active recovery day"},b={label:"Max Day",val:n.length>0?`${o.toLocaleString()} steps`:"\u2014",sub:"Long hike / excursion"},l={label:"Period Total",val:n.length>0?`${c.toLocaleString()} steps`:"\u2014",sub:`${e.length} days accumulated`}}else if(r==="body_battery"){const t=a.map(h=>p(h.body_battery_high,p(h.body_battery,null))).filter(h=>h!==null),e=a.map(h=>p(h.body_battery_low,p(h.body_battery,null))).filter(h=>h!==null),n=a.map(h=>p(h.body_battery_charged,p(h.charged,null))).filter(h=>h!==null),c=a.map(h=>p(h.body_battery_drained,p(h.drained,null))).filter(h=>h!==null),i=t.length>0?Math.round(t.reduce((h,m)=>h+m,0)/t.length):null,g=e.length>0?Math.round(e.reduce((h,m)=>h+m,0)/e.length):null,o=n.length>0?Math.round(n.reduce((h,m)=>h+m,0)/n.length):null,d=c.length>0?Math.round(c.reduce((h,m)=>h+m,0)/c.length):null;s={label:"Avg Peak Battery",val:i!==null?`${i} pts`:"\u2014",sub:i!==null?`Morning charge (${t.length}d)`:"No data"},u={label:"Avg Low Battery",val:g!==null?`${g} pts`:"\u2014",sub:g!==null?"Bedtime reserve level":"No data"},b={label:"Avg Charged",val:o!==null?`+${o} pts`:"\u2014",sub:o!==null?"Nightly replenishment":"No data"},l={label:"Avg Drained",val:d!==null?`-${d} pts`:"\u2014",sub:d!==null?"Daily expenditure":"No data"}}else if(r==="stress"){const t=a.filter(e=>p(e.stress_level,null)!==null);if(t.length>0){const e=t.map($=>Math.max(0,Math.min(100,p($.stress_level,0)))),n=Math.round(e.reduce(($,_)=>$+_,0)/e.length),c=W(n),i=t.map($=>K($)),g=i.reduce(($,_)=>$+_.restSec+_.lowSec,0),o=i.reduce(($,_)=>$+_.totalSec,0),d=o>0?Math.round(g/o*100):Math.round(i.reduce(($,_)=>$+_.restLowSharePct,0)/i.length),h=t.map($=>Math.max(0,Math.min(100,p($.stress_max,p($.stress_level,0))))),m=Math.max(...h),v=i.reduce(($,_)=>$+_.highSec,0),w=n<=25?"Recovered":n<=55&&d>=50?"Balanced":"Stressed";s={label:"Overall Avg Stress",val:`${n} pts`,sub:`${c.label} zone`},u={label:"Rest / Low Share",val:`${d}%`,sub:"Recovery & low stress time"},b={label:"High Stress Peak",val:`${m} pts`,sub:v>0?`High zone: ${I(v)}`:"Peak recorded load"},l={label:"Autonomic Status",val:w,sub:`${t.length} day${t.length===1?"":"s"} analyzed`}}else s={label:"Overall Avg Stress",val:"\u2014",sub:"No data"},u={label:"Rest / Low Share",val:"\u2014",sub:"No data"},b={label:"High Stress Peak",val:"\u2014",sub:"No data"},l={label:"Autonomic Status",val:"\u2014",sub:"No data"}}else if(r==="intensity_minutes"){const t=a.map(o=>o.intensity_minutes_moderate||0),e=a.map(o=>o.intensity_minutes_vigorous||0),n=t.reduce((o,d)=>o+d,0),c=e.reduce((o,d)=>o+d,0),i=n+c*2,g=Math.round(i/Math.max(1,a.length)*7);s={label:"Total Active",val:`${i} min`,sub:"Moderate + (Vigorous \xD7 2)"},u={label:"Moderate",val:`${n} min`,sub:"Zone 2 / brisk pace"},b={label:"Vigorous",val:`${c} min`,sub:"Zone 4+ high intensity"},l={label:"Weekly Pace",val:`${g} min/wk`,sub:`${Math.round(g/150*100)}% of WHO 150m goal`}}else if(r==="calories"){const t=[],e=[];for(const n of a){const c=p(n.active_calories,null),i=p(n.bmr_calories,null),g=p(n.daily_calories,c!==null&&i!==null?c+i:null);c!==null&&e.push(c),g!==null&&t.push(g)}if(t.length>0){const n=t.reduce((o,d)=>o+d,0),c=Math.round(n/t.length),i=e.length>0?Math.round(e.reduce((o,d)=>o+d,0)/e.length):0,g=Math.max(...t);s={label:"Avg Daily Burn",val:`${c.toLocaleString()} kcal`,sub:"Active + BMR calories"},u={label:"Avg Active Burn",val:`${i.toLocaleString()} kcal`,sub:"Workout expenditure"},b={label:"Max Single Day",val:`${g.toLocaleString()} kcal`,sub:"Peak calorie burn"},l={label:"Period Total",val:`${n.toLocaleString()} kcal`,sub:`${t.length} days burned`}}else s={label:"Avg Daily Burn",val:"\u2014",sub:"No data"},u={label:"Avg Active Burn",val:"\u2014",sub:"No data"},b={label:"Max Single Day",val:"\u2014",sub:"No data"},l={label:"Period Total",val:"\u2014",sub:"No data"}}else if(r==="training_readiness"){const t=a.map(e=>p(e.training_readiness_score,null)).filter(e=>e!==null);if(t.length>0){const e=t[t.length-1],n=Math.round(t.reduce((d,h)=>d+h,0)/t.length),c=Math.max(...t),i=t.filter(d=>d>=80).length,o=[...a].reverse().find(d=>p(d.training_readiness_score,null)!==null)?.training_readiness_level||(e>=80?"Prime":e>=60?"High":"Moderate");s={label:"Latest Readiness",val:`${e} / 100`,sub:`Status: ${o}`},u={label:"Period Average",val:`${n} pts`,sub:`Across ${t.length} days`},b={label:"Peak Readiness",val:`${c} pts`,sub:"Highest recovery day"},l={label:"Prime Days",val:`${i}`,sub:"Score \u2265 80 (Prime)"}}else s={label:"Latest Readiness",val:"\u2014",sub:"No data"},u={label:"Period Average",val:"\u2014",sub:"No data"},b={label:"Peak Readiness",val:"\u2014",sub:"No data"},l={label:"Prime Days",val:"\u2014",sub:"No data"}}else if(r==="vo2max"){const{run:t,cyc:e}=J(a,x.activeRollup),n=t[t.length-1],c=e[e.length-1],i=Math.max(...t),g=(n-t[0]).toFixed(1);s={label:"Running VO2 Max",val:`${n.toFixed(1)}`,sub:"mL/kg/min"},u={label:"Cycling VO2 Max",val:`${c.toFixed(1)}`,sub:"mL/kg/min"},b={label:"Peak Running",val:`${i.toFixed(1)}`,sub:"Period high"},l={label:"Period Trend",val:`${Number(g)>=0?"+":""}${g}`,sub:"Change over window"}}else if(r==="spo2"){const t=a.map(n=>p(n.spo2_avg,null)).filter(n=>n!==null),e=a.map(n=>p(n.spo2_low,null)).filter(n=>n!==null);if(t.length>0){const n=t[t.length-1],c=(t.reduce((o,d)=>o+d,0)/t.length).toFixed(1),i=e.length>0?Math.min(...e).toFixed(1):"\u2014",g=t.filter(o=>o>=95).length;s={label:"Latest SpO2 Avg",val:`${n.toFixed(1)}%`,sub:"Daily blood oxygen"},u={label:"Period Average",val:`${c}%`,sub:`${t.length}-day mean`},b={label:"Lowest Reading",val:i!=="\u2014"?`${i}%`:"\u2014",sub:"Overnight minimum"},l={label:"Normal Days",val:`${g} / ${t.length}`,sub:"SpO2 \u2265 95%"}}else s={label:"Latest SpO2 Avg",val:"\u2014",sub:"No data"},u={label:"Period Average",val:"\u2014",sub:"No data"},b={label:"Lowest Reading",val:"\u2014",sub:"No data"},l={label:"Normal Days",val:"\u2014",sub:"No data"}}else if(r==="respiration"){const t=a.map(o=>p(o.respiration_waking,null)).filter(o=>o!==null),e=a.map(o=>p(o.respiration_sleep,null)).filter(o=>o!==null),n=t.length>0?(t.reduce((o,d)=>o+d,0)/t.length).toFixed(1):null,c=e.length>0?(e.reduce((o,d)=>o+d,0)/e.length).toFixed(1):null,i=t.length>0?t[t.length-1].toFixed(1):null,g=e.length>0?e[e.length-1].toFixed(1):null;s={label:"Latest Waking",val:i?`${i} brpm`:"\u2014",sub:"Daytime breaths/min"},u={label:"Latest Sleep",val:g?`${g} brpm`:"\u2014",sub:"Overnight breaths/min"},b={label:"Avg Waking",val:n?`${n} brpm`:"\u2014",sub:t.length>0?`${t.length}-day mean`:"No data"},l={label:"Avg Sleep",val:c?`${c} brpm`:"\u2014",sub:e.length>0?`${e.length}-day mean`:"No data"}}else if(r==="floors"){const t=a.map(n=>p(n.floors_ascended,null)).filter(n=>n!==null),e=a.map(n=>p(n.floors_descended,null)).filter(n=>n!==null);if(t.length>0||e.length>0){const n=t.reduce((o,d)=>o+d,0),c=e.reduce((o,d)=>o+d,0),i=t.length>0?Math.round(n/t.length):0,g=t.length>0?Math.max(...t):0;s={label:"Total Ascended",val:`${n} floors`,sub:`${t.length}-day total`},u={label:"Daily Avg",val:`${i} floors`,sub:"Average climbed/day"},b={label:"Peak Day",val:`${g} floors`,sub:"Single-day high"},l={label:"Total Descended",val:`${c} floors`,sub:"Downhill / stairs"}}else s={label:"Total Ascended",val:"\u2014",sub:"No data"},u={label:"Daily Avg",val:"\u2014",sub:"No data"},b={label:"Peak Day",val:"\u2014",sub:"No data"},l={label:"Total Descended",val:"\u2014",sub:"No data"}}else if(r==="hydration"){const t=a.map(e=>p(e.hydration_ml,null)).filter(e=>e!==null);if(t.length>0){const e=a[a.length-1]?.hydration_goal_ml||2500,n=Math.round(t.reduce((o,d)=>o+d,0)/t.length),c=(t.reduce((o,d)=>o+d,0)/1e3).toFixed(1),i=t.filter(o=>o>=e).length;s={label:"Latest Intake",val:`${(t[t.length-1]/1e3).toFixed(2)} L`,sub:`Goal: ${(e/1e3).toFixed(1)} L`},u={label:"Daily Average",val:`${(n/1e3).toFixed(2)} L`,sub:`${n} mL/day`},b={label:"Goal Met",val:`${i} / ${t.length}`,sub:"Days \u2265 target"},l={label:"Period Total",val:`${c} L`,sub:`${t.length} days tracked`}}else s={label:"Latest Intake",val:"\u2014",sub:"No data"},u={label:"Daily Average",val:"\u2014",sub:"No data"},b={label:"Goal Met",val:"\u2014",sub:"No data"},l={label:"Period Total",val:"\u2014",sub:"No data"}}else if(r==="weight"){const t=a.filter(e=>p(e.weight_kg,null)!==null);if(t.length>0){const e=t.map(h=>h.weight_kg),n=t[t.length-1],c=e[e.length-1],i=(c-e[0]).toFixed(1),g=p(n.body_fat_pct,null),o=p(n.bmi,null),d=p(n.muscle_mass_kg,null);s={label:"Latest Weight",val:`${c.toFixed(1)} kg`,sub:`${Number(i)>=0?"+":""}${i} kg in period`},u={label:"Body Fat",val:g!==null?`${g.toFixed(1)}%`:"\u2014",sub:g!==null?"Recorded composition":"No data"},b={label:"BMI",val:o!==null?`${o.toFixed(1)}`:"\u2014",sub:o!==null?"Body Mass Index":"No data"},l={label:"Muscle Mass",val:d!==null?`${d.toFixed(1)} kg`:"\u2014",sub:d!==null?"Lean skeletal mass":"No data"}}else s={label:"Latest Weight",val:"\u2014",sub:"No data"},u={label:"Body Fat",val:"\u2014",sub:"No data"},b={label:"BMI",val:"\u2014",sub:"No data"},l={label:"Muscle Mass",val:"\u2014",sub:"No data"}}else if(r==="thresholds"){const t=a.map(v=>p(v.cycling_ftp??v.ftp,null)).filter(v=>v!==null),e=a.map(v=>p(v.vo2max,null)).filter(v=>v!==null),n=a.map(v=>p(v.lthr,null)).filter(v=>v!==null),c=t.length>0?t[t.length-1]:null,i=e.length>0?e[e.length-1]:null,g=n.length>0?n[n.length-1]:null,o=t.length>1?c-t[0]:0,h=[...O(x.activeRollup)].reverse().find(v=>p(v?.weight_kg,null)!==null),m=p(h?.weight_kg??x.activeRollup?.wellness?.current?.weight_kg,null);s={label:"Cycling FTP",val:c!==null?`${c} W`:"\u2014",sub:c!==null?`${o>=0?"+":""}${o} W progression`:"No cycling power data"},u={label:"VO2max",val:i!==null?`${i} ml/kg`:"\u2014",sub:i!==null?"Aerobic engine ceiling":"No VO2max data"},b={label:"Lactate Threshold",val:g!==null?`${g} bpm`:"\u2014",sub:g!==null?"Anaerobic tipping point":"No LTHR data"},l={label:"Power-to-Weight",val:c!==null&&m!==null&&m>0?`${(c/m).toFixed(2)} W/kg`:"\u2014",sub:c!==null&&m!==null&&m>0?`Based on ${m.toFixed(1)} kg weight`:"Sync weight & cycling FTP"}}y.innerHTML=`
+    `;
+    return;
+  }
+
+  let kpi1 = { label: 'Average', val: '—', sub: '' };
+  let kpi2 = { label: 'Minimum', val: '—', sub: '' };
+  let kpi3 = { label: 'Maximum', val: '—', sub: '' };
+  let kpi4 = { label: 'Current / Total', val: '—', sub: '' };
+
+  if (metric === 'sleep') {
+    const validSleep = records.map(r => toFiniteNumber(r.sleep_seconds, null)).filter(v => v !== null);
+    const validScores = records.map(r => toFiniteNumber(r.sleep_score, null)).filter(v => v !== null);
+    if (validSleep.length > 0) {
+      const hours = validSleep.map(s => s / 3600);
+      const avgH = hours.reduce((s, h) => s + h, 0) / hours.length;
+      const minH = Math.min(...hours);
+      const maxH = Math.max(...hours);
+      const fmtHoursMins = (hrs) => {
+        const totalMins = Math.round(hrs * 60);
+        return `${Math.floor(totalMins / 60)}h ${totalMins % 60}m`;
+      };
+      kpi1 = { label: 'Avg Duration', val: fmtHoursMins(avgH), sub: `${avgH.toFixed(1)} hrs/night` };
+      kpi2 = { label: 'Min Sleep', val: fmtHoursMins(minH), sub: 'Shortest night' };
+      kpi3 = { label: 'Max Sleep', val: fmtHoursMins(maxH), sub: 'Peak recovery' };
+    } else {
+      kpi1 = { label: 'Avg Duration', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Min Sleep', val: '—', sub: 'No data' };
+      kpi3 = { label: 'Max Sleep', val: '—', sub: 'No data' };
+    }
+    if (validScores.length > 0) {
+      const avgScore = Math.round(validScores.reduce((s, v) => s + v, 0) / validScores.length);
+      kpi4 = { label: 'Avg Sleep Score', val: `${avgScore} / 100`, sub: avgScore >= 80 ? 'Optimal' : 'Fair' };
+    } else {
+      kpi4 = { label: 'Avg Sleep Score', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'hrv') {
+    const vals = records.map(r => toFiniteNumber(r.hrv_last_night_avg ?? r.hrv_ms, null)).filter(v => v !== null && v > 0);
+    if (vals.length > 0) {
+      const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
+      const variance = vals.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / vals.length;
+      const sd = Math.max(3, Math.sqrt(variance));
+      const avg = Math.round(mean);
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const latest = vals[vals.length - 1];
+      const latestRecWithBaseline = [...records].reverse().find(r => r?.hrv_baseline && typeof r.hrv_baseline.low === 'number' && typeof r.hrv_baseline.high === 'number');
+      const targetSub = latestRecWithBaseline
+        ? `Baseline ${latestRecWithBaseline.hrv_baseline.low}–${latestRecWithBaseline.hrv_baseline.high} ms`
+        : `Target ${Math.round(mean - sd)}–${Math.round(mean + sd)} ms`;
+
+      kpi1 = { label: 'Avg HRV (±SD)', val: `${avg} ± ${Math.round(sd)} ms`, sub: `${vals.length}-day mean & 1 SD` };
+      kpi2 = { label: 'Min HRV', val: `${min} ms`, sub: 'Lowest night' };
+      kpi3 = { label: 'Max HRV', val: `${max} ms`, sub: 'Peak vagal tone' };
+      kpi4 = { label: 'Latest Night', val: `${latest} ms`, sub: targetSub };
+    } else {
+      kpi1 = { label: 'Avg HRV (±SD)', val: '—', sub: 'No HRV data' };
+      kpi2 = { label: 'Min HRV', val: '—', sub: 'No HRV data' };
+      kpi3 = { label: 'Max HRV', val: '—', sub: 'No HRV data' };
+      kpi4 = { label: 'Latest Night', val: '—', sub: 'No HRV data' };
+    }
+  } else if (metric === 'resting_hr') {
+    const vals = records.map(r => toFiniteNumber(r.resting_hr ?? r.resting_heart_rate, null)).filter(v => v !== null && v > 0);
+    if (vals.length > 0) {
+      const mean = vals.reduce((s, v) => s + v, 0) / vals.length;
+      const variance = vals.reduce((s, v) => s + Math.pow(v - mean, 2), 0) / vals.length;
+      const sd = Math.max(1.5, Math.sqrt(variance));
+      const avg = Math.round(mean * 10) / 10;
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const latest = vals[vals.length - 1];
+
+      kpi1 = { label: 'Avg RHR (±SD)', val: `${avg} ± ${sd.toFixed(1)} bpm`, sub: 'Mean & 1 SD zone' };
+      kpi2 = { label: 'Lowest RHR', val: `${min} bpm`, sub: 'Deep rest floor' };
+      kpi3 = { label: 'Highest RHR', val: `${max} bpm`, sub: 'Fatigue / stress peak' };
+      kpi4 = { label: 'Latest Day', val: `${latest} bpm`, sub: `Target ${Math.round(mean - sd)}–${Math.round(mean + sd)} bpm` };
+    } else {
+      kpi1 = { label: 'Avg RHR (±SD)', val: '—', sub: 'No RHR data' };
+      kpi2 = { label: 'Lowest RHR', val: '—', sub: 'No RHR data' };
+      kpi3 = { label: 'Highest RHR', val: '—', sub: 'No RHR data' };
+      kpi4 = { label: 'Latest Day', val: '—', sub: 'No RHR data' };
+    }
+  } else if (metric === 'steps') {
+    const recordedRecs = records.filter(r => !r.unrecorded && toFiniteNumber(r.steps, null) !== null && r.steps > 0);
+    const effectiveRecs = recordedRecs.length > 0 ? recordedRecs : records.filter(r => toFiniteNumber(r.steps, null) !== null);
+    const vals = effectiveRecs.map(r => r.steps);
+    const sum = vals.reduce((s, v) => s + v, 0);
+    const avg = vals.length > 0 ? Math.round(sum / vals.length) : 0;
+    const min = vals.length > 0 ? Math.min(...vals) : 0;
+    const max = vals.length > 0 ? Math.max(...vals) : 0;
+    const daysMet = vals.filter(v => v >= 10000).length;
+    const pctMet = vals.length > 0 ? Math.round((daysMet / vals.length) * 100) : 0;
+
+    kpi1 = { label: 'Daily Average', val: vals.length > 0 ? `${avg.toLocaleString()} steps` : '—', sub: `${pctMet}% of goal met (${effectiveRecs.length} recorded days)` };
+    kpi2 = { label: 'Min Day', val: vals.length > 0 ? `${min.toLocaleString()} steps` : '—', sub: 'Active recovery day' };
+    kpi3 = { label: 'Max Day', val: vals.length > 0 ? `${max.toLocaleString()} steps` : '—', sub: 'Long hike / excursion' };
+    kpi4 = { label: 'Period Total', val: vals.length > 0 ? `${sum.toLocaleString()} steps` : '—', sub: `${effectiveRecs.length} days accumulated` };
+  } else if (metric === 'body_battery') {
+    const highs = records.map(r => toFiniteNumber(r.body_battery_high, toFiniteNumber(r.body_battery, null))).filter(v => v !== null);
+    const lows = records.map(r => toFiniteNumber(r.body_battery_low, toFiniteNumber(r.body_battery, null))).filter(v => v !== null);
+    const charged = records.map(r => toFiniteNumber(r.body_battery_charged, toFiniteNumber(r.charged, null))).filter(v => v !== null);
+    const drained = records.map(r => toFiniteNumber(r.body_battery_drained, toFiniteNumber(r.drained, null))).filter(v => v !== null);
+
+    const avgHigh = highs.length > 0 ? Math.round(highs.reduce((s, v) => s + v, 0) / highs.length) : null;
+    const avgLow = lows.length > 0 ? Math.round(lows.reduce((s, v) => s + v, 0) / lows.length) : null;
+    const avgChg = charged.length > 0 ? Math.round(charged.reduce((s, v) => s + v, 0) / charged.length) : null;
+    const avgDrn = drained.length > 0 ? Math.round(drained.reduce((s, v) => s + v, 0) / drained.length) : null;
+
+    kpi1 = { label: 'Avg Peak Battery', val: avgHigh !== null ? `${avgHigh} pts` : '—', sub: avgHigh !== null ? `Morning charge (${highs.length}d)` : 'No data' };
+    kpi2 = { label: 'Avg Low Battery', val: avgLow !== null ? `${avgLow} pts` : '—', sub: avgLow !== null ? 'Bedtime reserve level' : 'No data' };
+    kpi3 = { label: 'Avg Charged', val: avgChg !== null ? `+${avgChg} pts` : '—', sub: avgChg !== null ? 'Nightly replenishment' : 'No data' };
+    kpi4 = { label: 'Avg Drained', val: avgDrn !== null ? `-${avgDrn} pts` : '—', sub: avgDrn !== null ? 'Daily expenditure' : 'No data' };
+  } else if (metric === 'stress') {
+    const validRecs = records.filter(r => toFiniteNumber(r.stress_level, null) !== null);
+    if (validRecs.length > 0) {
+      const vals = validRecs.map(r => Math.max(0, Math.min(100, toFiniteNumber(r.stress_level, 0))));
+      const avg = Math.round(vals.reduce((s, v) => s + v, 0) / vals.length);
+      const avgMeta = getStressZoneMeta(avg);
+
+      const zoneDurs = validRecs.map(r => getStressZoneDurations(r));
+      const sumRestLow = zoneDurs.reduce((s, d) => s + d.restSec + d.lowSec, 0);
+      const sumTotal = zoneDurs.reduce((s, d) => s + d.totalSec, 0);
+      const restLowShare = sumTotal > 0
+        ? Math.round((sumRestLow / sumTotal) * 100)
+        : Math.round(zoneDurs.reduce((s, d) => s + d.restLowSharePct, 0) / zoneDurs.length);
+
+      const peaks = validRecs.map(r => Math.max(0, Math.min(100, toFiniteNumber(r.stress_max, toFiniteNumber(r.stress_level, 0)))));
+      const maxPeak = Math.max(...peaks);
+      const totalHighSec = zoneDurs.reduce((s, d) => s + d.highSec, 0);
+
+      const autonomicStatus = avg <= 25 ? 'Recovered' : (avg <= 55 && restLowShare >= 50 ? 'Balanced' : 'Stressed');
+
+      kpi1 = { label: 'Overall Avg Stress', val: `${avg} pts`, sub: `${avgMeta.label} zone` };
+      kpi2 = { label: 'Rest / Low Share', val: `${restLowShare}%`, sub: 'Recovery & low stress time' };
+      kpi3 = { label: 'High Stress Peak', val: `${maxPeak} pts`, sub: totalHighSec > 0 ? `High zone: ${formatStressDuration(totalHighSec)}` : 'Peak recorded load' };
+      kpi4 = { label: 'Autonomic Status', val: autonomicStatus, sub: `${validRecs.length} day${validRecs.length === 1 ? '' : 's'} analyzed` };
+    } else {
+      kpi1 = { label: 'Overall Avg Stress', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Rest / Low Share', val: '—', sub: 'No data' };
+      kpi3 = { label: 'High Stress Peak', val: '—', sub: 'No data' };
+      kpi4 = { label: 'Autonomic Status', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'intensity_minutes') {
+    const mod = records.map(r => r.intensity_minutes_moderate || 0);
+    const vig = records.map(r => r.intensity_minutes_vigorous || 0);
+    const totalMod = mod.reduce((s, v) => s + v, 0);
+    const totalVig = vig.reduce((s, v) => s + v, 0);
+    const totalWeighted = totalMod + totalVig * 2;
+    const weeklyRate = Math.round((totalWeighted / Math.max(1, records.length)) * 7);
+
+    kpi1 = { label: 'Total Active', val: `${totalWeighted} min`, sub: 'Moderate + (Vigorous × 2)' };
+    kpi2 = { label: 'Moderate', val: `${totalMod} min`, sub: 'Zone 2 / brisk pace' };
+    kpi3 = { label: 'Vigorous', val: `${totalVig} min`, sub: 'Zone 4+ high intensity' };
+    kpi4 = { label: 'Weekly Pace', val: `${weeklyRate} min/wk`, sub: `${Math.round((weeklyRate / 150) * 100)}% of WHO 150m goal` };
+  } else if (metric === 'calories') {
+    const validTotals = [];
+    const validActive = [];
+    for (const r of records) {
+      const act = toFiniteNumber(r.active_calories, null);
+      const bmr = toFiniteNumber(r.bmr_calories, null);
+      const tot = toFiniteNumber(r.daily_calories, (act !== null && bmr !== null) ? (act + bmr) : null);
+      if (act !== null) validActive.push(act);
+      if (tot !== null) validTotals.push(tot);
+    }
+    if (validTotals.length > 0) {
+      const sumTotal = validTotals.reduce((s, v) => s + v, 0);
+      const avgTotal = Math.round(sumTotal / validTotals.length);
+      const avgActive = validActive.length > 0 ? Math.round(validActive.reduce((s, v) => s + v, 0) / validActive.length) : 0;
+      const maxBurn = Math.max(...validTotals);
+      kpi1 = { label: 'Avg Daily Burn', val: `${avgTotal.toLocaleString()} kcal`, sub: 'Active + BMR calories' };
+      kpi2 = { label: 'Avg Active Burn', val: `${avgActive.toLocaleString()} kcal`, sub: 'Workout expenditure' };
+      kpi3 = { label: 'Max Single Day', val: `${maxBurn.toLocaleString()} kcal`, sub: 'Peak calorie burn' };
+      kpi4 = { label: 'Period Total', val: `${sumTotal.toLocaleString()} kcal`, sub: `${validTotals.length} days burned` };
+    } else {
+      kpi1 = { label: 'Avg Daily Burn', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Avg Active Burn', val: '—', sub: 'No data' };
+      kpi3 = { label: 'Max Single Day', val: '—', sub: 'No data' };
+      kpi4 = { label: 'Period Total', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'training_readiness') {
+    const scores = records.map(r => toFiniteNumber(r.training_readiness_score, null)).filter(v => v !== null);
+    if (scores.length > 0) {
+      const latestScore = scores[scores.length - 1];
+      const avgScore = Math.round(scores.reduce((s, v) => s + v, 0) / scores.length);
+      const maxScore = Math.max(...scores);
+      const primeDays = scores.filter(v => v >= 80).length;
+      const latestRec = [...records].reverse().find(r => toFiniteNumber(r.training_readiness_score, null) !== null);
+      const latestLevel = latestRec?.training_readiness_level || (latestScore >= 80 ? 'Prime' : latestScore >= 60 ? 'High' : 'Moderate');
+
+      kpi1 = { label: 'Latest Readiness', val: `${latestScore} / 100`, sub: `Status: ${latestLevel}` };
+      kpi2 = { label: 'Period Average', val: `${avgScore} pts`, sub: `Across ${scores.length} days` };
+      kpi3 = { label: 'Peak Readiness', val: `${maxScore} pts`, sub: 'Highest recovery day' };
+      kpi4 = { label: 'Prime Days', val: `${primeDays}`, sub: 'Score ≥ 80 (Prime)' };
+    } else {
+      kpi1 = { label: 'Latest Readiness', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Period Average', val: '—', sub: 'No data' };
+      kpi3 = { label: 'Peak Readiness', val: '—', sub: 'No data' };
+      kpi4 = { label: 'Prime Days', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'vo2max') {
+    const { run, cyc } = resolveVo2MaxSeries(records, state.activeRollup);
+    const latestRun = run[run.length - 1];
+    const latestCyc = cyc[cyc.length - 1];
+    const peakRun = Math.max(...run);
+    const deltaRun = (latestRun - run[0]).toFixed(1);
+
+    kpi1 = { label: 'Running VO2 Max', val: `${latestRun.toFixed(1)}`, sub: 'mL/kg/min' };
+    kpi2 = { label: 'Cycling VO2 Max', val: `${latestCyc.toFixed(1)}`, sub: 'mL/kg/min' };
+    kpi3 = { label: 'Peak Running', val: `${peakRun.toFixed(1)}`, sub: 'Period high' };
+    kpi4 = { label: 'Period Trend', val: `${Number(deltaRun) >= 0 ? '+' : ''}${deltaRun}`, sub: 'Change over window' };
+  } else if (metric === 'spo2') {
+    const avgArr = records.map(r => toFiniteNumber(r.spo2_avg, null)).filter(v => v !== null);
+    const lowArr = records.map(r => toFiniteNumber(r.spo2_low, null)).filter(v => v !== null);
+    if (avgArr.length > 0) {
+      const latestAvg = avgArr[avgArr.length - 1];
+      const periodAvg = (avgArr.reduce((s, v) => s + v, 0) / avgArr.length).toFixed(1);
+      const minLow = lowArr.length > 0 ? Math.min(...lowArr).toFixed(1) : '—';
+      const healthyDays = avgArr.filter(v => v >= 95).length;
+
+      kpi1 = { label: 'Latest SpO2 Avg', val: `${latestAvg.toFixed(1)}%`, sub: 'Daily blood oxygen' };
+      kpi2 = { label: 'Period Average', val: `${periodAvg}%`, sub: `${avgArr.length}-day mean` };
+      kpi3 = { label: 'Lowest Reading', val: minLow !== '—' ? `${minLow}%` : '—', sub: 'Overnight minimum' };
+      kpi4 = { label: 'Normal Days', val: `${healthyDays} / ${avgArr.length}`, sub: 'SpO2 ≥ 95%' };
+    } else {
+      kpi1 = { label: 'Latest SpO2 Avg', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Period Average', val: '—', sub: 'No data' };
+      kpi3 = { label: 'Lowest Reading', val: '—', sub: 'No data' };
+      kpi4 = { label: 'Normal Days', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'respiration') {
+    const wake = records.map(r => toFiniteNumber(r.respiration_waking, null)).filter(v => v !== null);
+    const sleep = records.map(r => toFiniteNumber(r.respiration_sleep, null)).filter(v => v !== null);
+    const avgWake = wake.length > 0 ? (wake.reduce((s, v) => s + v, 0) / wake.length).toFixed(1) : null;
+    const avgSleep = sleep.length > 0 ? (sleep.reduce((s, v) => s + v, 0) / sleep.length).toFixed(1) : null;
+    const latestWake = wake.length > 0 ? wake[wake.length - 1].toFixed(1) : null;
+    const latestSleep = sleep.length > 0 ? sleep[sleep.length - 1].toFixed(1) : null;
+
+    kpi1 = { label: 'Latest Waking', val: latestWake ? `${latestWake} brpm` : '—', sub: 'Daytime breaths/min' };
+    kpi2 = { label: 'Latest Sleep', val: latestSleep ? `${latestSleep} brpm` : '—', sub: 'Overnight breaths/min' };
+    kpi3 = { label: 'Avg Waking', val: avgWake ? `${avgWake} brpm` : '—', sub: wake.length > 0 ? `${wake.length}-day mean` : 'No data' };
+    kpi4 = { label: 'Avg Sleep', val: avgSleep ? `${avgSleep} brpm` : '—', sub: sleep.length > 0 ? `${sleep.length}-day mean` : 'No data' };
+  } else if (metric === 'floors') {
+    const asc = records.map(r => toFiniteNumber(r.floors_ascended, null)).filter(v => v !== null);
+    const desc = records.map(r => toFiniteNumber(r.floors_descended, null)).filter(v => v !== null);
+    if (asc.length > 0 || desc.length > 0) {
+      const totalAsc = asc.reduce((s, v) => s + v, 0);
+      const totalDesc = desc.reduce((s, v) => s + v, 0);
+      const avgAsc = asc.length > 0 ? Math.round(totalAsc / asc.length) : 0;
+      const maxAsc = asc.length > 0 ? Math.max(...asc) : 0;
+
+      kpi1 = { label: 'Total Ascended', val: `${totalAsc} floors`, sub: `${asc.length}-day total` };
+      kpi2 = { label: 'Daily Avg', val: `${avgAsc} floors`, sub: 'Average climbed/day' };
+      kpi3 = { label: 'Peak Day', val: `${maxAsc} floors`, sub: 'Single-day high' };
+      kpi4 = { label: 'Total Descended', val: `${totalDesc} floors`, sub: 'Downhill / stairs' };
+    } else {
+      kpi1 = { label: 'Total Ascended', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Daily Avg', val: '—', sub: 'No data' };
+      kpi3 = { label: 'Peak Day', val: '—', sub: 'No data' };
+      kpi4 = { label: 'Total Descended', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'hydration') {
+    const ml = records.map(r => toFiniteNumber(r.hydration_ml, null)).filter(v => v !== null);
+    if (ml.length > 0) {
+      const goal = records[records.length - 1]?.hydration_goal_ml || 2500;
+      const avgMl = Math.round(ml.reduce((s, v) => s + v, 0) / ml.length);
+      const totalL = (ml.reduce((s, v) => s + v, 0) / 1000).toFixed(1);
+      const goalMet = ml.filter(v => v >= goal).length;
+      const latestL = (ml[ml.length - 1] / 1000).toFixed(2);
+
+      kpi1 = { label: 'Latest Intake', val: `${latestL} L`, sub: `Goal: ${(goal / 1000).toFixed(1)} L` };
+      kpi2 = { label: 'Daily Average', val: `${(avgMl / 1000).toFixed(2)} L`, sub: `${avgMl} mL/day` };
+      kpi3 = { label: 'Goal Met', val: `${goalMet} / ${ml.length}`, sub: 'Days ≥ target' };
+      kpi4 = { label: 'Period Total', val: `${totalL} L`, sub: `${ml.length} days tracked` };
+    } else {
+      kpi1 = { label: 'Latest Intake', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Daily Average', val: '—', sub: 'No data' };
+      kpi3 = { label: 'Goal Met', val: '—', sub: 'No data' };
+      kpi4 = { label: 'Period Total', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'weight') {
+    const validWt = records.filter(r => toFiniteNumber(r.weight_kg, null) !== null);
+    if (validWt.length > 0) {
+      const wt = validWt.map(r => r.weight_kg);
+      const latestRec = validWt[validWt.length - 1];
+      const latestWt = wt[wt.length - 1];
+      const deltaWt = (latestWt - wt[0]).toFixed(1);
+      const latestBf = toFiniteNumber(latestRec.body_fat_pct, null);
+      const latestBmi = toFiniteNumber(latestRec.bmi, null);
+      const latestMuscle = toFiniteNumber(latestRec.muscle_mass_kg, null);
+
+      kpi1 = { label: 'Latest Weight', val: `${latestWt.toFixed(1)} kg`, sub: `${Number(deltaWt) >= 0 ? '+' : ''}${deltaWt} kg in period` };
+      kpi2 = { label: 'Body Fat', val: latestBf !== null ? `${latestBf.toFixed(1)}%` : '—', sub: latestBf !== null ? 'Recorded composition' : 'No data' };
+      kpi3 = { label: 'BMI', val: latestBmi !== null ? `${latestBmi.toFixed(1)}` : '—', sub: latestBmi !== null ? 'Body Mass Index' : 'No data' };
+      kpi4 = { label: 'Muscle Mass', val: latestMuscle !== null ? `${latestMuscle.toFixed(1)} kg` : '—', sub: latestMuscle !== null ? 'Lean skeletal mass' : 'No data' };
+    } else {
+      kpi1 = { label: 'Latest Weight', val: '—', sub: 'No data' };
+      kpi2 = { label: 'Body Fat', val: '—', sub: 'No data' };
+      kpi3 = { label: 'BMI', val: '—', sub: 'No data' };
+      kpi4 = { label: 'Muscle Mass', val: '—', sub: 'No data' };
+    }
+  } else if (metric === 'thresholds') {
+    const ftpVals = records.map(r => toFiniteNumber(r.cycling_ftp ?? r.ftp, null)).filter(v => v !== null);
+    const vo2RunVals = records.map(r => toFiniteNumber(r.vo2max_running, null)).filter(v => v !== null);
+    const vo2CycVals = records.map(r => toFiniteNumber(r.vo2max_cycling, null)).filter(v => v !== null);
+    const vo2Vals = records.map(r => toFiniteNumber(r.vo2max ?? r.vo2max_running ?? r.vo2max_cycling, null)).filter(v => v !== null);
+    const lthrVals = records.map(r => toFiniteNumber(r.lthr, null)).filter(v => v !== null);
+
+    const latestFtp = ftpVals.length > 0 ? ftpVals[ftpVals.length - 1] : null;
+    const latestVo2Run = vo2RunVals.length > 0 ? vo2RunVals[vo2RunVals.length - 1] : null;
+    const latestVo2Cyc = vo2CycVals.length > 0 ? vo2CycVals[vo2CycVals.length - 1] : null;
+    const latestVo2 = latestVo2Run ?? latestVo2Cyc ?? (vo2Vals.length > 0 ? vo2Vals[vo2Vals.length - 1] : null);
+    const latestLthr = lthrVals.length > 0 ? lthrVals[lthrVals.length - 1] : null;
+    const ftpDelta = ftpVals.length > 1 ? latestFtp - ftpVals[0] : 0;
+
+    const allDaily = getSortedDailyRecords(state.activeRollup);
+    const latestWeightRec = [...allDaily].reverse().find(d => toFiniteNumber(d?.weight_kg, null) !== null);
+    const realWeight = toFiniteNumber(latestWeightRec?.weight_kg ?? state.activeRollup?.wellness?.current?.weight_kg, null);
+
+    let vo2Sub = 'No VO2max data';
+    if (latestVo2Run !== null && latestVo2Cyc !== null) {
+      vo2Sub = `Run ${latestVo2Run.toFixed(1)} • Cycle ${latestVo2Cyc.toFixed(1)}`;
+    } else if (latestVo2Run !== null) {
+      vo2Sub = 'Running VO2max';
+    } else if (latestVo2Cyc !== null) {
+      vo2Sub = 'Cycling VO2max';
+    } else if (latestVo2 !== null) {
+      vo2Sub = 'Aerobic engine ceiling';
+    }
+
+    kpi1 = { label: 'Cycling FTP', val: latestFtp !== null ? `${latestFtp} W` : '—', sub: latestFtp !== null ? `${ftpDelta >= 0 ? '+' : ''}${ftpDelta} W progression` : 'No cycling power data' };
+    kpi2 = { label: 'VO2max', val: latestVo2 !== null ? `${latestVo2} ml/kg` : '—', sub: vo2Sub };
+    kpi3 = { label: 'Lactate Threshold', val: latestLthr !== null ? `${latestLthr} bpm` : '—', sub: latestLthr !== null ? '90d rolling 20m HR × 0.95' : 'No LTHR data' };
+    kpi4 = {
+      label: 'Power-to-Weight',
+      val: (latestFtp !== null && realWeight !== null && realWeight > 0) ? `${(latestFtp / realWeight).toFixed(2)} W/kg` : '—',
+      sub: (latestFtp !== null && realWeight !== null && realWeight > 0) ? `Based on ${realWeight.toFixed(1)} kg weight` : 'Sync weight & cycling FTP'
+    };
+  }
+
+  grid.innerHTML = `
     <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
-      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${s.label}</div>
-      <div class="text-base sm:text-lg font-bold font-mono text-purple-50 tabular-nums my-1">${s.val}</div>
-      <div class="text-[10px] text-purple-300/60 font-mono">${s.sub}</div>
+      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${kpi1.label}</div>
+      <div class="text-base sm:text-lg font-bold font-mono text-purple-50 tabular-nums my-1">${kpi1.val}</div>
+      <div class="text-[10px] text-purple-300/60 font-mono">${kpi1.sub}</div>
     </div>
     <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
-      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${u.label}</div>
-      <div class="text-base sm:text-lg font-bold font-mono text-purple-50 tabular-nums my-1">${u.val}</div>
-      <div class="text-[10px] text-purple-300/60 font-mono">${u.sub}</div>
+      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${kpi2.label}</div>
+      <div class="text-base sm:text-lg font-bold font-mono text-purple-50 tabular-nums my-1">${kpi2.val}</div>
+      <div class="text-[10px] text-purple-300/60 font-mono">${kpi2.sub}</div>
     </div>
     <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
-      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${b.label}</div>
-      <div class="text-base sm:text-lg font-bold font-mono text-purple-50 tabular-nums my-1">${b.val}</div>
-      <div class="text-[10px] text-purple-300/60 font-mono">${b.sub}</div>
+      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${kpi3.label}</div>
+      <div class="text-base sm:text-lg font-bold font-mono text-purple-50 tabular-nums my-1">${kpi3.val}</div>
+      <div class="text-[10px] text-purple-300/60 font-mono">${kpi3.sub}</div>
     </div>
     <div class="bg-[#1b132e] border border-[#2d2147] rounded-xl p-3 flex flex-col justify-between">
-      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${l.label}</div>
-      <div class="text-base sm:text-lg font-bold font-mono text-emerald-400 tabular-nums my-1">${l.val}</div>
-      <div class="text-[10px] text-purple-300/60 font-mono">${l.sub}</div>
+      <div class="text-[10px] uppercase font-semibold text-purple-300/75">${kpi4.label}</div>
+      <div class="text-base sm:text-lg font-bold font-mono text-emerald-400 tabular-nums my-1">${kpi4.val}</div>
+      <div class="text-[10px] text-purple-300/60 font-mono">${kpi4.sub}</div>
     </div>
-  `}function at(r,a,f=3,y=14){const s=O(x.activeRollup),u=s.length>=r.length?s:r,b=new Map;u.forEach((d,h)=>{d?.date&&b.set(d.date,h)});const l=r.map(a).filter(d=>typeof d=="number"&&!isNaN(d)),t=l.length>0,e=t?l.reduce((d,h)=>d+h,0)/l.length:null,n=t?l.reduce((d,h)=>d+Math.pow(h-e,2),0)/l.length:0,c=t?Math.max(f,Math.sqrt(n)):0,i=[],g=[],o=[];return r.forEach((d,h)=>{const m=d?.date&&b.has(d.date)?b.get(d.date):-1;let v=[];if(m>=0){const w=Math.max(0,m-y+1);v=u.slice(w,m+1).map(a).filter($=>typeof $=="number"&&!isNaN($))}else{const w=Math.max(0,h-y+1);v=r.slice(w,h+1).map(a).filter($=>typeof $=="number"&&!isNaN($))}if(v.length<3)e===null?(o.push(null),i.push(null),g.push(null)):(o.push(e),i.push(e-c),g.push(e+c));else{const w=v.reduce((S,M)=>S+M,0)/v.length,$=v.reduce((S,M)=>S+Math.pow(M-w,2),0)/v.length,_=Math.max(f,Math.sqrt($));o.push(w),i.push(w-_),g.push(w+_)}}),{yMinSeries:i,yMaxSeries:g,meanSeries:o,periodMean:e??0,periodSd:c}}function J(r,a){if(!Array.isArray(r)||r.length===0)return{run:[],cyc:[],resolvedRecords:[]};const f=new Map,y=a?.physiological?.threshold_trends;if(Array.isArray(y))for(const o of y)o?.date&&typeof o.vo2max=="number"&&!isNaN(o.vo2max)&&f.set(o.date,o.vo2max);const s=new Map,u=a?.training_load?.daily;if(Array.isArray(u))for(const o of u)o?.date&&typeof o.ctl=="number"&&!isNaN(o.ctl)&&s.set(o.date,o.ctl);const b=(o,d)=>{const h=o.length,m=new Array(h).fill(null),v=[];for(let k=0;k<h;k++)typeof o[k]=="number"&&!isNaN(o[k])&&(v.push(k),m[k]=o[k]);if(v.length===0){if(typeof d!="number"||isNaN(d)||d<=0)return m;const k=d,L=s.get(r[0]?.date);for(let R=0;R<h;R++){const E=s.get(r[R]?.date),z=typeof E=="number"&&typeof L=="number"?(E-L)*.08:0;m[R]=Math.round(Math.min(90,Math.max(20,k+z))*10)/10}return m}const w=v[0],$=m[w],_=s.get(r[w]?.date);for(let k=0;k<w;k++){const L=s.get(r[k]?.date),R=typeof L=="number"&&typeof _=="number"?(L-_)*.08:0;m[k]=Math.round(Math.min(90,Math.max(20,$+R))*10)/10}for(let k=0;k<v.length-1;k++){const L=v[k],R=v[k+1],E=m[L],z=m[R],F=R-L;for(let B=L+1;B<R;B++){const G=(B-L)/F;m[B]=Math.round((E+(z-E)*G)*10)/10}}const S=v[v.length-1],M=m[S],D=s.get(r[S]?.date);for(let k=S+1;k<h;k++){const L=s.get(r[k]?.date),R=typeof L=="number"&&typeof D=="number"?(L-D)*.08:0;m[k]=Math.round(Math.min(90,Math.max(20,M+R))*10)/10}return m.map(k=>Math.round(k*10)/10)},l=r.map(o=>typeof o.vo2max_running=="number"&&!isNaN(o.vo2max_running)?o.vo2max_running:o?.date&&f.has(o.date)?f.get(o.date):null),t=a?.athlete?.vo2max,e=b(l,t),n=r.map(o=>typeof o.vo2max_cycling=="number"&&!isNaN(o.vo2max_cycling)?o.vo2max_cycling:null),i=n.some(o=>o!==null)?b(n,typeof t=="number"?t-2:null):e.map(o=>o===null?null:Math.round(Math.max(20,o-2)*10)/10),g=r.map((o,d)=>({...o,vo2max_running:e[d],vo2max_cycling:i[d]}));return{run:e,cyc:i,resolvedRecords:g}}function gt(r,a,f){const{run:y,cyc:s}=J(a,f),u=[...y,...s].filter(t=>typeof t=="number"&&!isNaN(t)),b=u.length?Math.min(...u):45,l=u.length?Math.max(...u):60;return{type:"line",data:{labels:r,datasets:[{label:"Running VO2 Max",data:y,borderColor:"#a78bfa",tension:.25},{label:"Cycling VO2 Max",data:s,borderColor:"#38bdf8",tension:.25}]},options:{scales:{y:{min:Math.max(20,Math.floor(b-2)),max:Math.ceil(l+2)}}}}}function bt(r,a,f,y){const s=document.getElementById("metric-trend-chart"),u=document.getElementById("trend-chart-empty");if(!s)return;if(x.chartInstance){try{x.chartInstance.destroy()}catch{}x.chartInstance=null}if(!a||a.length===0){u&&u.classList.remove("hidden");const t=s.getContext("2d"),e=typeof s.width=="number"&&!isNaN(s.width)?s.width:s.clientWidth||600,n=typeof s.height=="number"&&!isNaN(s.height)?s.height:s.clientHeight||300;t&&t.clearRect(0,0,e,n);return}u&&u.classList.add("hidden");const b=a.map(t=>t.date||"Day");let l=null;if(r==="sleep"){const t=a.map(g=>g.sleep_deep_seconds!=null?Math.round(g.sleep_deep_seconds/3600*10)/10:null),e=a.map(g=>g.sleep_light_seconds!=null?Math.round(g.sleep_light_seconds/3600*10)/10:null),n=a.map(g=>g.sleep_rem_seconds!=null?Math.round(g.sleep_rem_seconds/3600*10)/10:null),c=a.map(g=>g.sleep_awake_seconds!=null?Math.round(g.sleep_awake_seconds/3600*10)/10:null),i=a.map(g=>p(g.sleep_score,null)!==null?Math.round(g.sleep_score/10*10)/10:null);l={type:"bar",data:{labels:b,datasets:[{label:"Deep (h)",data:t,backgroundColor:"#6366f1"},{label:"Light (h)",data:e,backgroundColor:"#38bdf8"},{label:"REM (h)",data:n,backgroundColor:"#a855f7"},{label:"Awake (h)",data:c,backgroundColor:"#f43f5e"},{label:"Score (/10)",data:i,type:"line",borderColor:"#fbbf24",borderWidth:2}]},options:{scales:{x:{stacked:!0},y:{stacked:!0,min:0,max:12}},annotations:[{type:"line",y:8,color:"rgba(52, 211, 153, 0.6)",borderDash:[4,4],label:"8h Target"}]}}}else if(r==="hrv"){const t=a.map(M=>{const D=p(M.hrv_last_night_avg??M.hrv_ms,null);return D!==null&&D>0?D:null}),e=a.map(M=>{const D=p(M.hrv_weekly_avg??M.hrv_7d_avg,null);return D!==null&&D>0?D:null}),n=a.some(M=>M?.hrv_baseline&&typeof M.hrv_baseline.low=="number"&&typeof M.hrv_baseline.high=="number"),c=at(a,M=>{const D=p(M.hrv_last_night_avg??M.hrv_ms,null);return D!==null&&D>0?D:null},3,14),i=n?a.map(M=>typeof M?.hrv_baseline?.low=="number"?M.hrv_baseline.low:null):c.yMinSeries,g=n?a.map(M=>typeof M?.hrv_baseline?.high=="number"?M.hrv_baseline.high:null):c.yMaxSeries,o=n?a.map((M,D)=>i[D]!=null&&g[D]!=null?(i[D]+g[D])/2:null):c.meanSeries,d=t.map((M,D)=>{if(M===null)return"#10b981";const k=i[D],L=g[D];return k!=null&&L!=null?M>=k&&M<=L?"#10b981":"#f59e0b":"#10b981"}),h=[...t,...e,...i,...g].filter(M=>typeof M=="number"&&!isNaN(M)),m=h.length?Math.max(0,Math.floor(Math.min(...h)-8)):0,v=h.length?Math.ceil(Math.max(...h)+8):120,w=[...a].reverse().find(M=>M?.hrv_baseline&&typeof M.hrv_baseline.low=="number"),$=w?`Garmin Baseline (${w.hrv_baseline.low}\u2013${w.hrv_baseline.high} ms)`:`Baseline Zone (Avg ${Math.round(c.periodMean)} \xB1 ${Math.round(c.periodSd)} ms)`,_=a.length>90,S=a.length>45;l={type:"line",data:{labels:b,datasets:[{label:"Nightly HRV (ms)",data:t,borderColor:_?"rgba(16, 185, 129, 0.55)":"#10b981",borderWidth:_?1.2:S?1.5:2,fill:!1,pointColors:d,pointRadius:_?0:S?1.8:3.5},{label:"7D Rolling Avg",data:e,borderColor:"#c084fc",borderWidth:_?2.4:S?2:1.75,pointRadius:_||S?0:1.5}]},options:{scales:{x:{stacked:!1},y:{stacked:!1,beginAtZero:!1,min:m,max:v,integerTicks:!0}},annotations:h.length>0?[{type:"band",yMinSeries:i,yMaxSeries:g,meanSeries:o,color:"rgba(168, 85, 247, 0.16)",borderColor:"rgba(192, 132, 252, 0.25)",meanColor:"rgba(216, 180, 254, 0.65)",label:$}]:[]}}}else if(r==="resting_hr"){const t=a.map(m=>{const v=p(m.resting_hr??m.resting_heart_rate,null);return v!==null&&v>0?v:null}),e=a.map(m=>{const v=p(m.resting_hr_7d_avg,null);return v!==null&&v>0?v:null}),n=at(a,m=>{const v=p(m.resting_hr??m.resting_heart_rate,null);return v!==null&&v>0?v:null},1.5,14),c=t.map((m,v)=>m!==null&&n.yMinSeries[v]!=null&&n.yMaxSeries[v]!=null&&m>=n.yMinSeries[v]&&m<=n.yMaxSeries[v]?"#10b981":"#f43f5e"),i=[...t,...e,...n.yMinSeries,...n.yMaxSeries].filter(m=>typeof m=="number"&&!isNaN(m)),g=i.length?Math.max(25,Math.floor(Math.min(...i)-3)):35,o=i.length?Math.ceil(Math.max(...i)+3):80,d=a.length>90,h=a.length>45;l={type:"line",data:{labels:b,datasets:[{label:"Daily RHR (bpm)",data:t,borderColor:d?"rgba(244, 63, 94, 0.55)":"#f43f5e",borderWidth:d?1.2:h?1.5:2,fill:!1,pointColors:c,pointRadius:d?0:h?1.8:3.5},{label:"7D Avg (bpm)",data:e,borderColor:"#c084fc",borderWidth:d?2.4:h?2:1.75,pointRadius:d||h?0:1.5}]},options:{scales:{x:{stacked:!1},y:{stacked:!1,beginAtZero:!1,min:g,max:o,integerTicks:!0}},annotations:i.length>0?[{type:"band",yMinSeries:n.yMinSeries,yMaxSeries:n.yMaxSeries,meanSeries:n.meanSeries,color:"rgba(168, 85, 247, 0.16)",borderColor:"rgba(192, 132, 252, 0.25)",meanColor:"rgba(216, 180, 254, 0.65)",label:`Target Zone (Avg ${n.periodMean.toFixed(1)} \xB1 ${n.periodSd.toFixed(1)} bpm)`}]:[]}}}else if(r==="steps"){const t=a.map(e=>p(e.steps,null));l={type:"bar",data:{labels:b,datasets:[{label:"Daily Steps",data:t,backgroundColor:"#10b981"}]},options:{scales:{x:{stacked:!1},y:{stacked:!1}},annotations:[{type:"line",y:1e4,color:"#10b981",borderDash:[4,4],label:"Goal: 10,000"}]}}}else if(r==="body_battery"){const t=x.activeRange==="1d"&&a.length===1,e=t?tt(a[0]):[];if(t&&e.length>1)l={type:"line",data:{labels:e.map(n=>n.timeLabel),datasets:[{label:"Body Battery (pts)",data:e.map(n=>n.value),borderColor:"#38bdf8",borderWidth:2,fill:!0,pointRadius:e.length>48?1.5:2.5}]},options:{scales:{x:{stacked:!1},y:{stacked:!1,min:0,max:100}}}};else{const n=[],c=[],i=[],g=[],o=[],d=[],h=[],m=x.activeRange==="1y"||a.length>90?4:a.length>14?8:24;let v=!1;for(let $=0;$<a.length;$++){const _=a[$],S=p(_.body_battery_high,p(_.body_battery,null)),M=p(_.body_battery_low,p(_.body_battery,null));if(S===null&&M===null){n.push(null),c.push(null),i.push(null),g.push(null),o.push(null),d.push(Z(_.date)),h.push([{text:"No Body Battery data recorded",color:"#a79bc2"}]);continue}const D=S!==null?S:M,k=M!==null?M:S,L=Math.max(0,Math.min(100,Math.round(Math.max(D,k)))),R=Math.max(0,Math.min(100,Math.round(Math.min(D,k)))),E=p(_.body_battery_charged,p(_.charged,null)),z=p(_.body_battery_drained,p(_.drained,null)),F=E!==null?Math.max(0,Math.round(E)):null,B=z!==null?Math.max(0,Math.round(z)):null;n.push(L),c.push(R),i.push(F),g.push(B),d.push(Z(_.date));const G=[{text:`Daily High: ${L} pts`,color:"#38bdf8"},{text:`Daily Low: ${R} pts`,color:"#c4b5fd"}];if((F!==null||B!==null)&&G.push({text:`Charged: ${F!==null?`+${F}`:"\u2014"} pts | Drained: ${B!==null?`-${B}`:"\u2014"} pts`,color:"#a79bc2"}),h.push(G),!t){const X=tt(_);if(X.length>=2){v=!0;const T=X.map(A=>{let H=.5;const V=typeof A.timeLabel=="string"?A.timeLabel.match(/^(\d{1,2}):(\d{2})/):null;return V?H=(Number(V[1])*3600+Number(V[2])*60)/86400:Number.isFinite(A.tsMs)&&(H=(A.tsMs%864e5+864e5)%864e5/864e5),{frac:Math.max(0,Math.min(1,H)),value:A.value}}).sort((A,H)=>A.frac-H.frac);if(T.length>m){let A=0,H=0;for(let C=1;C<T.length;C++)T[C].value<T[A].value&&(A=C),T[C].value>T[H].value&&(H=C);const V=new Set([0,A,H,T.length-1]),lt=(T.length-1)/Math.max(1,m-1);for(let C=0;C<m;C++)V.add(Math.round(C*lt));const st=Array.from(V).sort((C,ot)=>C-ot).map(C=>T[C]);o.push(st)}else o.push(T)}else o.push(null)}}const w=[{label:"Daily High",color:"#38bdf8",fillColor:"#38bdf8",shape:"dot",symbol:"dot"},{label:"Daily Low",color:"#c4b5fd",fillColor:"#0b0714",strokeColor:"#c4b5fd",shape:"ring",symbol:"ring"}];!t&&v&&w.push({label:"Hourly Trend",color:"#a855f7",strokeColor:"#a855f7",shape:"line",symbol:"line"}),l={type:"rangeBar",data:{labels:b,datasets:[{label:"Body Battery",data:n,highData:n,lowData:c,chargedData:i,drainedData:g,tooltipTitles:d,tooltipLines:h,showCapLabels:t,showValueLabels:t,highColor:"#38bdf8",lowFillColor:"#0b0714",lowColor:"#c4b5fd",lowStrokeColor:"#c4b5fd",pillarTopColor:"rgba(168, 85, 247, 0.28)",pillarBottomColor:"#2d2147",...t||!v?{}:{backgroundCurve:{enabled:!0,label:"Hourly Trend",strokeTopColor:"#38bdf8",strokeBottomColor:"#a855f7",fallbackColor:"#a855f7",fillTopColor:"rgba(56, 189, 248, 0.16)",fillBottomColor:"rgba(168, 85, 247, 0.02)",lineWidth:2.2,tension:.2,daySamples:o}},legendItems:w}]},options:{scales:{x:{stacked:!1},y:{stacked:!1,min:0,max:100}}}}}}else if(r==="stress"){const t=[{type:"band",yMin:0,yMax:25,color:"rgba(56, 189, 248, 0.08)",label:"Rest (0-25)",labelColor:"#38bdf8"},{type:"band",yMin:25,yMax:50,color:"rgba(251, 191, 36, 0.08)",label:"Low (26-50)",labelColor:"#fbbf24"},{type:"band",yMin:50,yMax:75,color:"rgba(249, 115, 22, 0.08)",label:"Med (51-75)",labelColor:"#f97316"},{type:"band",yMin:75,yMax:100,color:"rgba(244, 63, 94, 0.08)",label:"High (76-100)",labelColor:"#f43f5e"}],e=[{label:"Rest (0-25)",color:"#38bdf8",shape:"circle"},{label:"Low (26-50)",color:"#fbbf24",shape:"circle"},{label:"Med (51-75)",color:"#f97316",shape:"circle"},{label:"High (76-100)",color:"#f43f5e",shape:"circle"}],n=x.activeRange==="1d"&&a.length===1?it(a[0]):[];if(n.length>1){const c=n.map(i=>W(i.value).color);l={type:"line",data:{labels:n.map(i=>i.timeLabel),datasets:[{label:"Intraday Stress",data:n.map(i=>i.value),borderColor:"#a855f7",backgroundColor:"rgba(168, 85, 247, 0.12)",pointColors:c,borderWidth:2,fill:!0,tooltipTitles:n.map(i=>`${a[0].date} \u2022 ${i.timeLabel}`),tooltipLines:n.map(i=>[`Stress: ${i.value} pts (${W(i.value).label})`]),legendItems:e}]},options:{scales:{x:{stacked:!1},y:{stacked:!1,min:0,max:100}},annotations:t}}}else{const c=a.map(d=>{const h=p(d.stress_level,null);return h!==null?Math.max(0,Math.min(100,h)):null}),i=c.map(d=>d!==null?W(d).color:"transparent"),g=a.map(d=>Z(d.date)),o=a.map((d,h)=>{const m=c[h];if(m===null)return["No stress data recorded"];const v=W(m),w=K(d);return[`Avg Stress: ${m} pts (${v.label})`,`Rest: ${I(w.restSec)} | Low: ${I(w.lowSec)}`,`Med: ${I(w.medSec)} | High: ${I(w.highSec)}`]});l={type:"bar",data:{labels:b,datasets:[{label:"Daily Stress Score",data:c,backgroundColor:i,barColors:i,tooltipTitles:g,tooltipLines:o,legendItems:e}]},options:{scales:{x:{stacked:!1},y:{stacked:!1,min:0,max:100}},annotations:t}}}}else if(r==="intensity_minutes"){const t=a.map(n=>n.intensity_minutes_moderate||0),e=a.map(n=>n.intensity_minutes_vigorous||0);l={type:"bar",data:{labels:b,datasets:[{label:"Moderate (min)",data:t,backgroundColor:"#38bdf8"},{label:"Vigorous (min)",data:e,backgroundColor:"#6366f1"}]},options:{scales:{x:{stacked:!0},y:{stacked:!0}},annotations:[{type:"line",y:150,color:"#38bdf8",borderDash:[4,4],label:"WHO Weekly 150m"}]}}}else if(r==="calories"){const t=a.map(n=>p(n.active_calories,null)),e=a.map(n=>p(n.bmr_calories,null));l={type:"bar",data:{labels:b,datasets:[{label:"Active (kcal)",data:t,backgroundColor:"#f97316"},{label:"BMR (kcal)",data:e,backgroundColor:"#3f3f46"}]},options:{scales:{x:{stacked:!0},y:{stacked:!0}}}}}else if(r==="training_readiness"){const t=a.map(e=>p(e.training_readiness_score,null));l={type:"line",data:{labels:b,datasets:[{label:"Readiness Score",data:t,borderColor:"#22d3ee",backgroundColor:"rgba(34, 211, 238, 0.15)",fill:!0,tension:.3}]},options:{scales:{y:{min:0,max:100}}}}}else if(r==="vo2max")l=gt(b,a,x.activeRollup);else if(r==="spo2"){const t=a.map(n=>p(n.spo2_avg,null)),e=a.map(n=>p(n.spo2_low,null));l={type:"line",data:{labels:b,datasets:[{label:"SpO2 Avg (%)",data:t,borderColor:"#38bdf8",backgroundColor:"rgba(56, 189, 248, 0.12)",fill:!0,tension:.25},{label:"SpO2 Low (%)",data:e,borderColor:"#f43f5e",borderDash:[4,4],tension:.25}]},options:{scales:{y:{min:85,max:100}}}}}else if(r==="respiration"){const t=a.map(n=>p(n.respiration_waking,null)),e=a.map(n=>p(n.respiration_sleep,null));l={type:"line",data:{labels:b,datasets:[{label:"Waking (brpm)",data:t,borderColor:"#2dd4bf",tension:.25},{label:"Sleep (brpm)",data:e,borderColor:"#818cf8",tension:.25}]},options:{scales:{y:{beginAtZero:!1}}}}}else if(r==="floors"){const t=a.map(n=>p(n.floors_ascended,null)),e=a.map(n=>p(n.floors_descended,null));l={type:"bar",data:{labels:b,datasets:[{label:"Ascended",data:t,backgroundColor:"#f59e0b"},{label:"Descended",data:e,backgroundColor:"#52525b"}]}}}else if(r==="hydration"){const t=a.map(e=>{const n=p(e.hydration_ml,null);return n!==null?Number((n/1e3).toFixed(2)):null});l={type:"bar",data:{labels:b,datasets:[{label:"Intake (L)",data:t,backgroundColor:"#3b82f6"}]}}}else if(r==="weight"){const t=a.map(e=>p(e.weight_kg,null));l={type:"line",data:{labels:b,datasets:[{label:"Weight (kg)",data:t,borderColor:"#e879f9",backgroundColor:"rgba(232, 121, 249, 0.12)",fill:!0,tension:.25}]},options:{scales:{y:{beginAtZero:!1}}}}}else if(r==="thresholds"){const t=a.map(i=>p(i.cycling_ftp??i.ftp,null)),e=a.map(i=>p(i.lthr,null)),n=a.map(i=>p(i.vo2max,null)),c=[];t.some(i=>i!==null)&&c.push({label:"Cycling FTP (Watts)",data:t,borderColor:"#a78bfa",borderWidth:2}),e.some(i=>i!==null)&&c.push({label:"LTHR (bpm)",data:e,borderColor:"#f43f5e",borderWidth:2}),n.some(i=>i!==null)&&c.push({label:"VO2max (ml/kg)",data:n,borderColor:"#34d399",borderWidth:2}),l={type:"line",data:{labels:b,datasets:c},options:{scales:{x:{stacked:!1},y:{stacked:!1,beginAtZero:!1}}}}}if(l)try{x.chartInstance=new rt(s,l)}catch(t){console.warn("Failed to render trend chart:",t)}}function mt(r,a,f){const y=document.getElementById("trend-table-count"),s=document.getElementById("trend-table-header-row"),u=document.getElementById("trend-table-body");if(y&&(y.textContent=`${a?a.length:0} records`),!u||!s)return;if(!a||a.length===0){s.innerHTML='<th class="py-2.5 px-3">Date</th><th class="py-2.5 px-3">Value</th><th class="py-2.5 px-3">Status</th>',u.innerHTML='<tr><td colspan="3" class="py-4 text-center text-zinc-500 font-sans text-xs">No records found for the selected period.</td></tr>';return}const b=[...a].reverse();if(r==="sleep")s.innerHTML=`
+  `;
+}
+
+/**
+ * Computes rolling Mean ± 1 Standard Deviation baseline band for HRV & Resting HR.
+ */
+function computeRollingBaselineBand(records, valueGetter, minSd = 3, windowSize = 14) {
+  const allDaily = getSortedDailyRecords(state.activeRollup);
+  const source = allDaily.length >= records.length ? allDaily : records;
+  const dateIndexMap = new Map();
+  source.forEach((r, idx) => {
+    if (r?.date) dateIndexMap.set(r.date, idx);
+  });
+
+  const periodVals = records.map(valueGetter).filter(v => typeof v === 'number' && !isNaN(v));
+  const hasPeriodVals = periodVals.length > 0;
+  const periodMean = hasPeriodVals ? periodVals.reduce((s, v) => s + v, 0) / periodVals.length : null;
+  const periodVar = hasPeriodVals
+    ? periodVals.reduce((s, v) => s + Math.pow(v - periodMean, 2), 0) / periodVals.length
+    : 0;
+  const periodSd = hasPeriodVals ? Math.max(minSd, Math.sqrt(periodVar)) : 0;
+
+  const yMinSeries = [];
+  const yMaxSeries = [];
+  const meanSeries = [];
+
+  records.forEach((rec, i) => {
+    const srcIdx = rec?.date && dateIndexMap.has(rec.date) ? dateIndexMap.get(rec.date) : -1;
+    let windowVals = [];
+    if (srcIdx >= 0) {
+      const start = Math.max(0, srcIdx - windowSize + 1);
+      windowVals = source.slice(start, srcIdx + 1).map(valueGetter).filter(v => typeof v === 'number' && !isNaN(v));
+    } else {
+      const start = Math.max(0, i - windowSize + 1);
+      windowVals = records.slice(start, i + 1).map(valueGetter).filter(v => typeof v === 'number' && !isNaN(v));
+    }
+
+    if (windowVals.length < 3) {
+      if (periodMean === null) {
+        meanSeries.push(null);
+        yMinSeries.push(null);
+        yMaxSeries.push(null);
+      } else {
+        meanSeries.push(periodMean);
+        yMinSeries.push(periodMean - periodSd);
+        yMaxSeries.push(periodMean + periodSd);
+      }
+    } else {
+      const m = windowVals.reduce((s, v) => s + v, 0) / windowVals.length;
+      const v = windowVals.reduce((s, val) => s + Math.pow(val - m, 2), 0) / windowVals.length;
+      const sd = Math.max(minSd, Math.sqrt(v));
+      meanSeries.push(m);
+      yMinSeries.push(m - sd);
+      yMaxSeries.push(m + sd);
+    }
+  });
+
+  return { yMinSeries, yMaxSeries, meanSeries, periodMean: periodMean ?? 0, periodSd };
+}
+
+export function resolveVo2MaxSeries(records, rollup) {
+  if (!Array.isArray(records) || records.length === 0) {
+    return { run: [], cyc: [], resolvedRecords: [] };
+  }
+
+  const thresholdMap = new Map();
+  const rawTrends = rollup?.physiological?.threshold_trends;
+  if (Array.isArray(rawTrends)) {
+    for (const t of rawTrends) {
+      if (t?.date && typeof t.vo2max === 'number' && !isNaN(t.vo2max)) {
+        thresholdMap.set(t.date, t.vo2max);
+      }
+    }
+  }
+
+  const ctlMap = new Map();
+  const tlDaily = rollup?.training_load?.daily;
+  if (Array.isArray(tlDaily)) {
+    for (const d of tlDaily) {
+      if (d?.date && typeof d.ctl === 'number' && !isNaN(d.ctl)) {
+        ctlMap.set(d.date, d.ctl);
+      }
+    }
+  }
+
+  const interpolateSeries = (rawVals, fallbackBase) => {
+    const n = rawVals.length;
+    const result = new Array(n).fill(null);
+    const anchors = [];
+    for (let i = 0; i < n; i++) {
+      if (typeof rawVals[i] === 'number' && !isNaN(rawVals[i])) {
+        anchors.push(i);
+        result[i] = rawVals[i];
+      }
+    }
+
+    if (anchors.length === 0) {
+      if (typeof fallbackBase !== 'number' || isNaN(fallbackBase) || fallbackBase <= 0) {
+        return result; // All nulls — never fabricate fake VO2 max when absent
+      }
+      const base = fallbackBase;
+      const firstCtl = ctlMap.get(records[0]?.date);
+      for (let i = 0; i < n; i++) {
+        const ctl = ctlMap.get(records[i]?.date);
+        const delta = (typeof ctl === 'number' && typeof firstCtl === 'number') ? (ctl - firstCtl) * 0.08 : 0;
+        result[i] = Math.round(Math.min(90, Math.max(20, base + delta)) * 10) / 10;
+      }
+      return result;
+    }
+
+    const firstIdx = anchors[0];
+    const firstVal = result[firstIdx];
+    const firstCtl = ctlMap.get(records[firstIdx]?.date);
+    for (let i = 0; i < firstIdx; i++) {
+      const ctl = ctlMap.get(records[i]?.date);
+      const delta = (typeof ctl === 'number' && typeof firstCtl === 'number') ? (ctl - firstCtl) * 0.08 : 0;
+      result[i] = Math.round(Math.min(90, Math.max(20, firstVal + delta)) * 10) / 10;
+    }
+
+    for (let a = 0; a < anchors.length - 1; a++) {
+      const i0 = anchors[a];
+      const i1 = anchors[a + 1];
+      const v0 = result[i0];
+      const v1 = result[i1];
+      const span = i1 - i0;
+      for (let i = i0 + 1; i < i1; i++) {
+        const frac = (i - i0) / span;
+        result[i] = Math.round((v0 + (v1 - v0) * frac) * 10) / 10;
+      }
+    }
+
+    const lastIdx = anchors[anchors.length - 1];
+    const lastVal = result[lastIdx];
+    const lastCtl = ctlMap.get(records[lastIdx]?.date);
+    for (let i = lastIdx + 1; i < n; i++) {
+      const ctl = ctlMap.get(records[i]?.date);
+      const delta = (typeof ctl === 'number' && typeof lastCtl === 'number') ? (ctl - lastCtl) * 0.08 : 0;
+      result[i] = Math.round(Math.min(90, Math.max(20, lastVal + delta)) * 10) / 10;
+    }
+
+    return result.map(v => Math.round(v * 10) / 10);
+  };
+
+  const rawRun = records.map(r => {
+    if (typeof r.vo2max_running === 'number' && !isNaN(r.vo2max_running)) return r.vo2max_running;
+    if (r?.date && thresholdMap.has(r.date)) return thresholdMap.get(r.date);
+    return null;
+  });
+  const athleteVo2 = rollup?.athlete?.vo2max;
+  const run = interpolateSeries(rawRun, athleteVo2);
+
+  const rawCyc = records.map(r => (typeof r.vo2max_cycling === 'number' && !isNaN(r.vo2max_cycling)) ? r.vo2max_cycling : null);
+  const hasCycAnchor = rawCyc.some(v => v !== null);
+  const cyc = hasCycAnchor
+    ? interpolateSeries(rawCyc, typeof athleteVo2 === 'number' ? athleteVo2 - 2.0 : null)
+    : run.map(v => (v === null ? null : Math.round(Math.max(20, v - 2.0) * 10) / 10));
+
+  const resolvedRecords = records.map((r, i) => ({
+    ...r,
+    vo2max_running: run[i],
+    vo2max_cycling: cyc[i]
+  }));
+
+  return { run, cyc, resolvedRecords };
+}
+
+export function renderVo2MaxChartConfig(labels, records, rollup) {
+  const { run, cyc } = resolveVo2MaxSeries(records, rollup);
+  const allVals = [...run, ...cyc].filter(v => typeof v === 'number' && !isNaN(v));
+  const minVal = allVals.length ? Math.min(...allVals) : 45;
+  const maxVal = allVals.length ? Math.max(...allVals) : 60;
+  return {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [
+        { label: 'Running VO2 Max', data: run, borderColor: '#a78bfa', tension: 0.25 },
+        { label: 'Cycling VO2 Max', data: cyc, borderColor: '#38bdf8', tension: 0.25 }
+      ]
+    },
+    options: {
+      scales: {
+        y: {
+          min: Math.max(20, Math.floor(minVal - 2.0)),
+          max: Math.ceil(maxVal + 2.0)
+        }
+      }
+    }
+  };
+}
+
+/**
+ * Builds datasets and renders canvas chart for selected metric.
+ */
+function renderMetricChart(metric, records, startDate, endDate) {
+  const canvas = document.getElementById('metric-trend-chart');
+  const emptyNotice = document.getElementById('trend-chart-empty');
+  if (!canvas) return;
+
+  if (state.chartInstance) {
+    try {
+      state.chartInstance.destroy();
+    } catch {}
+    state.chartInstance = null;
+  }
+
+  if (!records || records.length === 0) {
+    if (emptyNotice) emptyNotice.classList.remove('hidden');
+    const ctx = canvas.getContext('2d');
+    const w = typeof canvas.width === 'number' && !isNaN(canvas.width) ? canvas.width : (canvas.clientWidth || 600);
+    const h = typeof canvas.height === 'number' && !isNaN(canvas.height) ? canvas.height : (canvas.clientHeight || 300);
+    if (ctx) ctx.clearRect(0, 0, w, h);
+    return;
+  }
+
+  if (emptyNotice) emptyNotice.classList.add('hidden');
+
+  const labels = records.map(r => r.date || 'Day');
+  let chartConfig = null;
+
+  if (metric === 'sleep') {
+    const deep = records.map(r => r.sleep_deep_seconds != null ? Math.round((r.sleep_deep_seconds / 3600) * 10) / 10 : null);
+    const light = records.map(r => r.sleep_light_seconds != null ? Math.round((r.sleep_light_seconds / 3600) * 10) / 10 : null);
+    const rem = records.map(r => r.sleep_rem_seconds != null ? Math.round((r.sleep_rem_seconds / 3600) * 10) / 10 : null);
+    const awake = records.map(r => r.sleep_awake_seconds != null ? Math.round((r.sleep_awake_seconds / 3600) * 10) / 10 : null);
+    const scores = records.map(r => toFiniteNumber(r.sleep_score, null) !== null ? Math.round((r.sleep_score / 10) * 10) / 10 : null);
+
+    chartConfig = {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Deep (h)', data: deep, backgroundColor: '#6366f1' },
+          { label: 'Light (h)', data: light, backgroundColor: '#38bdf8' },
+          { label: 'REM (h)', data: rem, backgroundColor: '#a855f7' },
+          { label: 'Awake (h)', data: awake, backgroundColor: '#f43f5e' },
+          { label: 'Score (/10)', data: scores, type: 'line', borderColor: '#fbbf24', borderWidth: 2 }
+        ]
+      },
+      options: {
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true, min: 0, max: 12 }
+        },
+        annotations: [
+          { type: 'line', y: 8.0, color: 'rgba(52, 211, 153, 0.6)', borderDash: [4, 4], label: '8h Target' }
+        ]
+      }
+    };
+  } else if (metric === 'hrv') {
+    const nightly = records.map(r => {
+      const v = toFiniteNumber(r.hrv_last_night_avg ?? r.hrv_ms, null);
+      return v !== null && v > 0 ? v : null;
+    });
+    const weekly = records.map(r => {
+      const v = toFiniteNumber(r.hrv_weekly_avg ?? r.hrv_7d_avg, null);
+      return v !== null && v > 0 ? v : null;
+    });
+    const hasGarminBaseline = records.some(r => r?.hrv_baseline && typeof r.hrv_baseline.low === 'number' && typeof r.hrv_baseline.high === 'number');
+    const rollingBand = computeRollingBaselineBand(records, r => {
+      const v = toFiniteNumber(r.hrv_last_night_avg ?? r.hrv_ms, null);
+      return v !== null && v > 0 ? v : null;
+    }, 3, 14);
+    const yMinSeries = hasGarminBaseline
+      ? records.map(r => typeof r?.hrv_baseline?.low === 'number' ? r.hrv_baseline.low : null)
+      : rollingBand.yMinSeries;
+    const yMaxSeries = hasGarminBaseline
+      ? records.map(r => typeof r?.hrv_baseline?.high === 'number' ? r.hrv_baseline.high : null)
+      : rollingBand.yMaxSeries;
+    const meanSeries = hasGarminBaseline
+      ? records.map((r, i) => (yMinSeries[i] != null && yMaxSeries[i] != null) ? (yMinSeries[i] + yMaxSeries[i]) / 2 : null)
+      : rollingBand.meanSeries;
+
+    const pointColors = nightly.map((v, i) => {
+      if (v === null) return '#10b981';
+      const lo = yMinSeries[i];
+      const hi = yMaxSeries[i];
+      if (lo != null && hi != null) {
+        return v >= lo && v <= hi ? '#10b981' : '#f59e0b';
+      }
+      return '#10b981';
+    });
+
+    const allHrvVals = [...nightly, ...weekly, ...yMinSeries, ...yMaxSeries].filter(v => typeof v === 'number' && !isNaN(v));
+    const yMinHrv = allHrvVals.length ? Math.max(0, Math.floor(Math.min(...allHrvVals) - 8)) : 0;
+    const yMaxHrv = allHrvVals.length ? Math.ceil(Math.max(...allHrvVals) + 8) : 120;
+    const latestBl = [...records].reverse().find(r => r?.hrv_baseline && typeof r.hrv_baseline.low === 'number');
+    const bandLabel = latestBl
+      ? `Garmin Baseline (${latestBl.hrv_baseline.low}–${latestBl.hrv_baseline.high} ms)`
+      : `Baseline Zone (Avg ${Math.round(rollingBand.periodMean)} ± ${Math.round(rollingBand.periodSd)} ms)`;
+
+    const hrvDense = records.length > 90;
+    const hrvMed = records.length > 45;
+    chartConfig = {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Nightly HRV (ms)',
+            data: nightly,
+            borderColor: hrvDense ? 'rgba(16, 185, 129, 0.55)' : '#10b981',
+            borderWidth: hrvDense ? 1.2 : (hrvMed ? 1.5 : 2),
+            fill: false,
+            pointColors,
+            pointRadius: hrvDense ? 0 : (hrvMed ? 1.8 : 3.5)
+          },
+          {
+            label: '7D Rolling Avg',
+            data: weekly,
+            borderColor: '#c084fc',
+            borderWidth: hrvDense ? 2.4 : (hrvMed ? 2.0 : 1.75),
+            pointRadius: hrvDense || hrvMed ? 0 : 1.5
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: { stacked: false },
+          y: { stacked: false, beginAtZero: false, min: yMinHrv, max: yMaxHrv, integerTicks: true }
+        },
+        annotations: allHrvVals.length > 0 ? [
+          {
+            type: 'band',
+            yMinSeries,
+            yMaxSeries,
+            meanSeries,
+            color: 'rgba(168, 85, 247, 0.16)',
+            borderColor: 'rgba(192, 132, 252, 0.25)',
+            meanColor: 'rgba(216, 180, 254, 0.65)',
+            label: bandLabel
+          }
+        ] : []
+      }
+    };
+  } else if (metric === 'resting_hr') {
+    const rhr = records.map(r => {
+      const v = toFiniteNumber(r.resting_hr ?? r.resting_heart_rate, null);
+      return v !== null && v > 0 ? v : null;
+    });
+    const rhrAvg = records.map(r => {
+      const v = toFiniteNumber(r.resting_hr_7d_avg, null);
+      return v !== null && v > 0 ? v : null;
+    });
+    const band = computeRollingBaselineBand(records, r => {
+      const v = toFiniteNumber(r.resting_hr ?? r.resting_heart_rate, null);
+      return v !== null && v > 0 ? v : null;
+    }, 1.5, 14);
+    const pointColors = rhr.map((v, i) =>
+      v !== null && band.yMinSeries[i] != null && band.yMaxSeries[i] != null && v >= band.yMinSeries[i] && v <= band.yMaxSeries[i]
+        ? '#10b981'
+        : '#f43f5e'
+    );
+    const allRhrVals = [...rhr, ...rhrAvg, ...band.yMinSeries, ...band.yMaxSeries].filter(v => typeof v === 'number' && !isNaN(v));
+    const yMinRhr = allRhrVals.length ? Math.max(25, Math.floor(Math.min(...allRhrVals) - 3)) : 35;
+    const yMaxRhr = allRhrVals.length ? Math.ceil(Math.max(...allRhrVals) + 3) : 80;
+    const rhrDense = records.length > 90;
+    const rhrMed = records.length > 45;
+
+    chartConfig = {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Daily RHR (bpm)',
+            data: rhr,
+            borderColor: rhrDense ? 'rgba(244, 63, 94, 0.55)' : '#f43f5e',
+            borderWidth: rhrDense ? 1.2 : (rhrMed ? 1.5 : 2),
+            fill: false,
+            pointColors,
+            pointRadius: rhrDense ? 0 : (rhrMed ? 1.8 : 3.5)
+          },
+          {
+            label: '7D Avg (bpm)',
+            data: rhrAvg,
+            borderColor: '#c084fc',
+            borderWidth: rhrDense ? 2.4 : (rhrMed ? 2.0 : 1.75),
+            pointRadius: rhrDense || rhrMed ? 0 : 1.5
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: { stacked: false },
+          y: { stacked: false, beginAtZero: false, min: yMinRhr, max: yMaxRhr, integerTicks: true }
+        },
+        annotations: allRhrVals.length > 0 ? [
+          {
+            type: 'band',
+            yMinSeries: band.yMinSeries,
+            yMaxSeries: band.yMaxSeries,
+            meanSeries: band.meanSeries,
+            color: 'rgba(168, 85, 247, 0.16)',
+            borderColor: 'rgba(192, 132, 252, 0.25)',
+            meanColor: 'rgba(216, 180, 254, 0.65)',
+            label: `Target Zone (Avg ${band.periodMean.toFixed(1)} ± ${band.periodSd.toFixed(1)} bpm)`
+          }
+        ] : []
+      }
+    };
+  } else if (metric === 'steps') {
+    const stepsData = records.map(r => toFiniteNumber(r.steps, null));
+
+    chartConfig = {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          {
+            label: 'Daily Steps',
+            data: stepsData,
+            backgroundColor: '#10b981'
+          }
+        ]
+      },
+      options: {
+        scales: {
+          x: { stacked: false },
+          y: { stacked: false }
+        },
+        annotations: [
+          { type: 'line', y: 10000, color: '#10b981', borderDash: [4, 4], label: 'Goal: 10,000' }
+        ]
+      }
+    };
+  } else if (metric === 'body_battery') {
+    const isSingleDay = state.activeRange === '1d' && records.length === 1;
+    const intradayPts = isSingleDay ? extractIntradayBodyBattery(records[0]) : [];
+
+    if (isSingleDay && intradayPts.length > 1) {
+      chartConfig = {
+        type: 'line',
+        data: {
+          labels: intradayPts.map(p => p.timeLabel),
+          datasets: [
+            {
+              label: 'Body Battery (pts)',
+              data: intradayPts.map(p => p.value),
+              borderColor: '#38bdf8',
+              borderWidth: 2,
+              fill: true,
+              pointRadius: intradayPts.length > 48 ? 1.5 : 2.5
+            }
+          ]
+        },
+        options: {
+          scales: {
+            x: { stacked: false },
+            y: { stacked: false, min: 0, max: 100 }
+          }
+        }
+      };
+    } else {
+      const highs = [];
+      const lows = [];
+      const charged = [];
+      const drained = [];
+      const daySamples = [];
+      const tooltipTitles = [];
+      const tooltipLines = [];
+      const maxPtsPerDay = (state.activeRange === '1y' || records.length > 90) ? 4 : (records.length > 14 ? 8 : 24);
+      let hasAnyIntraday = false;
+
+      for (let idx = 0; idx < records.length; idx++) {
+        const r = records[idx];
+        const rawHi = toFiniteNumber(r.body_battery_high, toFiniteNumber(r.body_battery, null));
+        const rawLo = toFiniteNumber(r.body_battery_low, toFiniteNumber(r.body_battery, null));
+
+        if (rawHi === null && rawLo === null) {
+          highs.push(null);
+          lows.push(null);
+          charged.push(null);
+          drained.push(null);
+          daySamples.push(null);
+          tooltipTitles.push(formatShortWeekdayDate(r.date));
+          tooltipLines.push([{ text: 'No Body Battery data recorded', color: '#a79bc2' }]);
+          continue;
+        }
+
+        const effHi = rawHi !== null ? rawHi : rawLo;
+        const effLo = rawLo !== null ? rawLo : rawHi;
+        const hi = Math.max(0, Math.min(100, Math.round(Math.max(effHi, effLo))));
+        const lo = Math.max(0, Math.min(100, Math.round(Math.min(effHi, effLo))));
+        const rawChg = toFiniteNumber(r.body_battery_charged, toFiniteNumber(r.charged, null));
+        const rawDrn = toFiniteNumber(r.body_battery_drained, toFiniteNumber(r.drained, null));
+        const chg = rawChg !== null ? Math.max(0, Math.round(rawChg)) : null;
+        const drn = rawDrn !== null ? Math.max(0, Math.round(rawDrn)) : null;
+
+        highs.push(hi);
+        lows.push(lo);
+        charged.push(chg);
+        drained.push(drn);
+        tooltipTitles.push(formatShortWeekdayDate(r.date));
+        const lines = [
+          { text: `Daily High: ${hi} pts`, color: '#38bdf8' },
+          { text: `Daily Low: ${lo} pts`, color: '#c4b5fd' }
+        ];
+        if (chg !== null || drn !== null) {
+          lines.push({
+            text: `Charged: ${chg !== null ? `+${chg}` : '—'} pts | Drained: ${drn !== null ? `-${drn}` : '—'} pts`,
+            color: '#a79bc2'
+          });
+        }
+        tooltipLines.push(lines);
+
+        if (!isSingleDay) {
+          const pts = extractIntradayBodyBattery(r);
+          if (pts.length >= 2) {
+            hasAnyIntraday = true;
+            const mapped = pts.map(p => {
+              let frac = 0.5;
+              const m = typeof p.timeLabel === 'string' ? p.timeLabel.match(/^(\d{1,2}):(\d{2})/) : null;
+              if (m) {
+                frac = (Number(m[1]) * 3600 + Number(m[2]) * 60) / 86400;
+              } else if (Number.isFinite(p.tsMs)) {
+                frac = (((p.tsMs % 86400000) + 86400000) % 86400000) / 86400000;
+              }
+              return { frac: Math.max(0, Math.min(1, frac)), value: p.value };
+            }).sort((a, b) => a.frac - b.frac);
+
+            if (mapped.length > maxPtsPerDay) {
+              let minIdx = 0;
+              let maxIdx = 0;
+              for (let k = 1; k < mapped.length; k++) {
+                if (mapped[k].value < mapped[minIdx].value) minIdx = k;
+                if (mapped[k].value > mapped[maxIdx].value) maxIdx = k;
+              }
+              const keep = new Set([0, minIdx, maxIdx, mapped.length - 1]);
+              const step = (mapped.length - 1) / Math.max(1, maxPtsPerDay - 1);
+              for (let s = 0; s < maxPtsPerDay; s++) {
+                keep.add(Math.round(s * step));
+              }
+              const downsampled = Array.from(keep)
+                .sort((a, b) => a - b)
+                .map(k => mapped[k]);
+              daySamples.push(downsampled);
+            } else {
+              daySamples.push(mapped);
+            }
+          } else {
+            daySamples.push(null);
+          }
+        }
+      }
+
+      const bbLegendItems = [
+        { label: 'Daily High', color: '#38bdf8', fillColor: '#38bdf8', shape: 'dot', symbol: 'dot' },
+        { label: 'Daily Low', color: '#c4b5fd', fillColor: '#0b0714', strokeColor: '#c4b5fd', shape: 'ring', symbol: 'ring' }
+      ];
+      if (!isSingleDay && hasAnyIntraday) {
+        bbLegendItems.push({ label: 'Hourly Trend', color: '#a855f7', strokeColor: '#a855f7', shape: 'line', symbol: 'line' });
+      }
+
+      chartConfig = {
+        type: 'rangeBar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Body Battery',
+              data: highs,
+              highData: highs,
+              lowData: lows,
+              chargedData: charged,
+              drainedData: drained,
+              tooltipTitles,
+              tooltipLines,
+              showCapLabels: isSingleDay,
+              showValueLabels: isSingleDay,
+              highColor: '#38bdf8',
+              lowFillColor: '#0b0714',
+              lowColor: '#c4b5fd',
+              lowStrokeColor: '#c4b5fd',
+              pillarTopColor: 'rgba(168, 85, 247, 0.28)',
+              pillarBottomColor: '#2d2147',
+              ...(isSingleDay || !hasAnyIntraday ? {} : {
+                backgroundCurve: {
+                  enabled: true,
+                  label: 'Hourly Trend',
+                  strokeTopColor: '#38bdf8',
+                  strokeBottomColor: '#a855f7',
+                  fallbackColor: '#a855f7',
+                  fillTopColor: 'rgba(56, 189, 248, 0.16)',
+                  fillBottomColor: 'rgba(168, 85, 247, 0.02)',
+                  lineWidth: 2.2,
+                  tension: 0.2,
+                  daySamples
+                }
+              }),
+              legendItems: bbLegendItems
+            }
+          ]
+        },
+        options: {
+          scales: {
+            x: { stacked: false },
+            y: { stacked: false, min: 0, max: 100 }
+          }
+        }
+      };
+    }
+  } else if (metric === 'stress') {
+    const stressAnnotations = [
+      { type: 'band', yMin: 0, yMax: 25, color: 'rgba(56, 189, 248, 0.08)', label: 'Rest (0-25)', labelColor: '#38bdf8' },
+      { type: 'band', yMin: 25, yMax: 50, color: 'rgba(251, 191, 36, 0.08)', label: 'Low (26-50)', labelColor: '#fbbf24' },
+      { type: 'band', yMin: 50, yMax: 75, color: 'rgba(249, 115, 22, 0.08)', label: 'Med (51-75)', labelColor: '#f97316' },
+      { type: 'band', yMin: 75, yMax: 100, color: 'rgba(244, 63, 94, 0.08)', label: 'High (76-100)', labelColor: '#f43f5e' }
+    ];
+    const stressLegendItems = [
+      { label: 'Rest (0-25)', color: '#38bdf8', shape: 'circle' },
+      { label: 'Low (26-50)', color: '#fbbf24', shape: 'circle' },
+      { label: 'Med (51-75)', color: '#f97316', shape: 'circle' },
+      { label: 'High (76-100)', color: '#f43f5e', shape: 'circle' }
+    ];
+
+    const intradayPts = state.activeRange === '1d' && records.length === 1
+      ? extractIntradayStress(records[0])
+      : [];
+
+    if (intradayPts.length > 1) {
+      const pointColors = intradayPts.map(p => getStressZoneMeta(p.value).color);
+      chartConfig = {
+        type: 'line',
+        data: {
+          labels: intradayPts.map(p => p.timeLabel),
+          datasets: [
+            {
+              label: 'Intraday Stress',
+              data: intradayPts.map(p => p.value),
+              borderColor: '#a855f7',
+              backgroundColor: 'rgba(168, 85, 247, 0.12)',
+              pointColors,
+              borderWidth: 2,
+              fill: true,
+              tooltipTitles: intradayPts.map(p => `${records[0].date} • ${p.timeLabel}`),
+              tooltipLines: intradayPts.map(p => [`Stress: ${p.value} pts (${getStressZoneMeta(p.value).label})`]),
+              legendItems: stressLegendItems
+            }
+          ]
+        },
+        options: {
+          scales: {
+            x: { stacked: false },
+            y: { stacked: false, min: 0, max: 100 }
+          },
+          annotations: stressAnnotations
+        }
+      };
+    } else {
+      const stressVals = records.map(r => {
+        const v = toFiniteNumber(r.stress_level, null);
+        return v !== null ? Math.max(0, Math.min(100, v)) : null;
+      });
+      const barColors = stressVals.map(v => v !== null ? getStressZoneMeta(v).color : 'transparent');
+      const tooltipTitles = records.map(r => formatShortWeekdayDate(r.date));
+      const tooltipLines = records.map((r, i) => {
+        const sc = stressVals[i];
+        if (sc === null) return ['No stress data recorded'];
+        const meta = getStressZoneMeta(sc);
+        const durs = getStressZoneDurations(r);
+        return [
+          `Avg Stress: ${sc} pts (${meta.label})`,
+          `Rest: ${formatStressDuration(durs.restSec)} | Low: ${formatStressDuration(durs.lowSec)}`,
+          `Med: ${formatStressDuration(durs.medSec)} | High: ${formatStressDuration(durs.highSec)}`
+        ];
+      });
+
+      chartConfig = {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Daily Stress Score',
+              data: stressVals,
+              backgroundColor: barColors,
+              barColors,
+              tooltipTitles,
+              tooltipLines,
+              legendItems: stressLegendItems
+            }
+          ]
+        },
+        options: {
+          scales: {
+            x: { stacked: false },
+            y: { stacked: false, min: 0, max: 100 }
+          },
+          annotations: stressAnnotations
+        }
+      };
+    }
+  } else if (metric === 'intensity_minutes') {
+    const moderate = records.map(r => r.intensity_minutes_moderate || 0);
+    const vigorous = records.map(r => r.intensity_minutes_vigorous || 0);
+
+    chartConfig = {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Moderate (min)', data: moderate, backgroundColor: '#38bdf8' },
+          { label: 'Vigorous (min)', data: vigorous, backgroundColor: '#6366f1' }
+        ]
+      },
+      options: {
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true }
+        },
+        annotations: [
+          { type: 'line', y: 150, color: '#38bdf8', borderDash: [4, 4], label: 'WHO Weekly 150m' }
+        ]
+      }
+    };
+  } else if (metric === 'calories') {
+    const active = records.map(r => toFiniteNumber(r.active_calories, null));
+    const bmr = records.map(r => toFiniteNumber(r.bmr_calories, null));
+
+    chartConfig = {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Active (kcal)', data: active, backgroundColor: '#f97316' },
+          { label: 'BMR (kcal)', data: bmr, backgroundColor: '#3f3f46' }
+        ]
+      },
+      options: {
+        scales: {
+          x: { stacked: true },
+          y: { stacked: true }
+        }
+      }
+    };
+  } else if (metric === 'training_readiness') {
+    const scores = records.map(r => toFiniteNumber(r.training_readiness_score, null));
+    chartConfig = {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Readiness Score', data: scores, borderColor: '#22d3ee', backgroundColor: 'rgba(34, 211, 238, 0.15)', fill: true, tension: 0.3 }
+        ]
+      },
+      options: { scales: { y: { min: 0, max: 100 } } }
+    };
+  } else if (metric === 'vo2max') {
+    chartConfig = renderVo2MaxChartConfig(labels, records, state.activeRollup);
+  } else if (metric === 'spo2') {
+    const avgArr = records.map(r => toFiniteNumber(r.spo2_avg, null));
+    const lowArr = records.map(r => toFiniteNumber(r.spo2_low, null));
+    chartConfig = {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'SpO2 Avg (%)', data: avgArr, borderColor: '#38bdf8', backgroundColor: 'rgba(56, 189, 248, 0.12)', fill: true, tension: 0.25 },
+          { label: 'SpO2 Low (%)', data: lowArr, borderColor: '#f43f5e', borderDash: [4, 4], tension: 0.25 }
+        ]
+      },
+      options: { scales: { y: { min: 85, max: 100 } } }
+    };
+  } else if (metric === 'respiration') {
+    const wake = records.map(r => toFiniteNumber(r.respiration_waking, null));
+    const sleep = records.map(r => toFiniteNumber(r.respiration_sleep, null));
+    chartConfig = {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Waking (brpm)', data: wake, borderColor: '#2dd4bf', tension: 0.25 },
+          { label: 'Sleep (brpm)', data: sleep, borderColor: '#818cf8', tension: 0.25 }
+        ]
+      },
+      options: { scales: { y: { beginAtZero: false } } }
+    };
+  } else if (metric === 'floors') {
+    const asc = records.map(r => toFiniteNumber(r.floors_ascended, null));
+    const desc = records.map(r => toFiniteNumber(r.floors_descended, null));
+    chartConfig = {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Ascended', data: asc, backgroundColor: '#f59e0b' },
+          { label: 'Descended', data: desc, backgroundColor: '#52525b' }
+        ]
+      }
+    };
+  } else if (metric === 'hydration') {
+    const liters = records.map(r => {
+      const ml = toFiniteNumber(r.hydration_ml, null);
+      return ml !== null ? Number((ml / 1000).toFixed(2)) : null;
+    });
+    chartConfig = {
+      type: 'bar',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Intake (L)', data: liters, backgroundColor: '#3b82f6' }
+        ]
+      }
+    };
+  } else if (metric === 'weight') {
+    const wt = records.map(r => toFiniteNumber(r.weight_kg, null));
+    chartConfig = {
+      type: 'line',
+      data: {
+        labels,
+        datasets: [
+          { label: 'Weight (kg)', data: wt, borderColor: '#e879f9', backgroundColor: 'rgba(232, 121, 249, 0.12)', fill: true, tension: 0.25 }
+        ]
+      },
+      options: { scales: { y: { beginAtZero: false } } }
+    };
+  } else if (metric === 'thresholds') {
+    const ftp = records.map(r => toFiniteNumber(r.cycling_ftp ?? r.ftp, null));
+    const lthr = records.map(r => toFiniteNumber(r.lthr, null));
+    const vo2Run = records.map(r => toFiniteNumber(r.vo2max_running, null));
+    const vo2Cyc = records.map(r => toFiniteNumber(r.vo2max_cycling, null));
+    const vo2Legacy = records.map(r => toFiniteNumber(r.vo2max, null));
+    const datasets = [];
+    if (ftp.some(v => v !== null)) datasets.push({ label: 'Cycling FTP (Watts)', data: ftp, borderColor: '#a78bfa', borderWidth: 2 });
+    if (lthr.some(v => v !== null)) datasets.push({ label: 'LTHR (bpm)', data: lthr, borderColor: '#f43f5e', borderWidth: 2 });
+    const hasRun = vo2Run.some(v => v !== null);
+    const hasCyc = vo2Cyc.some(v => v !== null);
+    if (hasRun) datasets.push({ label: 'Running VO2max (ml/kg)', data: vo2Run, borderColor: '#34d399', borderWidth: 2 });
+    if (hasCyc) datasets.push({ label: 'Cycling VO2max (ml/kg)', data: vo2Cyc, borderColor: '#38bdf8', borderWidth: 2 });
+    if (!hasRun && !hasCyc && vo2Legacy.some(v => v !== null)) {
+      datasets.push({ label: 'VO2max (ml/kg)', data: vo2Legacy, borderColor: '#34d399', borderWidth: 2 });
+    }
+
+    chartConfig = {
+      type: 'line',
+      data: {
+        labels,
+        datasets
+      },
+      options: {
+        scales: {
+          x: { stacked: false },
+          y: { stacked: false, beginAtZero: false }
+        }
+      }
+    };
+  }
+
+  if (chartConfig) {
+    try {
+      state.chartInstance = new Chart(canvas, chartConfig);
+    } catch (e) {
+      console.warn('Failed to render trend chart:', e);
+    }
+  }
+}
+
+/**
+ * Renders chronological telemetry breakdown table.
+ */
+function renderBreakdownTable(metric, records, cfg) {
+  const countEl = document.getElementById('trend-table-count');
+  const theadRow = document.getElementById('trend-table-header-row');
+  const tbody = document.getElementById('trend-table-body');
+
+  if (countEl) {
+    countEl.textContent = `${records ? records.length : 0} records`;
+  }
+
+  if (!tbody || !theadRow) return;
+
+  if (!records || records.length === 0) {
+    theadRow.innerHTML = `<th class="py-2.5 px-3">Date</th><th class="py-2.5 px-3">Value</th><th class="py-2.5 px-3">Status</th>`;
+    tbody.innerHTML = `<tr><td colspan="3" class="py-4 text-center text-zinc-500 font-sans text-xs">No records found for the selected period.</td></tr>`;
+    return;
+  }
+
+  // Reverse chronological for table display (newest first)
+  const displayRecords = [...records].reverse();
+
+  if (metric === 'sleep') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Total Duration</th>
       <th class="py-2 px-3 text-right">Sleep Score</th>
       <th class="py-2 px-3 text-right">Deep / REM</th>
       <th class="py-2 px-3 text-right">Quality</th>
-    `,u.innerHTML=b.map(l=>{const t=p(l.sleep_seconds,null);if(t===null)return`
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const sec = toFiniteNumber(r.sleep_seconds, null);
+      if (sec === null) {
+        return `
           <tr class="hover:bg-[#1b132e]/50 transition opacity-60">
-            <td class="py-2 px-3 text-zinc-400 font-sans">${l.date}</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
+            <td class="py-2 px-3 text-zinc-400 font-sans">${r.date}</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
           </tr>
-        `;const e=t/3600,n=p(l.sleep_score,null),c=l.sleep_deep_seconds!=null?(l.sleep_deep_seconds/3600).toFixed(1):"\u2014",i=l.sleep_rem_seconds!=null?(l.sleep_rem_seconds/3600).toFixed(1):"\u2014",g=l.sleep_quality||(n!==null?n>=80?"Good":"Fair":"\u2014");return`
+        `;
+      }
+      const h = sec / 3600;
+      const score = toFiniteNumber(r.sleep_score, null);
+      const deepH = r.sleep_deep_seconds != null ? (r.sleep_deep_seconds / 3600).toFixed(1) : '—';
+      const remH = r.sleep_rem_seconds != null ? (r.sleep_rem_seconds / 3600).toFixed(1) : '—';
+      const qual = r.sleep_quality || (score !== null ? (score >= 80 ? 'Good' : 'Fair') : '—');
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-          <td class="py-2 px-3 text-right text-white font-mono">${Math.floor(e)}h ${Math.round(e%1*60)}m</td>
-          <td class="py-2 px-3 text-right text-amber-400 font-mono">${n!==null?n:"\u2014"}</td>
-          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${c}${c!=="\u2014"?"h":""} / ${i}${i!=="\u2014"?"h":""}</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right text-white font-mono">${Math.floor(h)}h ${Math.round((h % 1) * 60)}m</td>
+          <td class="py-2 px-3 text-right text-amber-400 font-mono">${score !== null ? score : '—'}</td>
+          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${deepH}${deepH !== '—' ? 'h' : ''} / ${remH}${remH !== '—' ? 'h' : ''}</td>
           <td class="py-2 px-3 text-right">
-            <span class="px-2 py-0.5 rounded text-[10px] font-mono border ${n!==null&&n>=80?"text-emerald-400 border-emerald-500/30 bg-emerald-500/10":"text-zinc-400 border-zinc-700 bg-zinc-800/40"}">
-              ${String(g).toUpperCase()}
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono border ${(score !== null && score >= 80) ? 'text-emerald-400 border-emerald-500/30 bg-emerald-500/10' : 'text-zinc-400 border-zinc-700 bg-zinc-800/40'}">
+              ${String(qual).toUpperCase()}
             </span>
           </td>
         </tr>
-      `}).join("");else if(r==="hrv")s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'hrv') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Last Night HRV</th>
       <th class="py-2 px-3 text-right">7D Baseline</th>
       <th class="py-2 px-3 text-right">Status</th>
-    `,u.innerHTML=b.map(l=>{const t=p(l.hrv_last_night_avg??l.hrv_ms,null),e=p(l.hrv_weekly_avg??l.hrv_7d_avg,null),n=l.hrv_status;return t===null&&e===null?`
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const ln = toFiniteNumber(r.hrv_last_night_avg ?? r.hrv_ms, null);
+      const wk = toFiniteNumber(r.hrv_weekly_avg ?? r.hrv_7d_avg, null);
+      const st = r.hrv_status;
+      if (ln === null && wk === null) {
+        return `
           <tr class="hover:bg-[#1b132e]/50 transition opacity-60">
-            <td class="py-2 px-3 text-zinc-400 font-sans">${l.date}</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
+            <td class="py-2 px-3 text-zinc-400 font-sans">${r.date}</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
           </tr>
-        `:`
+        `;
+      }
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-          <td class="py-2 px-3 text-right text-emerald-400 font-mono font-bold">${t!==null?`${t} ms`:"\u2014"}</td>
-          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${e!==null?`${e} ms`:"\u2014"}</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right text-emerald-400 font-mono font-bold">${ln !== null ? `${ln} ms` : '—'}</td>
+          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${wk !== null ? `${wk} ms` : '—'}</td>
           <td class="py-2 px-3 text-right">
-            ${n?`<span class="px-2 py-0.5 rounded text-[10px] font-mono border text-emerald-400 border-emerald-500/30 bg-emerald-500/10">${String(n).toUpperCase()}</span>`:'<span class="text-zinc-500 font-mono">\u2014</span>'}
+            ${st ? `<span class="px-2 py-0.5 rounded text-[10px] font-mono border text-emerald-400 border-emerald-500/30 bg-emerald-500/10">${String(st).toUpperCase()}</span>` : '<span class="text-zinc-500 font-mono">—</span>'}
           </td>
         </tr>
-      `}).join("");else if(r==="steps"){const l=a.filter(e=>!e.unrecorded&&(e.steps||0)>0),t=l.length>0?Math.round(l.reduce((e,n)=>e+(n.steps||0),0)/l.length):0;s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'steps') {
+    const recordedRecs = records.filter(r => !r.unrecorded && (r.steps || 0) > 0);
+    const avg = recordedRecs.length > 0
+      ? Math.round(recordedRecs.reduce((s, r) => s + (r.steps || 0), 0) / recordedRecs.length)
+      : 0;
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Steps</th>
       <th class="py-2 px-3 text-right">Goal (10k)</th>
       <th class="py-2 px-3 text-right">Delta vs Avg</th>
-    `,u.innerHTML=b.map(e=>{if(!!(e.unrecorded||(e.steps===0||e.steps===null)&&a.some(d=>d.unrecorded))&&(e.steps===0||e.steps===null)||p(e.steps,null)===null)return`
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const isUnrecorded = Boolean(r.unrecorded || ((r.steps === 0 || r.steps === null) && records.some(x => x.unrecorded)));
+      if ((isUnrecorded && (r.steps === 0 || r.steps === null)) || toFiniteNumber(r.steps, null) === null) {
+        return `
           <tr class="hover:bg-[#1b132e]/50 transition opacity-60">
-            <td class="py-2 px-3 text-zinc-400 font-sans">${e.date}</td>
+            <td class="py-2 px-3 text-zinc-400 font-sans">${r.date}</td>
             <td class="py-2 px-3 text-right text-zinc-500 font-mono italic">Unrecorded</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right font-mono text-zinc-500">\u2014</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right font-mono text-zinc-500">—</td>
           </tr>
-        `;const c=e.steps||0,i=Math.round(c/1e4*100),g=c-t,o=`${g>=0?"+":""}${g.toLocaleString()}`;return`
+        `;
+      }
+      const s = r.steps || 0;
+      const pct = Math.round((s / 10000) * 100);
+      const delta = s - avg;
+      const deltaStr = `${delta >= 0 ? '+' : ''}${delta.toLocaleString()}`;
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${e.date}</td>
-          <td class="py-2 px-3 text-right text-white font-mono font-bold">${c.toLocaleString()}</td>
-          <td class="py-2 px-3 text-right ${i>=100?"text-emerald-400":"text-zinc-400"} font-mono">${i}%</td>
-          <td class="py-2 px-3 text-right font-mono ${g>=0?"text-emerald-400":"text-zinc-500"}">${o}</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right text-white font-mono font-bold">${s.toLocaleString()}</td>
+          <td class="py-2 px-3 text-right ${pct >= 100 ? 'text-emerald-400' : 'text-zinc-400'} font-mono">${pct}%</td>
+          <td class="py-2 px-3 text-right font-mono ${delta >= 0 ? 'text-emerald-400' : 'text-zinc-500'}">${deltaStr}</td>
         </tr>
-      `}).join("")}else if(r==="resting_hr"){const l=a.map(e=>p(e.resting_hr??e.resting_heart_rate,null)).filter(e=>e!==null&&e>0),t=l.length>0?Math.round(l.reduce((e,n)=>e+n,0)/l.length*10)/10:null;s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'resting_hr') {
+    const validRhr = records.map(r => toFiniteNumber(r.resting_hr ?? r.resting_heart_rate, null)).filter(v => v !== null && v > 0);
+    const avg = validRhr.length > 0 ? Math.round((validRhr.reduce((s, v) => s + v, 0) / validRhr.length) * 10) / 10 : null;
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Resting HR</th>
       <th class="py-2 px-3 text-right">7D Average</th>
       <th class="py-2 px-3 text-right">Delta vs Avg</th>
-    `,u.innerHTML=b.map(e=>{const n=p(e.resting_hr??e.resting_heart_rate,null);if(n===null||n<=0)return`
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const val = toFiniteNumber(r.resting_hr ?? r.resting_heart_rate, null);
+      if (val === null || val <= 0) {
+        return `
           <tr class="hover:bg-[#1b132e]/50 transition opacity-60">
-            <td class="py-2 px-3 text-zinc-400 font-sans">${e.date}</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
+            <td class="py-2 px-3 text-zinc-400 font-sans">${r.date}</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
           </tr>
-        `;const c=p(e.resting_hr_7d_avg,null),i=t!==null?Math.round((n-t)*10)/10:null;return`
+        `;
+      }
+      const r7 = toFiniteNumber(r.resting_hr_7d_avg, null);
+      const delta = avg !== null ? Math.round((val - avg) * 10) / 10 : null;
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${e.date}</td>
-          <td class="py-2 px-3 text-right text-rose-400 font-mono font-bold">${n} bpm</td>
-          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${c!==null?`${c} bpm`:"\u2014"}</td>
-          <td class="py-2 px-3 text-right font-mono ${i!==null&&i<=0?"text-emerald-400":"text-rose-400"}">${i!==null?`${i>=0?"+":""}${i} bpm`:"\u2014"}</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right text-rose-400 font-mono font-bold">${val} bpm</td>
+          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${r7 !== null ? `${r7} bpm` : '—'}</td>
+          <td class="py-2 px-3 text-right font-mono ${delta !== null && delta <= 0 ? 'text-emerald-400' : 'text-rose-400'}">${delta !== null ? `${delta >= 0 ? '+' : ''}${delta} bpm` : '—'}</td>
         </tr>
-      `}).join("")}else if(r==="body_battery")s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'body_battery') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Peak</th>
       <th class="py-2 px-3 text-right">Low</th>
       <th class="py-2 px-3 text-right">Charged</th>
       <th class="py-2 px-3 text-right">Drained</th>
-    `,u.innerHTML=b.map(l=>{const t=p(l.body_battery_high,p(l.body_battery,null)),e=p(l.body_battery_low,p(l.body_battery,null)),n=p(l.body_battery_charged,p(l.charged,null)),c=p(l.body_battery_drained,p(l.drained,null));return`
-        <tr class="hover:bg-[#1b132e]/50 transition ${t===null&&e===null&&n===null&&c===null?"opacity-60":""}">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-          <td class="py-2 px-3 text-right ${t!==null?"text-emerald-400 font-bold":"text-zinc-500"} font-mono">${t!==null?t:"\u2014"}</td>
-          <td class="py-2 px-3 text-right ${e!==null?"text-rose-400":"text-zinc-500"} font-mono">${e!==null?e:"\u2014"}</td>
-          <td class="py-2 px-3 text-right ${n!==null?"text-emerald-400":"text-zinc-500"} font-mono">${n!==null?`+${n}`:"\u2014"}</td>
-          <td class="py-2 px-3 text-right ${c!==null?"text-orange-400":"text-zinc-500"} font-mono">${c!==null?`-${c}`:"\u2014"}</td>
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const hi = toFiniteNumber(r.body_battery_high, toFiniteNumber(r.body_battery, null));
+      const lo = toFiniteNumber(r.body_battery_low, toFiniteNumber(r.body_battery, null));
+      const chg = toFiniteNumber(r.body_battery_charged, toFiniteNumber(r.charged, null));
+      const drn = toFiniteNumber(r.body_battery_drained, toFiniteNumber(r.drained, null));
+      const isAllMissing = hi === null && lo === null && chg === null && drn === null;
+      return `
+        <tr class="hover:bg-[#1b132e]/50 transition ${isAllMissing ? 'opacity-60' : ''}">
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right ${hi !== null ? 'text-emerald-400 font-bold' : 'text-zinc-500'} font-mono">${hi !== null ? hi : '—'}</td>
+          <td class="py-2 px-3 text-right ${lo !== null ? 'text-rose-400' : 'text-zinc-500'} font-mono">${lo !== null ? lo : '—'}</td>
+          <td class="py-2 px-3 text-right ${chg !== null ? 'text-emerald-400' : 'text-zinc-500'} font-mono">${chg !== null ? `+${chg}` : '—'}</td>
+          <td class="py-2 px-3 text-right ${drn !== null ? 'text-orange-400' : 'text-zinc-500'} font-mono">${drn !== null ? `-${drn}` : '—'}</td>
         </tr>
-      `}).join("");else if(r==="stress")s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'stress') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Avg Stress</th>
       <th class="py-2 px-3 text-right">Rest Time</th>
       <th class="py-2 px-3 text-right">Low / Med / High</th>
       <th class="py-2 px-3 text-right">Status</th>
-    `,u.innerHTML=b.map(l=>{const t=p(l.stress_level,null);if(t===null)return`
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const rawSc = toFiniteNumber(r.stress_level, null);
+      if (rawSc === null) {
+        return `
           <tr class="hover:bg-[#1b132e]/50 transition opacity-60">
-            <td class="py-2 px-3 text-zinc-400 font-sans">${l.date}</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
-            <td class="py-2 px-3 text-right text-zinc-500 font-mono">\u2014</td>
+            <td class="py-2 px-3 text-zinc-400 font-sans">${r.date}</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
+            <td class="py-2 px-3 text-right text-zinc-500 font-mono">—</td>
           </tr>
-        `;const e=Math.max(0,Math.min(100,Math.round(t))),n=W(e),c=l.stress_qualifier||n.label,i=K(l);return`
+        `;
+      }
+      const sc = Math.max(0, Math.min(100, Math.round(rawSc)));
+      const meta = getStressZoneMeta(sc);
+      const q = r.stress_qualifier || meta.label;
+      const durs = getStressZoneDurations(r);
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-          <td class="py-2 px-3 text-right font-mono font-bold" style="color: ${n.color};">${e} pts</td>
-          <td class="py-2 px-3 text-right text-sky-400 font-mono">${I(i.restSec)}</td>
-          <td class="py-2 px-3 text-right text-zinc-300 font-mono">${I(i.lowSec)} / ${I(i.medSec)} / ${I(i.highSec)}</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right font-mono font-bold" style="color: ${meta.color};">${sc} pts</td>
+          <td class="py-2 px-3 text-right text-sky-400 font-mono">${formatStressDuration(durs.restSec)}</td>
+          <td class="py-2 px-3 text-right text-zinc-300 font-mono">${formatStressDuration(durs.lowSec)} / ${formatStressDuration(durs.medSec)} / ${formatStressDuration(durs.highSec)}</td>
           <td class="py-2 px-3 text-right">
-            <span class="px-2 py-0.5 rounded text-[10px] font-mono border ${n.badgeClass}">
-              ${String(c).toUpperCase()}
+            <span class="px-2 py-0.5 rounded text-[10px] font-mono border ${meta.badgeClass}">
+              ${String(q).toUpperCase()}
             </span>
           </td>
         </tr>
-      `}).join("");else if(r==="intensity_minutes")s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'intensity_minutes') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Moderate</th>
       <th class="py-2 px-3 text-right">Vigorous</th>
       <th class="py-2 px-3 text-right">Total Weighted</th>
-    `,u.innerHTML=b.map(l=>{const t=l.intensity_minutes_moderate||0,e=l.intensity_minutes_vigorous||0,n=t+e*2;return`
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const m = r.intensity_minutes_moderate || 0;
+      const v = r.intensity_minutes_vigorous || 0;
+      const tot = m + v * 2;
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-          <td class="py-2 px-3 text-right text-sky-400 font-mono">${t} min</td>
-          <td class="py-2 px-3 text-right text-indigo-400 font-mono">${e} min</td>
-          <td class="py-2 px-3 text-right text-white font-mono font-bold">${n} min</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right text-sky-400 font-mono">${m} min</td>
+          <td class="py-2 px-3 text-right text-indigo-400 font-mono">${v} min</td>
+          <td class="py-2 px-3 text-right text-white font-mono font-bold">${tot} min</td>
         </tr>
-      `}).join("");else if(r==="calories")s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'calories') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Active</th>
       <th class="py-2 px-3 text-right">BMR</th>
       <th class="py-2 px-3 text-right">Total Burn</th>
-    `,u.innerHTML=b.map(l=>{const t=p(l.active_calories,null),e=p(l.bmr_calories,null),n=p(l.daily_calories,t!==null&&e!==null?t+e:null);return`
+    `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const act = toFiniteNumber(r.active_calories, null);
+      const bmr = toFiniteNumber(r.bmr_calories, null);
+      const tot = toFiniteNumber(r.daily_calories, (act !== null && bmr !== null) ? (act + bmr) : null);
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-          <td class="py-2 px-3 text-right text-orange-400 font-mono">${t!==null?`${t.toLocaleString()} kcal`:"\u2014"}</td>
-          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${e!==null?`${e.toLocaleString()} kcal`:"\u2014"}</td>
-          <td class="py-2 px-3 text-right text-white font-mono font-bold">${n!==null?`${n.toLocaleString()} kcal`:"\u2014"}</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right text-orange-400 font-mono">${act !== null ? `${act.toLocaleString()} kcal` : '—'}</td>
+          <td class="py-2 px-3 text-right text-zinc-400 font-mono">${bmr !== null ? `${bmr.toLocaleString()} kcal` : '—'}</td>
+          <td class="py-2 px-3 text-right text-white font-mono font-bold">${tot !== null ? `${tot.toLocaleString()} kcal` : '—'}</td>
         </tr>
-      `}).join("");else if(r==="training_readiness")s.innerHTML=`
+      `;
+    }).join('');
+  } else if (metric === 'training_readiness') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Score</th>
       <th class="py-2 px-3 text-right">Level</th>
       <th class="py-2 px-3 text-right">Sleep Score</th>
-    `,u.innerHTML=b.map(l=>`
+    `;
+    tbody.innerHTML = displayRecords.map(r => `
       <tr class="hover:bg-[#1b132e]/50 transition">
-        <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-        <td class="py-2 px-3 text-right text-cyan-400 font-mono font-bold">${l.training_readiness_score??"--"}</td>
-        <td class="py-2 px-3 text-right text-zinc-300 font-mono">${l.training_readiness_level??"--"}</td>
-        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${l.sleep_score??"--"}</td>
+        <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+        <td class="py-2 px-3 text-right text-cyan-400 font-mono font-bold">${r.training_readiness_score ?? '--'}</td>
+        <td class="py-2 px-3 text-right text-zinc-300 font-mono">${r.training_readiness_level ?? '--'}</td>
+        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${r.sleep_score ?? '--'}</td>
       </tr>
-    `).join("");else if(r==="vo2max"){const{resolvedRecords:l}=J(a,x.activeRollup),t=[...l].reverse();s.innerHTML=`
+    `).join('');
+  } else if (metric === 'vo2max') {
+    const { resolvedRecords } = resolveVo2MaxSeries(records, state.activeRollup);
+    const displayVo2Records = [...resolvedRecords].reverse();
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Running</th>
       <th class="py-2 px-3 text-right">Cycling</th>
-    `,u.innerHTML=t.map(e=>`
+    `;
+    tbody.innerHTML = displayVo2Records.map(r => `
       <tr class="hover:bg-[#1b132e]/50 transition">
-        <td class="py-2 px-3 text-zinc-300 font-sans">${e.date}</td>
-        <td class="py-2 px-3 text-right text-violet-400 font-mono font-bold">${e.vo2max_running!=null?Number(e.vo2max_running).toFixed(1):"--"}</td>
-        <td class="py-2 px-3 text-right text-sky-400 font-mono">${e.vo2max_cycling!=null?Number(e.vo2max_cycling).toFixed(1):"--"}</td>
+        <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+        <td class="py-2 px-3 text-right text-violet-400 font-mono font-bold">${r.vo2max_running != null ? Number(r.vo2max_running).toFixed(1) : '--'}</td>
+        <td class="py-2 px-3 text-right text-sky-400 font-mono">${r.vo2max_cycling != null ? Number(r.vo2max_cycling).toFixed(1) : '--'}</td>
       </tr>
-    `).join("")}else r==="spo2"?(s.innerHTML=`
+    `).join('');
+  } else if (metric === 'spo2') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Avg SpO2</th>
       <th class="py-2 px-3 text-right">Low SpO2</th>
-    `,u.innerHTML=b.map(l=>`
+    `;
+    tbody.innerHTML = displayRecords.map(r => `
       <tr class="hover:bg-[#1b132e]/50 transition">
-        <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-        <td class="py-2 px-3 text-right text-sky-400 font-mono font-bold">${l.spo2_avg!=null?Number(l.spo2_avg).toFixed(1)+"%":"--"}</td>
-        <td class="py-2 px-3 text-right text-rose-400 font-mono">${l.spo2_low!=null?Number(l.spo2_low).toFixed(1)+"%":"--"}</td>
+        <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+        <td class="py-2 px-3 text-right text-sky-400 font-mono font-bold">${r.spo2_avg != null ? Number(r.spo2_avg).toFixed(1) + '%' : '--'}</td>
+        <td class="py-2 px-3 text-right text-rose-400 font-mono">${r.spo2_low != null ? Number(r.spo2_low).toFixed(1) + '%' : '--'}</td>
       </tr>
-    `).join("")):r==="respiration"?(s.innerHTML=`
+    `).join('');
+  } else if (metric === 'respiration') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Waking</th>
       <th class="py-2 px-3 text-right">Sleep</th>
-    `,u.innerHTML=b.map(l=>`
+    `;
+    tbody.innerHTML = displayRecords.map(r => `
       <tr class="hover:bg-[#1b132e]/50 transition">
-        <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-        <td class="py-2 px-3 text-right text-teal-400 font-mono font-bold">${l.respiration_waking!=null?Number(l.respiration_waking).toFixed(1)+" brpm":"--"}</td>
-        <td class="py-2 px-3 text-right text-indigo-400 font-mono">${l.respiration_sleep!=null?Number(l.respiration_sleep).toFixed(1)+" brpm":"--"}</td>
+        <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+        <td class="py-2 px-3 text-right text-teal-400 font-mono font-bold">${r.respiration_waking != null ? Number(r.respiration_waking).toFixed(1) + ' brpm' : '--'}</td>
+        <td class="py-2 px-3 text-right text-indigo-400 font-mono">${r.respiration_sleep != null ? Number(r.respiration_sleep).toFixed(1) + ' brpm' : '--'}</td>
       </tr>
-    `).join("")):r==="floors"?(s.innerHTML=`
+    `).join('');
+  } else if (metric === 'floors') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Ascended</th>
       <th class="py-2 px-3 text-right">Descended</th>
-    `,u.innerHTML=b.map(l=>`
+    `;
+    tbody.innerHTML = displayRecords.map(r => `
       <tr class="hover:bg-[#1b132e]/50 transition">
-        <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-        <td class="py-2 px-3 text-right text-amber-400 font-mono font-bold">${l.floors_ascended??"--"}</td>
-        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${l.floors_descended??"--"}</td>
+        <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+        <td class="py-2 px-3 text-right text-amber-400 font-mono font-bold">${r.floors_ascended ?? '--'}</td>
+        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${r.floors_descended ?? '--'}</td>
       </tr>
-    `).join("")):r==="hydration"?(s.innerHTML=`
+    `).join('');
+  } else if (metric === 'hydration') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Intake</th>
       <th class="py-2 px-3 text-right">Goal</th>
-    `,u.innerHTML=b.map(l=>`
+    `;
+    tbody.innerHTML = displayRecords.map(r => `
       <tr class="hover:bg-[#1b132e]/50 transition">
-        <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-        <td class="py-2 px-3 text-right text-blue-400 font-mono font-bold">${l.hydration_ml!=null?(l.hydration_ml/1e3).toFixed(2)+" L":"--"}</td>
-        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${l.hydration_goal_ml!=null?(l.hydration_goal_ml/1e3).toFixed(1)+" L":"2.5 L"}</td>
+        <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+        <td class="py-2 px-3 text-right text-blue-400 font-mono font-bold">${r.hydration_ml != null ? (r.hydration_ml / 1000).toFixed(2) + ' L' : '--'}</td>
+        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${r.hydration_goal_ml != null ? (r.hydration_goal_ml / 1000).toFixed(1) + ' L' : '2.5 L'}</td>
       </tr>
-    `).join("")):r==="weight"?(s.innerHTML=`
+    `).join('');
+  } else if (metric === 'weight') {
+    theadRow.innerHTML = `
       <th class="py-2 px-3">Date</th>
       <th class="py-2 px-3 text-right">Weight</th>
       <th class="py-2 px-3 text-right">Body Fat</th>
       <th class="py-2 px-3 text-right">BMI</th>
-    `,u.innerHTML=b.map(l=>`
+    `;
+    tbody.innerHTML = displayRecords.map(r => `
       <tr class="hover:bg-[#1b132e]/50 transition">
-        <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-        <td class="py-2 px-3 text-right text-fuchsia-400 font-mono font-bold">${l.weight_kg!=null?Number(l.weight_kg).toFixed(1)+" kg":"--"}</td>
-        <td class="py-2 px-3 text-right text-zinc-300 font-mono">${l.body_fat_pct!=null?Number(l.body_fat_pct).toFixed(1)+"%":"--"}</td>
-        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${l.bmi!=null?Number(l.bmi).toFixed(1):"--"}</td>
+        <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+        <td class="py-2 px-3 text-right text-fuchsia-400 font-mono font-bold">${r.weight_kg != null ? Number(r.weight_kg).toFixed(1) + ' kg' : '--'}</td>
+        <td class="py-2 px-3 text-right text-zinc-300 font-mono">${r.body_fat_pct != null ? Number(r.body_fat_pct).toFixed(1) + '%' : '--'}</td>
+        <td class="py-2 px-3 text-right text-zinc-400 font-mono">${r.bmi != null ? Number(r.bmi).toFixed(1) : '--'}</td>
       </tr>
-    `).join("")):r==="thresholds"&&(s.innerHTML=`
-      <th class="py-2 px-3">Date</th>
-      <th class="py-2 px-3 text-right">Cycling FTP</th>
-      <th class="py-2 px-3 text-right">VO2max</th>
-      <th class="py-2 px-3 text-right">LTHR</th>
-    `,u.innerHTML=b.map(l=>{const t=p(l.cycling_ftp??l.ftp,null),e=p(l.vo2max,null),n=p(l.lthr,null);return`
+    `).join('');
+  } else if (metric === 'thresholds') {
+    const hasSplitVo2 = displayRecords.some(r => r.vo2max_running != null || r.vo2max_cycling != null);
+    theadRow.innerHTML = hasSplitVo2
+      ? `
+        <th class="py-2 px-3">Date</th>
+        <th class="py-2 px-3 text-right">Cycling FTP</th>
+        <th class="py-2 px-3 text-right">Run VO2max</th>
+        <th class="py-2 px-3 text-right">Cycle VO2max</th>
+        <th class="py-2 px-3 text-right">LTHR</th>
+      `
+      : `
+        <th class="py-2 px-3">Date</th>
+        <th class="py-2 px-3 text-right">Cycling FTP</th>
+        <th class="py-2 px-3 text-right">VO2max</th>
+        <th class="py-2 px-3 text-right">LTHR</th>
+      `;
+    tbody.innerHTML = displayRecords.map(r => {
+      const ftp = toFiniteNumber(r.cycling_ftp ?? r.ftp, null);
+      const vo2Run = toFiniteNumber(r.vo2max_running, null);
+      const vo2Cyc = toFiniteNumber(r.vo2max_cycling, null);
+      const vo2 = toFiniteNumber(r.vo2max, null);
+      const lthr = toFiniteNumber(r.lthr, null);
+      if (hasSplitVo2) {
+        return `
+          <tr class="hover:bg-[#1b132e]/50 transition">
+            <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+            <td class="py-2 px-3 text-right text-purple-400 font-mono font-bold">${ftp !== null ? `${ftp} W` : '—'}</td>
+            <td class="py-2 px-3 text-right text-emerald-400 font-mono font-bold">${vo2Run !== null ? `${vo2Run.toFixed(1)}` : '—'}</td>
+            <td class="py-2 px-3 text-right text-sky-400 font-mono font-bold">${vo2Cyc !== null ? `${vo2Cyc.toFixed(1)}` : '—'}</td>
+            <td class="py-2 px-3 text-right text-rose-400 font-mono font-bold">${lthr !== null ? `${lthr} bpm` : '—'}</td>
+          </tr>
+        `;
+      }
+      return `
         <tr class="hover:bg-[#1b132e]/50 transition">
-          <td class="py-2 px-3 text-zinc-300 font-sans">${l.date}</td>
-          <td class="py-2 px-3 text-right text-purple-400 font-mono font-bold">${t!==null?`${t} W`:"\u2014"}</td>
-          <td class="py-2 px-3 text-right text-emerald-400 font-mono font-bold">${e!==null?`${e} ml/kg`:"\u2014"}</td>
-          <td class="py-2 px-3 text-right text-rose-400 font-mono font-bold">${n!==null?`${n} bpm`:"\u2014"}</td>
+          <td class="py-2 px-3 text-zinc-300 font-sans">${r.date}</td>
+          <td class="py-2 px-3 text-right text-purple-400 font-mono font-bold">${ftp !== null ? `${ftp} W` : '—'}</td>
+          <td class="py-2 px-3 text-right text-emerald-400 font-mono font-bold">${vo2 !== null ? `${vo2} ml/kg` : '—'}</td>
+          <td class="py-2 px-3 text-right text-rose-400 font-mono font-bold">${lthr !== null ? `${lthr} bpm` : '—'}</td>
         </tr>
-      `}).join(""))}function yt(){if(!document.getElementById("metric-trend-modal"))return;const a=document.getElementById("trend-modal-backdrop");a&&a.addEventListener("click",()=>{Q()});const f=document.getElementById("btn-close-trend-modal");f&&f.addEventListener("click",()=>{Q()});const y=document.getElementById("btn-expand-trend-modal");y&&y.addEventListener("click",()=>{ct()}),document.querySelectorAll("[data-trend-range]").forEach(t=>{t.addEventListener("click",e=>{e.preventDefault();const n=t.getAttribute("data-trend-range");n&&ut(n)})});const u=document.getElementById("trend-nav-prev");u&&u.addEventListener("click",t=>{t.preventDefault(),nt(-1)});const b=document.getElementById("trend-nav-next");b&&b.addEventListener("click",t=>{t.preventDefault(),nt(1)});const l=document.getElementById("trend-btn-apply-custom");l&&l.addEventListener("click",t=>{t.preventDefault(),ht()}),document.addEventListener("keydown",t=>{if(t.key==="Escape"){const e=document.getElementById("metric-trend-modal");e&&!e.classList.contains("hidden")&&Q()}})}function vt(){if(x.chartInstance){try{x.chartInstance.destroy()}catch{}x.chartInstance=null}x.activeRollup=null,x.customThresholds=null}export{q as METRIC_CONFIGS,ht as applyCustomDateRange,vt as clearTrendsCache,Q as closeMetricTrendModal,dt as getFilteredTelemetryData,yt as initTrendsModal,nt as navigateDatePeriod,ft as openMetricTrendModal,Y as renderModalState,gt as renderVo2MaxChartConfig,J as resolveVo2MaxSeries,ut as setTimeRange,ct as toggleExpandModal};
+      `;
+    }).join('');
+  }
+}
+
+/**
+ * Initializes all trends modal UI event listeners.
+ */
+export function initTrendsModal() {
+  const modal = document.getElementById('metric-trend-modal');
+  if (!modal) return;
+
+  // Backdrop click dismiss
+  const backdrop = document.getElementById('trend-modal-backdrop');
+  if (backdrop) {
+    backdrop.addEventListener('click', () => {
+      closeMetricTrendModal();
+    });
+  }
+
+  // Close button
+  const closeBtn = document.getElementById('btn-close-trend-modal');
+  if (closeBtn) {
+    closeBtn.addEventListener('click', () => {
+      closeMetricTrendModal();
+    });
+  }
+
+  // Fullscreen expand button
+  const expandBtn = document.getElementById('btn-expand-trend-modal');
+  if (expandBtn) {
+    expandBtn.addEventListener('click', () => {
+      toggleExpandModal();
+    });
+  }
+
+  // Time range selector buttons (1D, 7D, 1M, 1Y, Custom)
+  const rangeButtons = document.querySelectorAll('[data-trend-range]');
+  rangeButtons.forEach(btn => {
+    btn.addEventListener('click', (e) => {
+      e.preventDefault();
+      const r = btn.getAttribute('data-trend-range');
+      if (r) setTimeRange(r);
+    });
+  });
+
+  // Chronological navigation buttons
+  const prevBtn = document.getElementById('trend-nav-prev');
+  if (prevBtn) {
+    prevBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      navigateDatePeriod(-1);
+    });
+  }
+
+  const nextBtn = document.getElementById('trend-nav-next');
+  if (nextBtn) {
+    nextBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      navigateDatePeriod(1);
+    });
+  }
+
+  // Custom date Apply button
+  const applyBtn = document.getElementById('trend-btn-apply-custom');
+  if (applyBtn) {
+    applyBtn.addEventListener('click', (e) => {
+      e.preventDefault();
+      applyCustomDateRange();
+    });
+  }
+
+  // Escape key listener
+  document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+      const m = document.getElementById('metric-trend-modal');
+      if (m && !m.classList.contains('hidden')) {
+        closeMetricTrendModal();
+      }
+    }
+  });
+}
+
+/**
+ * Clears retained trends modal rollup cache (called on Lock Vault).
+ */
+export function clearTrendsCache() {
+  if (state.chartInstance) {
+    try {
+      state.chartInstance.destroy();
+    } catch {}
+    state.chartInstance = null;
+  }
+  state.activeRollup = null;
+  state.customThresholds = null;
+}

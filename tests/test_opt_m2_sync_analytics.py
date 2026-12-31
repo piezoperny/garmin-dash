@@ -525,9 +525,8 @@ class TestMockGeneratorM2(unittest.TestCase):
         rollup = compile_rollup(acts, storage_provider="Google Drive")
         self.assertEqual(rollup["backup_vault"]["storage_provider"], "Google Drive")
         self.assertFalse(rollup["physiological"]["power_zones_estimated"])
-        self.assertFalse(rollup["physiological"]["pace_zones_estimated"])
-        pace_map = {p["zone"]: p["seconds"] for p in rollup["physiological"]["pace_zones"]}
-        self.assertEqual(pace_map["Interval"], 1000)
+        self.assertNotIn("pace_zones", rollup["physiological"])
+        self.assertTrue(rollup["physiological"]["power_curve"]["has_data"])
 
 
 if __name__ == "__main__":
